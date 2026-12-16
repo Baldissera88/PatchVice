@@ -1,0 +1,72 @@
+{
+  "@odata.type": "#microsoft.graph.win32LobApp",
+  "displayName": "Example Notes",
+  "description": "Note taking app.",
+  "publisher": "Example Software",
+  "displayVersion": "4.2.0",
+  "developer": "",
+  "owner": "",
+  "notes": "Made with PatchVice",
+  "informationUrl": null,
+  "privacyInformationUrl": null,
+  "isFeatured": false,
+  "fileName": "ExampleNotes.intunewin",
+  "setupFilePath": "ExampleNotes.msi",
+  "installCommandLine": "msiexec /i \"ExampleNotes.msi\" /qn /norestart",
+  "uninstallCommandLine": "msiexec /x {6F1C2C3E-2D2B-4C7A-9C55-0A1B2C3D4E5F} /qn /norestart",
+  "applicableArchitectures": "x64,x86",
+  "minimumSupportedWindowsRelease": "1607",
+  "allowAvailableUninstall": true,
+  "installExperience": {
+    "@odata.type": "#microsoft.graph.win32LobAppInstallExperience",
+    "runAsAccount": "system",
+    "deviceRestartBehavior": "basedOnReturnCode",
+    "maxRunTimeInMinutes": 60
+  },
+  "returnCodes": [
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 0,
+      "type": "success"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 1707,
+      "type": "success"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 3010,
+      "type": "softReboot"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 1641,
+      "type": "hardReboot"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 1618,
+      "type": "retry"
+    }
+  ],
+  "rules": [
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppProductCodeRule",
+      "ruleType": "detection",
+      "productCode": "{6F1C2C3E-2D2B-4C7A-9C55-0A1B2C3D4E5F}",
+      "productVersionOperator": "notConfigured",
+      "productVersion": null
+    }
+  ],
+  "msiInformation": {
+    "@odata.type": "#microsoft.graph.win32LobAppMsiInformation",
+    "productCode": "{6F1C2C3E-2D2B-4C7A-9C55-0A1B2C3D4E5F}",
+    "productVersion": "4.2.0",
+    "upgradeCode": "{0B7E2B4A-7C1D-4F0E-8A63-1D2E3F4A5B6C}",
+    "requiresReboot": false,
+    "packageType": "perMachine",
+    "productName": "Example Notes",
+    "publisher": "Example Software"
+  }
+}

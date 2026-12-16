@@ -1,0 +1,27 @@
+[CVA File Information]
+CVATemplateVersion=1.0
+CVAFileVersion=1.0
+
+[Software Title]
+Title=HP Elite/Pro Notebook System BIOS (T37) Ver. 01.17.00
+Title:ENU=HP Elite/Pro Notebook System BIOS (T37)
+
+[General]
+VendorName=HP
+Category=BIOS
+Version=01.17.00
+Revision=A
+
+[Install Execution]
+Install=HPBIOSUPDREC.exe
+SilentInstall=HpFirmwareUpdRec64.exe -s -r -b
+
+[System Information]
+SysId0=0x8B41
+SysName0=HP EliteBook 840 14 inch G10 Notebook PC
+SysId1=0x8B42
+SysName1=HP EliteBook 840 G10 Notebook PC
+
+[SoftPaq]
+SoftPaqSHA256=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+SoftPaqMD5=0123456789abcdef0123456789abcdef

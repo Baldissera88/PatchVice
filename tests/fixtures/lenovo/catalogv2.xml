@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModelList>
+  <Model name="ThinkPad T14 Gen 4 Type 21HD 21HE">
+    <Types><Type>21HD</Type><Type>21HE</Type></Types>
+    <BIOS version="N3QET60W" crc="0000000000000000000000000000000000000000000000000000000000000001">https://download.lenovo.com/pccbbs/mobiles/n3qet60w.exe</BIOS>
+    <SCCM os="win11" version="24H2" date="2025-03-20" crc="CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC">https://download.lenovo.com/pccbbs/mobiles/tp_t14_gen4_mt21hd21he_w1164_24h2_202503.exe</SCCM>
+    <SCCM os="win11" version="23H2" crc="sha256">https://download.lenovo.com/pccbbs/mobiles/tp_t14_gen4_mt21hd21he_w1164_23h2_202409.exe</SCCM>
+    <SCCM os="win10" version="22H2" crc="DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD">http://download.lenovo.com/pccbbs/mobiles/tp_t14_gen4_mt21hd21he_w1064_22h2_202403.exe</SCCM>
+  </Model>
+  <Model name="ThinkPad X13s Gen 1">
+    <Types><Type>21BX</Type></Types>
+    <SCCM os="win11" version="24H2">https://download.lenovo.com/pccbbs/mobiles/tp_x13s_gen1_mt21bx_w11arm64_24h2_202501.exe</SCCM>
+  </Model>
+  <Model><Types><Type>XXXX</Type></Types><SCCM os="win11">https://download.lenovo.com/x.exe</SCCM></Model>
+  <Model name="ThinkCentre M70q Gen 4">
+    <Types><Type>12E3</Type></Types>
+    <SCCM os="win11" version="24H2">ftp://download.lenovo.com/pccbbs/desktops/m70q.exe</SCCM>
+  </Model>
+</ModelList>

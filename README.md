@@ -1,0 +1,346 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="PatchVice logo" width="112">
+</p>
+
+<h1 align="center">PatchVice</h1>
+
+<p align="center">
+  BIOS, driver and firmware updates for Dell, HP and Lenovo PCs, from the vendors' own catalogs, in one app.
+</p>
+
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-005fb8">
+  <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
+  <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
+  <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-0f7b0f">
+  <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
+</p>
+
+![PatchVice Home: 8 updates for a Dell Latitude 7440, 1 of them a critical BIOS update](docs/images/patchvice-home.png)
+
+A PC needs a new BIOS, a newer graphics or network driver, or a firmware update for its dock, and the three big makers each have their own tool for it. PatchVice reads the catalog that Dell, HP or Lenovo publishes for the model, compares it with what is installed, and says **in plain words** which updates are new, which are not, and why. It installs the ones you choose, with downloads that are checked first, the BIOS last, and a restart that is never forced.
+
+Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
+
+It is one portable exe with an MSI for deployment, and a companion to [LogVice](https://github.com/Baldissera88/LogVice), [PolicyVice](https://github.com/Baldissera88/PolicyVice), [TrackVice](https://github.com/Baldissera88/TrackVice), [PxeVice](https://github.com/Baldissera88/PxeVice), [PackVice](https://github.com/Baldissera88/PackVice) and [NotifyVice](https://github.com/Baldissera88/NotifyVice): the same sidebar, themes, command palette, Help and Settings, and the install logs open in LogVice with one click. Free to use.
+
+**[Download the latest release](https://github.com/Baldissera88/PatchVice/releases/latest)**: `PatchVice.msi` or the portable `PatchVice.exe`. It needs .NET Framework 4.5 or later, which Windows 10 and 11 have. The files are not code signed, so SmartScreen warns on the first start. Each release has `SHA256SUMS.txt` with the hash of every file.
+
+**On this page:** [Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [Deploy](#deploy-with-intune-or-configmgr) · [Policies](#policies) · [Command line](#command-line) · [How PatchVice decides](#how-patchvice-decides) · [Sources](#sources) · [Graph permissions](#microsoft-graph-permissions) · [Privacy](#privacy-and-safety) · [Companions](#companions) · [License](#license)
+
+## Features
+
+**This PC**
+
+- **Scan.** One click reads the model, BIOS, Windows, drivers, installed software, power and BitLocker state, and compares them with the vendor catalog for the model. **Home** shows the result at a glance.
+- **Updates with a reason.** Every update says in plain words why it is offered or not: newer than the installed version, already up to date, or not for this PC. They are grouped as BIOS, Drivers, Firmware, Software and Docks, with the version change, date, size, severity and whether a restart is needed. **Select recommended** ticks what is safe to take; optional updates are never ticked for you.
+- **A safe install.**
+  - **Verified downloads.** Each file is checked against the SHA-256 in the catalog (or the MD5 of a signed catalog) before it runs, and checked again just before it starts. A file that does not match is deleted and not run.
+  - **BIOS last.** Updates install one after the other, drivers first and the BIOS at the end. You can stop after the current one.
+  - **AC power and battery.** A BIOS update waits for AC power and at least 30 percent battery. Other installs can be limited to AC power with a policy.
+  - **BitLocker.** Before a BIOS update PatchVice suspends BitLocker for the restart, so the PC does not ask for the recovery key, and BitLocker turns on again by itself.
+  - **BIOS password.** Typed in or read from a file for that one update. It is never saved or logged, and it is masked in the log of the command.
+  - **Exit codes.** The exit codes of the Dell, HP and Lenovo installers are turned into words: installed, restart needed, not needed, not for this PC, password needed, failed.
+  - **No automatic restart.** A restart that is already waiting stops the run, and PatchVice never restarts the PC by itself.
+- **Drivers.** Every driver on the PC, with class, provider, version, date, INF and hardware id, and the ones the vendor has a newer version of.
+- **Software.** The vendor's own software and utilities for the PC with their versions, and the apps installed.
+- **History.** What PatchVice installed, when, and how it ended, with a log for each install.
+- **Reports.** **Copy for ticket**, an HTML report and CSV files. Logs and the history open in [LogVice](https://github.com/Baldissera88/LogVice).
+
+**Administrators** (sign in to Intune; PatchVice reads and publishes only what you ask for)
+
+- **Fleet.** Windows devices of Intune by vendor and model, with the BIOS version each reports against the newest BIOS in the vendor catalog: how many are behind, up to date, or not checked. It only reads, and it exports models and devices to CSV.
+- **Driver approvals.** The Windows Update for Business driver and firmware profiles of your tenant: see which drivers Microsoft offers, and approve, decline or pause them, from a start date you choose.
+- **BIOS app for Intune.** Pick a model and a BIOS. PatchVice downloads the file, checks it against the vendor checksum, builds the package with install, uninstall, detection and model requirement scripts, makes the `.intunewin` file, and can **publish it to Intune**.
+- **Driver packs for OS deployment.** Download and extract a vendor driver pack for a model and Windows version, and get an import script for Configuration Manager and an install script for Intune or a task sequence step.
+- **Remediation scripts.** Detection and remediation scripts for Intune proactive remediations, and a discovery script for a Configuration Manager configuration item, built around `PatchVice.exe /detect` and `/install`.
+
+**Everywhere**
+
+- **Command line** for Intune and Configuration Manager: `/scan`, `/detect` and `/install`, with a JSON report and exit codes.
+- **Policies** in an ADMX template: read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
+- **Mirrors.** Read each vendor catalog from your own https mirror, for PCs behind a firewall.
+- **Read only mode.** One policy hides every install and publish button.
+- **Your look.** The seven themes of the Vice family, a sidebar that folds to icons, Back and Forward like a browser, and a command palette (Ctrl+K) that finds a page or an action by typing.
+- **Try it without a PC of that make.** `PatchVice.exe --demo dell`, `hp` or `lenovo` opens a made-up PC with typical updates.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/images/patchvice-updates.png" alt="The Updates page with the updates grouped as BIOS, Drivers, Firmware and Software"></td>
+    <td><img src="docs/images/patchvice-install.png" alt="An install in progress, with each update waiting, installing or done"></td>
+  </tr>
+  <tr>
+    <td align="center">Updates, grouped, with the reason and the size</td>
+    <td align="center">An install, one update after the other</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/patchvice-drivers.png" alt="The Drivers page with the drivers that have an update in a different colour"></td>
+    <td><img src="docs/images/patchvice-history.png" alt="The History page with installed, failed and restart-needed results"></td>
+  </tr>
+  <tr>
+    <td align="center">Drivers on this PC, and which have an update</td>
+    <td align="center">History of what was installed</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/patchvice-fleet.png" alt="Fleet: Intune devices by vendor and model, with how many are behind on BIOS"></td>
+    <td><img src="docs/images/patchvice-approvals.png" alt="Driver approvals: Windows Update for Business driver profiles"></td>
+  </tr>
+  <tr>
+    <td align="center">Fleet: BIOS versions by model</td>
+    <td align="center">Driver approvals for Windows Update for Business</td>
+  </tr>
+</table>
+
+![Packages: a BIOS app for Intune, built as an .intunewin file](docs/images/patchvice-packages.png)
+
+## Download
+
+Get the latest version from [Releases](https://github.com/Baldissera88/PatchVice/releases/latest). Pick the package that suits you:
+
+| Package | Use it when |
+|---|---|
+| `PatchVice.msi` | You deploy to many PCs with Intune or Configuration Manager. Installs per machine and adds a Start menu shortcut |
+| `PatchVice.exe` | You want a portable tool on a USB stick, a share or a jump server. No install needed |
+| `SHA256SUMS.txt` | Checksums of the exe and MSI, to check a download |
+
+Check a file you downloaded against `SHA256SUMS.txt`:
+
+```powershell
+Get-FileHash .\PatchVice.msi -Algorithm SHA256     # compare with SHA256SUMS.txt
+```
+
+The files are not code signed, so SmartScreen warns on the first start. Installing updates needs administrator rights: start PatchVice as administrator, or let Intune or Configuration Manager run it as SYSTEM.
+
+## Requirements
+
+- Windows 10, Windows 11 or Windows Server 2016 or later, with .NET Framework 4.5 or later. Every supported Windows has it, and nothing extra is installed.
+- A Dell, HP or Lenovo PC. On another make PatchVice says there is no vendor catalog for it.
+- Access to the vendor hosts in [Sources](#sources), directly, through the proxy of Windows, or through an address in Settings, or a mirror set with a policy.
+- For the pages for administrators: an Intune role and the Graph permissions in [Microsoft Graph permissions](#microsoft-graph-permissions).
+
+## Deploy with Intune or ConfigMgr
+
+The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu shortcut, needs no restart and upgrades an earlier version in place. Close PatchVice before you upgrade it.
+
+| Setting | Value |
+|---|---|
+| Install command | `msiexec /i PatchVice.msi /qn` |
+| Uninstall command | `msiexec /x {5AAC21CF-1753-42AD-8C70-A3ADFF6D1830} /qn` |
+| Detection | MSI product code `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` (version 1.0.0) |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
+| Install context | System |
+
+Each new version has a new product code, in the release notes. Add it as a new app that supersedes the earlier one.
+
+**To keep a fleet up to date with drivers, firmware and software,** deploy the MSI, then use **Packages > Remediation scripts** to make an Intune proactive remediation (or a Configuration Manager configuration item) that runs `PatchVice.exe /detect` and `/install`. See [Command line](#command-line) and [docs/GUIDE.md](docs/GUIDE.md). **For a BIOS,** make a BIOS app for each model with **Packages > BIOS app for Intune** and roll it out in rings.
+
+## Policies
+
+Use the administrative template in [`policy/`](policy) to set the rules for everyone: import `PatchVice.admx` and `en-US/PatchVice.adml` in Intune under **Devices > Configuration > Import ADMX**, or copy them to the Group Policy central store. The policies set these values under `HKLM\SOFTWARE\Policies\PatchVice`. A policy set for the user under `HKCU\SOFTWARE\Policies\PatchVice` is read too, and the machine value wins.
+
+| Value | Type and data | Effect |
+|---|---|---|
+| `ReadOnly` | DWORD `1` | PatchVice finds and shows updates but installs nothing and publishes nothing. Every install and publish button is hidden. `/install` does nothing and exits with 4. `/scan` and `/detect` still work |
+| `DisableBiosUpdates` | DWORD `1` | BIOS updates are not offered and not installed |
+| `AllowedKinds` | text, such as `driver,firmware,dock` | Only these kinds of update are offered and installed. The kinds are `bios`, `driver`, `firmware`, `software` and `dock`. Other kinds are left out too |
+| `RequireAcPower` | DWORD `1` | Every install needs AC power, not only a BIOS update. It also locks **Allow on battery** in Settings |
+| `DellCatalogUrl` | text, an https address | Read the Dell catalog from this mirror instead of downloads.dell.com, for example `https://updates.example.com/dell/CatalogIndexPC.cab` |
+| `HpCatalogUrl` | text, an https address | Read the HP catalog from this mirror (the folder with `ref/platformList.cab` and the platform cabs) instead of hpia.hpcloud.hp.com |
+| `LenovoCatalogUrl` | text, an https address | Read the Lenovo catalog and the package files from this mirror instead of download.lenovo.com |
+| `DisableGraphSignIn` | DWORD `1` | No sign-in to Microsoft Entra ID. The Fleet and Packages pages that need it are off |
+| `GraphClientId` | text, a GUID | Sign in with the app registration of your own organization instead of the Microsoft Graph Command Line Tools app |
+| `GraphTenant` | text, a tenant ID or domain | The tenant PatchVice signs in to, for example `example.onmicrosoft.com` |
+| `DisableUpdateCheck` | DWORD `1` | No check for a new version of PatchVice, and no install of one |
+| `DisableUsageData` | DWORD `1` | No usage data is counted or sent, and PatchVice does not ask |
+
+The host of a mirror is trusted for catalogs and downloads, and downloads are still checked against the hash in the catalog. A mirror address that is not https is ignored. A setting that a policy fixes cannot be changed in Settings.
+
+## Command line
+
+PatchVice has three modes for scripts, Intune remediations and Configuration Manager. `/install` needs administrator rights. `/` and `-` and `--` are all read, names are not case sensitive, and a value can follow with a space, `=` or `:`.
+
+```text
+PatchVice.exe /scan    [/json <file>] [/kind <list>] [/severity critical|recommended|all] [/refresh]
+PatchVice.exe /detect  [/kind <list>] [/severity ...] [/json <file>]    exit 1 when updates are available
+PatchVice.exe /install [/kind <list>] [/severity ...] [/noreboot] [/dryrun]
+                       [/biospassword-file <file>] [/log <file>] [/json <file>] [/refresh]
+PatchVice.exe /help
+```
+
+| Switch | Meaning |
+|---|---|
+| `/kind <list>` | A comma separated list of `bios`, `driver`, `firmware`, `software`, `dock` and `other`. Without `/kind`, `/scan` shows every kind, while `/detect` and `/install` leave the BIOS out: a BIOS update on the command line must be asked for with `/kind bios`. Policies can cut the list further |
+| `/severity <level>` | `critical` is Critical only. `recommended` is Critical and Recommended, and updates the vendor did not rate. `all` is every one. The default is `all` for `/scan` and `recommended` for `/detect` and `/install` |
+| `/json <file>` | Write a JSON report (schema 1) with the PC, the catalog used, a summary, the updates, and for `/install` the result of each |
+| `/refresh` | Download the vendor catalog again instead of using the saved copy |
+| `/noreboot` | Do not run a package that restarts the PC by itself |
+| `/dryrun` | Show what would be downloaded and run, and change nothing |
+| `/biospassword-file <file>` | A text file whose first line is the BIOS password, or the `.bin` file made by HP's password tool |
+| `/log <file>` | Where to write the log of the run. The default is the log folder in `%ProgramData%\PatchVice\Logs` |
+
+**Exit codes**
+
+| Code | Meaning |
+|---|---|
+| `0` | Done, or nothing to do |
+| `1` | Updates were found (`/detect` only) |
+| `2` | Failed, or a wrong command line. When some updates failed and a restart is also needed, it is 2 and the text says that a restart is needed |
+| `3010` | Done, and a restart is needed |
+| `4` | This PC is not supported (no vendor catalog for it), or `/install` is switched off by `ReadOnly` |
+
+In PowerShell, `Start-Process -Wait -PassThru` gives the exit code. The policies apply to the command line too.
+
+```powershell
+# What is new for this PC, without installing anything
+.\PatchVice.exe /scan /json "$env:TEMP\patchvice.json"
+
+# Install drivers, firmware, software and docks that are critical or recommended
+.\PatchVice.exe /install /kind driver,firmware,software,dock /severity recommended /noreboot /log C:\Windows\Temp\PatchVice.log
+
+# A BIOS update, with a BIOS password in a file
+.\PatchVice.exe /install /kind bios /biospassword-file C:\Temp\bios.txt
+```
+
+**Intune remediation.** **Packages > Remediation scripts** writes the scripts for you. The detection script runs `PatchVice.exe /detect` and exits 1 when updates are available, so Intune runs the remediation script, which runs `/install` and exits 0 when it is done, also when a restart is needed (3010), and 1 when it failed. It never restarts the PC. The scripts find `PatchVice.exe` from `HKLM\SOFTWARE\PatchVice` (`InstallDir`), else `%ProgramFiles%\PatchVice`, and by default handle drivers, firmware, software and docks, never the BIOS. For a Configuration Manager configuration item there is a discovery script that writes `True` when nothing is available.
+
+## How PatchVice decides
+
+For every update in the vendor catalog for the model, PatchVice gives one of four answers, and a plain-words reason:
+
+| State | Meaning |
+|---|---|
+| **Available** | A newer version than the one installed, for hardware or software this PC has |
+| **Up to date** | The installed version is the same or newer |
+| **Not for this PC** | Other hardware, another Windows version or architecture, or the update's own rules say no |
+| **Unknown** | It is for this model, but PatchVice cannot tell the installed version. It is shown, and never ticked |
+
+**Why Unknown is safe.** PatchVice would rather say it does not know than offer an update it cannot justify. When a version is empty, or the installed and the offered version are written in different forms, they are not compared, and the answer is Unknown, never Available. An inbox Microsoft driver is never taken for an old vendor driver: versions are compared only when the provider matches or the vendor names the device. Nothing Unknown is installed unless you tick it yourself.
+
+**How drivers match.** A driver is matched to the hardware by hardware id, from the most to the least exact (the exact id with revision, then subsystem, then vendor and device, then a compatible id). The driver version in the catalog for that device is compared with the installed driver, never the version of the whole package. Where the vendor gives no version, the date is the tie-break.
+
+**The rest.** The BIOS is compared by its version in the vendor's own form. Lenovo rules for what is installed (BIOS levels, embedded controller, drivers, files, registry values, Windows and CPU width) are evaluated on this PC. A package for another architecture is Not for this PC, and ARM64 is read from the PC.
+
+## Sources
+
+PatchVice reads only the catalogs and downloads of your PC's maker, over https. Allow these hosts in a firewall or proxy:
+
+| Vendor | Hosts | What | Checked by |
+|---|---|---|---|
+| Dell | `downloads.dell.com`, `dl.dell.com` | `catalog/CatalogIndexPC.cab`, the model's catalog, `DriverPackCatalog.cab`, and the files | Authenticode signature of the catalog cab, SHA-256 or MD5 of each file |
+| HP | `hpia.hpcloud.hp.com`, `ftp.hp.com`, `ftp.ext.hp.com` | `ref/platformList.cab`, the platform's catalog cab for the Windows version, `HPClientDriverPackCatalog.cab`, and the files | Authenticode signature of the catalog cab, SHA-256 of each file |
+| Lenovo | `download.lenovo.com` | `catalog/<machine type>_Win11.xml` (or `_Win10`), the package XML of each update, `cdrt/td/catalogv2.xml` for driver packs, and the files | SHA-256 in each package XML |
+
+PatchVice also talks to these hosts, for features you use:
+
+| Host | Used for |
+|---|---|
+| `api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | The check for a new version of PatchVice and its download |
+| `login.microsoftonline.com`, `graph.microsoft.com` | The sign-in and the calls of Fleet, Driver approvals and Packages. Only when you sign in |
+| `*.blob.core.windows.net` | The upload address Intune gives when you publish a BIOS app. No token goes there |
+| Azure Application Insights (`dc.services.visualstudio.com` unless the build says otherwise) | Anonymous usage data, only if you turn it on |
+
+With the policies `DellCatalogUrl`, `HpCatalogUrl` and `LenovoCatalogUrl` the host of your mirror is used for that vendor instead of the vendor hosts. The catalogs are kept in `%ProgramData%\PatchVice\Cache` for 24 hours (you can set 1 to 168). A proxy for PatchVice only can be set under **Settings > Updates for this PC**; otherwise the proxy of Windows is used.
+
+## Microsoft Graph permissions
+
+Only the pages for administrators sign in. The scan, the installs and the command line never do. PatchVice signs in to Microsoft Entra ID in your browser, with the Microsoft Graph Command Line Tools app by default (or your own app registration, with `GraphClientId` and `GraphTenant`), and asks for delegated permissions, so it can do only what the signed-in account may do:
+
+| Permission | Used for |
+|---|---|
+| `openid`, `profile`, `offline_access` | To know who signed in and to stay signed in. The refresh token is kept encrypted for your Windows user |
+| `DeviceManagementManagedDevices.Read.All` | **Fleet**: read the Windows devices of Intune and the BIOS version each reports. Read only |
+| `DeviceManagementConfiguration.ReadWrite.All` | **Driver approvals**: read the driver update profiles and change approvals (approve, decline, pause) and sync an inventory |
+| `DeviceManagementApps.ReadWrite.All` | **BIOS app for Intune**: create and update the Win32 app and its content, and assign it |
+| `GroupMember.Read.All` | Optional, off by default (**Look up groups** in Settings): find groups by name when you assign a published app |
+
+The Fleet and Driver approvals permissions are asked for at sign-in unless you turn that off in Settings. The Entra ID account also needs an Intune role that allows what you do (read devices; manage driver update profiles; create apps). An administrator can switch the sign-in off for everyone with `DisableGraphSignIn`.
+
+## Privacy and safety
+
+Scanning, drivers, software, history and reports read this PC and the vendor catalog and change nothing. PatchVice talks to the vendor hosts for your PC's maker, to GitHub to ask for the latest release (shortly after it opens and then every 6 hours; turn it off in Settings or with a policy), to Microsoft only when you sign in, and, only if you turn it on, to Azure Application Insights with [anonymous usage data](PRIVACY.md). It talks to nothing else.
+
+- **What goes to a vendor.** Only requests for catalogs and update files. The model id of your PC is in the address of the catalog (such as `0BDA` for Dell, the platform id for HP and the machine type for Lenovo), because that is how the vendor publishes them. No name, serial number, user or tenant is sent. See [PRIVACY.md](PRIVACY.md).
+- **Downloads are checked.** https only, to an allow-list of vendor hosts (and your mirror hosts). A catalog cab whose signature fails is refused. A file whose hash does not match is deleted and never run.
+- **BIOS updates are careful.** Never on battery unless you allow it, never without a clear confirmation, BitLocker suspended, and the BIOS password kept in memory only and never logged.
+- **Usage data is off until you turn it on.** PatchVice asks once. It sends once a day the version, the Windows build, the theme, which features you used and how often, and the type of a crash, and never a name, a path, a serial number or a log line. **Settings > Privacy > What is sent** shows the next message exactly as it is sent. The policy `DisableUsageData` turns it off for everyone.
+- **What PatchVice keeps on a PC.** Logs, the history, the catalog cache and downloads in `%ProgramData%\PatchVice` (readable by SYSTEM and Administrators only), settings in `HKCU\Software\PatchVice`, and the Intune sign-in encrypted for your Windows user.
+
+How PatchVice protects the PC, what a download is checked against and how to report a vulnerability are in [SECURITY.md](SECURITY.md).
+
+## Limitations
+
+- PatchVice updates what the vendor catalogs offer. A driver the vendor does not list for the model is not found, and a vendor catalog is only as current as the vendor makes it.
+- Software updates are for the vendor's own software. Browsers and other apps through winget are planned, see [ROADMAP.md](ROADMAP.md).
+- HP does not always publish a catalog for the newest Windows version of a model. PatchVice then uses the catalog of the Windows version it does have and says so in the scan notes.
+- Fleet compares BIOS versions only. The BIOS version Intune reports is as good as the last sync of the device, and for Dell the system id has to be given once per model, because Intune does not tell it.
+- Driver approvals use the Windows Update for Business driver profiles of Microsoft Graph, which are in the beta endpoint and may change.
+- The exe and MSI are unsigned. SmartScreen warns on downloaded copies, and AppLocker or WDAC need them signed with your own certificate.
+
+## Try it without a PC of that make
+
+```text
+PatchVice.exe --demo dell
+PatchVice.exe --demo hp
+PatchVice.exe --demo lenovo
+```
+
+Opens a made-up PC with typical updates for that make. Nothing is read from the PC, the network or the registry, nothing is installed, and the Fleet and Packages pages show made-up devices. See [docs/TESTING.md](docs/TESTING.md).
+
+## Build from source
+
+On Windows, with the C# compiler that ships with .NET Framework:
+
+```powershell
+.\build.ps1          # PatchVice.exe
+.\build.ps1 -Msi     # and PatchVice.msi, with WiX Toolset 3
+.\bump.ps1 1.1.0     # set a new version
+```
+
+On Linux, with Mono and msitools: `./build.sh` builds the exe, `./package.sh` the exe and the MSI, `./tests/run.sh` runs the tests, `./release-check.sh` checks a release before it is built, and `./bump.sh 1.1.0` sets a new version. The [GitHub workflow](.github/workflows/build.yml) builds and tests on every push. [docs/RELEASE.md](docs/RELEASE.md) describes how a release is made, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how PatchVice is built.
+
+## More documentation
+
+| Page | Holds |
+|---|---|
+| [docs/GUIDE.md](docs/GUIDE.md) | A guide for supporters and administrators: each page, the common tasks, troubleshooting and exit codes |
+| [PRIVACY.md](PRIVACY.md) | What PatchVice reads, keeps and sends, where, and how to delete or turn it off |
+| [SECURITY.md](SECURITY.md) | What PatchVice runs, how downloads are verified, and how to report a vulnerability |
+| [docs/TESTING.md](docs/TESTING.md) | How to try PatchVice with the demo and on lab machines |
+| [docs/RELEASE.md](docs/RELEASE.md) | How a release is made |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: sources, layers, flow and safety rules |
+| [CHANGELOG.md](CHANGELOG.md) | Every version |
+| [ROADMAP.md](ROADMAP.md) | What is planned |
+
+## Companions
+
+PatchVice belongs to a family of tools for endpoint management, with the same look and the same Help and Settings:
+
+| App | For |
+|---|---|
+| [LogVice](https://github.com/Baldissera88/LogVice) | A log viewer for ConfigMgr, Intune and Windows logs. The install logs of PatchVice open in it |
+| [PolicyVice](https://github.com/Baldissera88/PolicyVice) | An inspector for Intune and MDM policies |
+| [TrackVice](https://github.com/Baldissera88/TrackVice) | Follows installations in SCCM and Intune Autopilot as they happen |
+| [PxeVice](https://github.com/Baldissera88/PxeVice) | Gets a machine PXE booting again in Configuration Manager |
+| [PackVice](https://github.com/Baldissera88/PackVice) | Packages MSI and EXE installers for deployment |
+| [NotifyVice](https://github.com/Baldissera88/NotifyVice) | Sends a message to all or selected Intune devices |
+
+## Roadmap
+
+What is planned next is in [ROADMAP.md](ROADMAP.md).
+
+## Contributing
+
+Bugs and ideas are welcome: **Help > Report a problem** and **Suggest a feature** fill in a GitHub issue for you, and show exactly what goes along. Code changes are not taken as pull requests; describe the change in an issue instead.
+
+## License
+
+PatchVice is under the [Vice Tools License](LICENSE) 1.0. You may download, install and use it free of charge, for yourself, inside your organization and when you work for your customers, and deploy the official releases to the devices you manage with Intune, Configuration Manager or Group Policy. Without written permission you may not copy, change, translate or build on the source code, share, publish, sell or host PatchVice or its source code for others, or remove the copyright notices. The source code is public so you can see what PatchVice does, and that does not give you more rights than the license. The names PatchVice, LogVice, TrackVice and the others may only be used to refer to the software.
+
+For other uses or questions, write to [dbal.itx@gmail.com](mailto:dbal.itx@gmail.com).
+
+## Author
+
+Daniel L. Baldissera

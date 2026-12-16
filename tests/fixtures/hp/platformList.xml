@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImagePal>
+  <Platform>
+    <SystemID>8B41</SystemID>
+    <ProductName>HP EliteBook 840 14 inch G10 Notebook PC</ProductName>
+    <ProductName>HP EliteBook 840 G10 Notebook PC</ProductName>
+    <OS>
+      <OSName>Microsoft Windows 11</OSName>
+      <OSReleaseIdFileName>24H2</OSReleaseIdFileName>
+      <OSReleaseId>24H2</OSReleaseId>
+    </OS>
+    <OS>
+      <OSName>Microsoft Windows 11</OSName>
+      <OSReleaseIdFileName>23H2</OSReleaseIdFileName>
+    </OS>
+    <OS>
+      <OSName>Microsoft Windows 10</OSName>
+      <OSReleaseIdFileName>22H2</OSReleaseIdFileName>
+    </OS>
+    <OS>
+      <OSName>Microsoft Windows 10</OSName>
+      <OSReleaseIdFileName>20H2</OSReleaseIdFileName>
+    </OS>
+  </Platform>
+  <Platform>
+    <SystemID>8B42</SystemID>
+    <ProductName>HP EliteBook 860 16 inch G10 Notebook PC</ProductName>
+    <OS>
+      <OSName>Microsoft Windows 11</OSName>
+      <OSReleaseIdFileName>23H2</OSReleaseIdFileName>
+    </OS>
+  </Platform>
+  <Platform>
+    <SystemID>8A3B</SystemID>
+    <ProductName>HP ProDesk 400 G9 Small Form Factor PC</ProductName>
+    <OS>
+      <OSName>Microsoft Windows 11</OSName>
+      <OSReleaseIdFileName>22H2</OSReleaseIdFileName>
+    </OS>
+  </Platform>
+</ImagePal>

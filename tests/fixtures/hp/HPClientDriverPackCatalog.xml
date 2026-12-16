@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NewDataSet>
+  <HPClientDriverPackCatalog>
+    <ProductOSDriverPackList>
+      <ProductOSDriverPack>
+        <ProductType>Client</ProductType>
+        <ProductId>HP EliteBook 840 G10 Notebook PC</ProductId>
+        <SystemId>8B41,8B42</SystemId>
+        <OSName>Windows 11 64-bit, 24H2</OSName>
+        <SoftPaqId>sp160200</SoftPaqId>
+      </ProductOSDriverPack>
+      <ProductOSDriverPack>
+        <ProductType>Client</ProductType>
+        <ProductId>HP EliteBook 840 G10 Notebook PC</ProductId>
+        <SystemId>8B41,8B42</SystemId>
+        <OSName>Windows 10 64-bit, 22H2</OSName>
+        <SoftPaqId>sp160201</SoftPaqId>
+      </ProductOSDriverPack>
+      <ProductOSDriverPack>
+        <ProductType>Client</ProductType>
+        <ProductId>HP ProDesk 400 G9 Small Form Factor PC</ProductId>
+        <SystemId>8A3B</SystemId>
+        <OSName>Windows 11 64-bit, 23H2</OSName>
+        <SoftPaqId>sp160999</SoftPaqId>
+      </ProductOSDriverPack>
+    </ProductOSDriverPackList>
+    <SoftPaqList>
+      <SoftPaq>
+        <Id>sp160200</Id>
+        <Name>HP EliteBook 840 G10 Driver Pack - Windows 11 24H2</Name>
+        <Version>24.12.1</Version>
+        <Category>Manageability - Driver Pack</Category>
+        <DateReleased>2026-02-28</DateReleased>
+        <Url>ftp.hp.com/pub/softpaq/sp160001-160500/sp160200.exe</Url>
+        <Size>1983456789</Size>
+        <MD5>0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A0A</MD5>
+        <SHA256>1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A</SHA256>
+        <CvaFileUrl>ftp.hp.com/pub/softpaq/sp160001-160500/sp160200.cva</CvaFileUrl>
+        <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp160001-160500/sp160200.html</ReleaseNotesUrl>
+      </SoftPaq>
+      <SoftPaq>
+        <Id>sp160201</Id>
+        <Name>HP EliteBook 840 G10 Driver Pack - Windows 10 22H2</Name>
+        <Version>24.11.2</Version>
+        <Category>Manageability - Driver Pack</Category>
+        <DateReleased>2026-01-30</DateReleased>
+        <Url>http://ftp.hp.com/pub/softpaq/sp160001-160500/sp160201.exe</Url>
+        <Size>1500000000</Size>
+        <MD5>0B0B0B0B0B0B0B0B0B0B0B0B0B0B0B0B</MD5>
+      </SoftPaq>
+    </SoftPaqList>
+  </HPClientDriverPackCatalog>
+</NewDataSet>

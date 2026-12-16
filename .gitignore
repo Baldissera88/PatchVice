@@ -1,0 +1,9 @@
+# Build output
+PatchVice.exe
+PatchVice.msi
+SHA256SUMS.txt
+*.wixobj
+*.wixpdb
+*.pdb
+tests/*.exe
+out/

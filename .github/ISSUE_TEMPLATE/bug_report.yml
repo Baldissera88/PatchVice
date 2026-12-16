@@ -1,0 +1,74 @@
+name: Bug report
+description: Something in PatchVice does not work as it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help > Report a problem in PatchVice fills in this form for you. Do not put paths, file names, app names, tenant names or computer names here unless they are needed. Attach a file yourself if it helps, after you have looked through it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What PatchVice did, or the message it showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Open ...
+        2. ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: PatchVice version
+      placeholder: "2.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 Enterprise 24H2, build 26100.2605"
+    validations:
+      required: false
+  - type: input
+    id: dotnet
+    attributes:
+      label: .NET Framework version
+      placeholder: ".NET Framework 4.8.1"
+    validations:
+      required: false
+  - type: input
+    id: theme
+    attributes:
+      label: Theme
+      description: The theme in use, if the problem is about how PatchVice looks.
+    validations:
+      required: false
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The PatchVice page that was open, for example Updates.
+    validations:
+      required: false
+  - type: textarea
+    id: activity
+    attributes:
+      label: Last lines of the Activity panel
+      description: The last lines of the Activity panel. Remove names and paths that are private first.
+      render: text
+    validations:
+      required: false

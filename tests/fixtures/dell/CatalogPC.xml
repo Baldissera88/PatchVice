@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-16"?>
+<Manifest baseLocation="downloads.dell.com" baseLocationAccessProtocols="HTTPS,FTP" dateTime="2026-03-14T06:12:44+00:00" identifier="a0b1c2d3-1111-4222-8333-444455556666" releaseID="CATPC0BDA" version="26.03.01" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<SoftwareComponent schemaVersion="2.0" packageID="7K3NPX" releaseID="7K3NP" path="FOLDER11800001M/1/Latitude_7X40_1.17.1.EXE" dellVersion="1.17.1" vendorVersion="1.17.1" dateTime="2026-03-12T07:00:00+00:00" releaseDate="March 12, 2026" size="33554432" hashMD5="0123456789abcdef0123456789abcdef" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell Latitude 7440/7640 System BIOS]]></Display></Name>
+  <ComponentType value="BIOS"><Display lang="en"><![CDATA[BIOS]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[BIOS]]></Display></Description>
+  <Category value="BI"><Display lang="en"><![CDATA[BIOS]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="1"><Display lang="en"><![CDATA[Urgent]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=7K3NP"/>
+  <Cryptography><Hash algorithm="MD5">0123456789abcdef0123456789abcdef</Hash><Hash algorithm="SHA256">A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="RA7M1X" releaseID="RA7M1" path="FOLDER11800003M/1/Realtek-Audio_RA7M1_WIN_6.0.9650.1_A10.EXE" dellVersion="A10" vendorVersion="6.0.9650.1" dateTime="2026-02-20T07:00:00+00:00" releaseDate="March 12, 2026" size="285000000" hashMD5="f4f8e61199704929ede184dad014fc14" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Realtek High Definition Audio Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Audio driver.]]></Display></Description>
+  <Category value="AU"><Display lang="en"><![CDATA[Audio]]></Display></Category>
+  <SupportedDevices><Device componentID="HDAUDIO257" embedded="No"><Display lang="en"><![CDATA[Realtek High Definition Audio]]></Display><PnPInfo pnpID="HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0257&amp;SUBSYS_10280BDA"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=RA7M1"/>
+  <Cryptography><Hash algorithm="MD5">f4f8e61199704929ede184dad014fc14</Hash><Hash algorithm="SHA256">921436C25DAC79FE50B3A7347904907F89C8A12BC751A990DB9EAA9466100B8A</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="OT0Z0X" releaseID="OT0Z0" path="FOLDER11800014M/1/Other_Model_BIOS.EXE" dellVersion="1.0.0" vendorVersion="1.0.0" dateTime="2026-01-20T07:00:00+00:00" releaseDate="March 12, 2026" size="3000" hashMD5="05699d53229f177956888368f37be9ee" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Other model BIOS]]></Display></Name>
+  <ComponentType value="BIOS"><Display lang="en"><![CDATA[BIOS]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[x]]></Display></Description>
+  <Category value="BI"><Display lang="en"><![CDATA[BIOS]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0C12"><Display lang="en"><![CDATA[Latitude 5450]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="1"><Display lang="en"><![CDATA[Urgent]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=OT0Z0"/>
+  <Cryptography><Hash algorithm="MD5">05699d53229f177956888368f37be9ee</Hash><Hash algorithm="SHA256">2D2392C5F28C025899CA10BA957111331494928EF74FDAFD428AB5BD0B8DA9BB</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="N99B1X" releaseID="N99B1" path="FOLDER11800020M/1/Precision_BIOS_2.5.0.EXE" dellVersion="2.5.0" vendorVersion="2.5.0" dateTime="2026-03-01T07:00:00+00:00" releaseDate="March 12, 2026" size="3000" hashMD5="dbddb8f908cda8f28ea8f8922e90849f" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell Precision 3590 System BIOS]]></Display></Name>
+  <ComponentType value="BIOS"><Display lang="en"><![CDATA[BIOS]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[x]]></Display></Description>
+  <Category value="BI"><Display lang="en"><![CDATA[BIOS]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0C99"><Display lang="en"><![CDATA[Precision 3590]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=N99B1"/>
+  <Cryptography><Hash algorithm="MD5">dbddb8f908cda8f28ea8f8922e90849f</Hash><Hash algorithm="SHA256">56FF0BB2D7711F0CC47D209061900F2C25C101674085DE925B342901577484FC</Hash></Cryptography>
+</SoftwareComponent>
+</Manifest>

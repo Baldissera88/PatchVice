@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="patchvice" namespace="Baldissera88.Policies.PatchVice" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_PatchVice_1_0" displayName="$(string.SUPPORTED_PatchVice_1_0)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="PatchVice" displayName="$(string.PatchVice)" />
+  </categories>
+  <policies>
+    <policy name="DisableUpdateCheck" class="Machine" displayName="$(string.DisableUpdateCheck)" explainText="$(string.DisableUpdateCheck_Help)" key="Software\Policies\PatchVice" valueName="DisableUpdateCheck">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableUsageData" class="Machine" displayName="$(string.DisableUsageData)" explainText="$(string.DisableUsageData_Help)" key="Software\Policies\PatchVice" valueName="DisableUsageData">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableGraphSignIn" class="Machine" displayName="$(string.DisableGraphSignIn)" explainText="$(string.DisableGraphSignIn_Help)" key="Software\Policies\PatchVice" valueName="DisableGraphSignIn">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="GraphClientId" class="Machine" displayName="$(string.GraphClientId)" explainText="$(string.GraphClientId_Help)" presentation="$(presentation.GraphClientId)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="GraphClientId" valueName="GraphClientId" required="true" />
+      </elements>
+    </policy>
+    <policy name="GraphTenant" class="Machine" displayName="$(string.GraphTenant)" explainText="$(string.GraphTenant_Help)" presentation="$(presentation.GraphTenant)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="GraphTenant" valueName="GraphTenant" required="true" />
+      </elements>
+    </policy>
+    <policy name="ReadOnly" class="Machine" displayName="$(string.ReadOnly)" explainText="$(string.ReadOnly_Help)" key="Software\Policies\PatchVice" valueName="ReadOnly">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableBiosUpdates" class="Machine" displayName="$(string.DisableBiosUpdates)" explainText="$(string.DisableBiosUpdates_Help)" key="Software\Policies\PatchVice" valueName="DisableBiosUpdates">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowedKinds" class="Machine" displayName="$(string.AllowedKinds)" explainText="$(string.AllowedKinds_Help)" presentation="$(presentation.AllowedKinds)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="AllowedKinds" valueName="AllowedKinds" required="true" />
+      </elements>
+    </policy>
+    <policy name="RequireAcPower" class="Machine" displayName="$(string.RequireAcPower)" explainText="$(string.RequireAcPower_Help)" key="Software\Policies\PatchVice" valueName="RequireAcPower">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DellCatalogUrl" class="Machine" displayName="$(string.DellCatalogUrl)" explainText="$(string.DellCatalogUrl_Help)" presentation="$(presentation.DellCatalogUrl)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="DellCatalogUrl" valueName="DellCatalogUrl" required="true" />
+      </elements>
+    </policy>
+    <policy name="HpCatalogUrl" class="Machine" displayName="$(string.HpCatalogUrl)" explainText="$(string.HpCatalogUrl_Help)" presentation="$(presentation.HpCatalogUrl)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="HpCatalogUrl" valueName="HpCatalogUrl" required="true" />
+      </elements>
+    </policy>
+    <policy name="LenovoCatalogUrl" class="Machine" displayName="$(string.LenovoCatalogUrl)" explainText="$(string.LenovoCatalogUrl_Help)" presentation="$(presentation.LenovoCatalogUrl)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_0" />
+      <elements>
+        <text id="LenovoCatalogUrl" valueName="LenovoCatalogUrl" required="true" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

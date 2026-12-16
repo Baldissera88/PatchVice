@@ -1,0 +1,8 @@
+{
+  "@odata.type": "#microsoft.graph.mobileAppContentFile",
+  "name": "IntunePackage.intunewin",
+  "size": 48213504,
+  "sizeEncrypted": 48213584,
+  "manifest": null,
+  "isDependency": false
+}

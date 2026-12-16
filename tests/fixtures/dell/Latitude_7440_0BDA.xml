@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-16"?>
+<Manifest baseLocation="downloads.dell.com" baseLocationAccessProtocols="HTTPS,FTP" dateTime="2026-03-14T06:12:44+00:00" identifier="a0b1c2d3-1111-4222-8333-444455556666" releaseID="CATPC0BDA" version="26.03.01" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<SoftwareComponent schemaVersion="2.0" packageID="7K3NPX" releaseID="7K3NP" path="FOLDER11800001M/1/Latitude_7X40_1.17.1.EXE" dellVersion="1.17.1" vendorVersion="1.17.1" dateTime="2026-03-12T07:00:00+00:00" releaseDate="March 12, 2026" size="33554432" hashMD5="0123456789abcdef0123456789abcdef" packageType="LW64" rebootRequired="true">
+  <Name><Display lang="en"><![CDATA[Dell Latitude 7440/7640 System BIOS]]></Display></Name>
+  <ComponentType value="BIOS"><Display lang="en"><![CDATA[BIOS]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Fixes a rare resume-from-sleep hang and updates security microcode.]]></Display></Description>
+  <Category value="BI"><Display lang="en"><![CDATA[BIOS]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="1"><Display lang="en"><![CDATA[Urgent]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=7K3NP"/>
+  <Cryptography><Hash algorithm="MD5">0123456789abcdef0123456789abcdef</Hash><Hash algorithm="SHA256">A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4A1B2C3D4</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="GX9R2X" releaseID="GX9R2" path="FOLDER11800002M/1/Intel-Graphics_GX9R2_WIN_31.0.101.5186_A12.EXE" dellVersion="A12" vendorVersion="31.0.101.5186" dateTime="2026-03-10T07:00:00+00:00" releaseDate="March 12, 2026" size="812000000" hashMD5="c701d343cefc240e2455e07354e67504" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Intel Iris Xe Graphics Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Graphics driver for Intel Iris Xe.]]></Display></Description>
+  <Category value="VI"><Display lang="en"><![CDATA[Video]]></Display></Category>
+  <SupportedDevices><Device componentID="PCIGFX1" embedded="No"><Display lang="en"><![CDATA[Intel(R) Iris(R) Xe Graphics]]></Display><PCIInfo deviceID="A7A0" vendorID="8086" subDeviceID="0BDA" subVendorID="1028"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=GX9R2"/>
+  <Cryptography><Hash algorithm="MD5">c701d343cefc240e2455e07354e67504</Hash><Hash algorithm="SHA256">A5C666251E2E5DF5131A3B9E55B1729A8D901965857A7A37F8B9BE86B3604D11</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="GX9R2X" releaseID="GX9R2" path="FOLDER11800002M/1/Intel-Graphics_GX9R2_WIN32_31.0.101.5186_A12.EXE" dellVersion="A12" vendorVersion="31.0.101.5186" dateTime="2026-03-10T07:00:00+00:00" releaseDate="March 12, 2026" size="700000000" hashMD5="9b4f83fe9073afdcfdb445305c308dc2" packageType="LWXP">
+  <Name><Display lang="en"><![CDATA[Intel Iris Xe Graphics Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Graphics driver for Intel Iris Xe.]]></Display></Description>
+  <Category value="VI"><Display lang="en"><![CDATA[Video]]></Display></Category>
+  <SupportedDevices><Device componentID="PCIGFX1" embedded="No"><Display lang="en"><![CDATA[Intel(R) Iris(R) Xe Graphics]]></Display><PCIInfo deviceID="A7A0" vendorID="8086" subDeviceID="0BDA" subVendorID="1028"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=GX9R2"/>
+  <Cryptography><Hash algorithm="MD5">9b4f83fe9073afdcfdb445305c308dc2</Hash><Hash algorithm="SHA256">75AC068DE95A5C9FB5186CBB5F6D20EB982A1080EA094289BD0253F38D8DA3EE</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="RA7M1X" releaseID="RA7M1" path="FOLDER11800003M/1/Realtek-Audio_RA7M1_WIN_6.0.9650.1_A10.EXE" dellVersion="A10" vendorVersion="6.0.9650.1" dateTime="2026-02-20T07:00:00+00:00" releaseDate="March 12, 2026" size="285000000" hashMD5="f4f8e61199704929ede184dad014fc14" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Realtek High Definition Audio Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Audio driver.]]></Display></Description>
+  <Category value="AU"><Display lang="en"><![CDATA[Audio]]></Display></Category>
+  <SupportedDevices><Device componentID="HDAUDIO257" embedded="No"><Display lang="en"><![CDATA[Realtek High Definition Audio]]></Display><PnPInfo pnpID="HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0257&amp;SUBSYS_10280BDA"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=RA7M1"/>
+  <Cryptography><Hash algorithm="MD5">f4f8e61199704929ede184dad014fc14</Hash><Hash algorithm="SHA256">921436C25DAC79FE50B3A7347904907F89C8A12BC751A990DB9EAA9466100B8A</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="RA3K8X" releaseID="RA3K8" path="FOLDER11700004M/1/Realtek-Audio_RA3K8_WIN_6.0.9600.1_A09.EXE" dellVersion="A09" vendorVersion="6.0.9600.1" dateTime="2025-11-02T07:00:00+00:00" releaseDate="March 12, 2026" size="280000000" hashMD5="48c54562bc0b9ef9bf8fe7cbb83a74da" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Realtek High Definition Audio Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Audio driver (superseded).]]></Display></Description>
+  <Category value="AU"><Display lang="en"><![CDATA[Audio]]></Display></Category>
+  <SupportedDevices><Device componentID="HDAUDIO257" embedded="No"><Display lang="en"><![CDATA[Realtek High Definition Audio]]></Display><PnPInfo pnpID="HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0257&amp;SUBSYS_10280BDA"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=RA3K8"/>
+  <Cryptography><Hash algorithm="MD5">48c54562bc0b9ef9bf8fe7cbb83a74da</Hash><Hash algorithm="SHA256">80729C5089EAEC2EB5DBFF3E568075AE89708FEEF385D8CBA4271E529A2D7368</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="WF4Q6X" releaseID="WF4Q6" path="FOLDER11800005M/1/Intel-AX211-WiFi_WF4Q6_WIN_23.60.0.7_A14.EXE" dellVersion="A14" vendorVersion="23.60.0.7" dateTime="2026-03-05T07:00:00+00:00" releaseDate="March 12, 2026" size="99000000" hashMD5="21fd5154a77395d8d051058441e60d15" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Intel Wi-Fi 6E AX211 Wireless Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Wireless LAN driver.]]></Display></Description>
+  <Category value="NI"><Display lang="en"><![CDATA[Network]]></Display></Category>
+  <SupportedDevices><Device componentID="WLANAX211" embedded="No"><Display lang="en"><![CDATA[Intel(R) Wi-Fi 6E AX211 160MHz]]></Display><PCIInfo deviceID="51F0" vendorID="8086" subDeviceID="0094" subVendorID="8086"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="1"><Display lang="en"><![CDATA[Urgent]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=WF4Q6"/>
+  <Cryptography><Hash algorithm="MD5">21fd5154a77395d8d051058441e60d15</Hash><Hash algorithm="SHA256">DDA42B535801461EA6873BD82F08B0FFFAF18FA2BC1CCF7EF098EBCC378195F2</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="TP2N5X" releaseID="TP2N5" path="FOLDER11800006M/1/TPM2.0_Firmware_TP2N5_WIN_7.2.3.1_A00.EXE" dellVersion="7.2.3.1" vendorVersion="7.2.3.1" dateTime="2026-01-15T07:00:00+00:00" releaseDate="March 12, 2026" size="2400000" hashMD5="0c9177cae52381ce8736da23a481ff90" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell TPM 2.0 Firmware Update]]></Display></Name>
+  <ComponentType value="FRMW"><Display lang="en"><![CDATA[Firmware]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Updates the firmware of the TPM.]]></Display></Description>
+  <Category value="SE"><Display lang="en"><![CDATA[Security]]></Display></Category>
+  <SupportedDevices><Device componentID="TPM20" embedded="No"><Display lang="en"><![CDATA[Trusted Platform Module 2.0]]></Display><PnPInfo pnpID="ACPI\NTC0702"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=TP2N5"/>
+  <Cryptography><Hash algorithm="MD5">0c9177cae52381ce8736da23a481ff90</Hash><Hash algorithm="SHA256">F2D78C0A108316DC4D8643C91558781692E00A0C060792767789E345840CD64E</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="TB8J3X" releaseID="TB8J3" path="FOLDER11800007M/1/Intel-Thunderbolt-FW_TB8J3_WIN_1.41.1054.0_A05.EXE" dellVersion="A05" vendorVersion="1.41.1054.0" dateTime="2026-02-02T07:00:00+00:00" releaseDate="March 12, 2026" size="5200000" hashMD5="d6a380e28eff94fe42b05f91f99c75e2" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Intel Thunderbolt Controller Firmware]]></Display></Name>
+  <ComponentType value="FRMW"><Display lang="en"><![CDATA[Firmware]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Thunderbolt controller firmware.]]></Display></Description>
+  <Category value="CS"><Display lang="en"><![CDATA[Chipset]]></Display></Category>
+  <SupportedDevices><Device componentID="TBT4" embedded="No"><Display lang="en"><![CDATA[Intel(R) Thunderbolt(TM) 4 Controller]]></Display><PCIInfo deviceID="A73E" vendorID="8086" subDeviceID="0BDA" subVendorID="1028"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=TB8J3"/>
+  <Cryptography><Hash algorithm="MD5">d6a380e28eff94fe42b05f91f99c75e2</Hash><Hash algorithm="SHA256">B1B67403C9DC9A16A4725C86CD34B0FA1C1ADBA24C338688AEEFF58E970D5457</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="DC5T7X" releaseID="DC5T7" path="FOLDER11800008M/1/Dell-Command-Update-Application_DC5T7_WIN_5.4.0_A00.EXE" dellVersion="5.4.0" vendorVersion="5.4.0" dateTime="2026-02-27T07:00:00+00:00" releaseDate="March 12, 2026" size="62000000" hashMD5="7ea1c9326ee36ed0ff480d249a45d0b9" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell Command | Update for Windows Universal]]></Display></Name>
+  <ComponentType value="APAC"><Display lang="en"><![CDATA[Application]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Updates drivers and BIOS from Dell.]]></Display></Description>
+  <Category value="SM"><Display lang="en"><![CDATA[Systems Management]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=DC5T7"/>
+  <Cryptography><Hash algorithm="MD5">7ea1c9326ee36ed0ff480d249a45d0b9</Hash><Hash algorithm="SHA256">3265ED7EF8BE6DB31D79E03473D7E5AAB1BC8826F30618FA5C6135C79202343D</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="QC6W4X" releaseID="QC6W4" path="FOLDER11800009M/1/Qualcomm-WiFi_QC6W4_WIN_3.0.1.1_A01.EXE" dellVersion="A01" vendorVersion="3.0.1.1" dateTime="2026-03-01T07:00:00+00:00" releaseDate="March 12, 2026" size="40000000" hashMD5="ba119ba638f86fc6c726587c66199e7e" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Qualcomm FastConnect 7800 Wi-Fi Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[For ARM-based Dell PCs.]]></Display></Description>
+  <Category value="NI"><Display lang="en"><![CDATA[Network]]></Display></Category>
+  <SupportedDevices><Device componentID="QCWIFI" embedded="No"><Display lang="en"><![CDATA[Qualcomm(R) FastConnect(TM) 7800]]></Display><PCIInfo deviceID="1103" vendorID="17CB" subDeviceID="0109" subVendorID="17CB"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11A64" osArch="arm64"><Display lang="en"><![CDATA[Windows 11 (ARM64)]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=QC6W4"/>
+  <Cryptography><Hash algorithm="MD5">ba119ba638f86fc6c726587c66199e7e</Hash><Hash algorithm="SHA256">480FAB7A2F8B1EF44E87A50432F58AB090141833E5844F8C6CCDD176C16EF407</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="RS1V9X" releaseID="RS1V9" path="FOLDER11800010M/1/Intel-RST_RS1V9_WIN_19.5.1.1040_A03.EXE" dellVersion="A03" vendorVersion="19.5.1.1040" dateTime="2025-12-12T07:00:00+00:00" releaseDate="March 12, 2026" size="30000000" hashMD5="12a9cc97d8991275b4aefbcd7a3cdf27" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Intel Rapid Storage Technology Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Storage driver for Windows 10.]]></Display></Description>
+  <Category value="ST"><Display lang="en"><![CDATA[Storage]]></Display></Category>
+  <SupportedDevices><Device componentID="RST" embedded="No"><Display lang="en"><![CDATA[Intel(R) RST VMD Controller]]></Display><PCIInfo deviceID="A77F" vendorID="8086"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="WT64A" osArch="x64"><Display lang="en"><![CDATA[Windows 10, 64-bit]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=RS1V9"/>
+  <Cryptography><Hash algorithm="MD5">12a9cc97d8991275b4aefbcd7a3cdf27</Hash><Hash algorithm="SHA256">4E8907BCD676CF9946E6BBA35B1050B80C199FBA34BC7A97BFD78D97F293DA22</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="SI2B6X" releaseID="SI2B6" path="FOLDER11800011M/1/Intel-SerialIO_SI2B6_WIN_30.100.2.1_A06.EXE" dellVersion="A06" vendorVersion="30.100.2.1" dateTime="2026-01-08T07:00:00+00:00" releaseDate="March 12, 2026" size="8000000" hashMD5="9ffb2d2b8dd95ea291d8bbbb20d2f4f8" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Intel Serial IO Driver]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Serial IO driver.]]></Display></Description>
+  <Category value="CS"><Display lang="en"><![CDATA[Chipset]]></Display></Category>
+  <SupportedDevices><Device componentID="SIO" embedded="No"><Display lang="en"><![CDATA[Intel(R) Serial IO I2C Host Controller]]></Display><PCIInfo deviceID="51E8" vendorID="8086"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="3"><Display lang="en"><![CDATA[Optional]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=SI2B6"/>
+  <Cryptography><Hash algorithm="MD5">9ffb2d2b8dd95ea291d8bbbb20d2f4f8</Hash><Hash algorithm="SHA256">07EA5332FE5A110E7B7FBDA8DDD12E1F9BCB29670DD3BFF063AB9B6BD3AEF454</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="WD7D4X" releaseID="WD7D4" path="FOLDER11800012M/1/Dell-Dock-WD22TB4-FW_WD7D4_WIN_1.0.50_A02.EXE" dellVersion="A02" vendorVersion="1.0.50" dateTime="2026-02-12T07:00:00+00:00" releaseDate="March 12, 2026" size="9000000" hashMD5="f7180acb37febed51594b05f9a67b10b" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell Thunderbolt Dock WD22TB4 Firmware Update]]></Display></Name>
+  <ComponentType value="FRMW"><Display lang="en"><![CDATA[Firmware]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Firmware for the WD22TB4 dock.]]></Display></Description>
+  <Category value="DK"><Display lang="en"><![CDATA[Docks/Stands]]></Display></Category>
+  <SupportedDevices><Device componentID="WD22" embedded="No"><Display lang="en"><![CDATA[Dell WD22TB4 Dock]]></Display><PCIInfo deviceID="0B26" vendorID="8086" subDeviceID="0B26" subVendorID="1028"/></Device></SupportedDevices>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=WD7D4"/>
+  <Cryptography><Hash algorithm="MD5">f7180acb37febed51594b05f9a67b10b</Hash><Hash algorithm="SHA256">4FEF6A0BC1A8C6BE17B9B05F55E4836FCA5AB2284A8C21B9D4E3AE9D99F7FEFF</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="NC1X1X" releaseID="NC1X1" path="FOLDER11800013M/1/Dell-Display-Manager_NC1X1_WIN_2.3.2_A00.EXE" dellVersion="2.3.2" vendorVersion="2.3.2" dateTime="2026-01-20T07:00:00+00:00" releaseDate="March 12, 2026" size="51000000" hashMD5="d2c762f9697538076fb4b68b099cd6b8" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Dell Display Manager]]></Display></Name>
+  <ComponentType value="APAC"><Display lang="en"><![CDATA[Application]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[Display manager.]]></Display></Description>
+  <Category value="MO"><Display lang="en"><![CDATA[Monitors]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="0"/>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=NC1X1"/>
+  <Cryptography><Hash algorithm="MD5">d2c762f9697538076fb4b68b099cd6b8</Hash><Hash algorithm="SHA256">01673B502CB4B3A5201AC92189D6820281FF41825CC3D6F50C0D9371B5FFA72B</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="OT0Z0X" releaseID="OT0Z0" path="FOLDER11800014M/1/Other_Model_BIOS.EXE" dellVersion="1.0.0" vendorVersion="1.0.0" dateTime="2026-01-20T07:00:00+00:00" releaseDate="March 12, 2026" size="3000" hashMD5="05699d53229f177956888368f37be9ee" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Other model BIOS]]></Display></Name>
+  <ComponentType value="BIOS"><Display lang="en"><![CDATA[BIOS]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[x]]></Display></Description>
+  <Category value="BI"><Display lang="en"><![CDATA[BIOS]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0C12"><Display lang="en"><![CDATA[Latitude 5450]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="1"><Display lang="en"><![CDATA[Urgent]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=OT0Z0"/>
+  <Cryptography><Hash algorithm="MD5">05699d53229f177956888368f37be9ee</Hash><Hash algorithm="SHA256">2D2392C5F28C025899CA10BA957111331494928EF74FDAFD428AB5BD0B8DA9BB</Hash></Cryptography>
+</SoftwareComponent>
+<SoftwareComponent releaseID="BAD01" dellVersion="1" vendorVersion="1" size="12" hashMD5="00" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Broken entry]]></Display></Name>
+  <ComponentType value="DRVR"/>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+</SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" packageID="BAD02X" releaseID="BAD02" path="FOLDER11800015M/1/NoHash.EXE" dellVersion="1" vendorVersion="1.0" dateTime="2026-01-20T07:00:00+00:00" releaseDate="March 12, 2026" size="10" hashMD5="ZZ" packageType="LW64">
+  <Name><Display lang="en"><![CDATA[Entry without hash]]></Display></Name>
+  <ComponentType value="DRVR"><Display lang="en"><![CDATA[Driver]]></Display></ComponentType>
+  <Description><Display lang="en"><![CDATA[x]]></Display></Description>
+  <Category value="NI"><Display lang="en"><![CDATA[Network]]></Display></Category>
+  <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+  <SupportedOperatingSystems><OperatingSystem osCode="W11P4" osArch="x64"><Display lang="en"><![CDATA[Windows 11]]></Display></OperatingSystem></SupportedOperatingSystems>
+  <Criticality value="2"><Display lang="en"><![CDATA[Recommended]]></Display></Criticality>
+  <ImportantInfo URL="https://www.dell.com/support/home/en-us/drivers/driversdetails?driverid=BAD02"/>
+  <Cryptography><Hash algorithm="MD5">ZZ</Hash><Hash algorithm="SHA256">NOTAHASH</Hash></Cryptography>
+</SoftwareComponent>
+</Manifest>

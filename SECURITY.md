@@ -1,0 +1,91 @@
+# Security
+
+## Supported versions
+
+Security fixes go into a new release of the newest version. Older versions do not get fixes of their own.
+
+| Version | Fixes |
+|---|---|
+| The newest release | Yes |
+| Older releases | No: update PatchVice |
+
+PatchVice checks GitHub for a newer version and can install it from Settings > Updates or the banner. Administrators can turn the check off for everyone with a policy, see [Policies](README.md#policies).
+
+## Reporting a vulnerability
+
+Please do not open a public issue, discussion or pull request for a vulnerability.
+
+- Report it privately on GitHub: [Report a vulnerability](https://github.com/Baldissera88/PatchVice/security/advisories/new) (the repository's Security tab, private vulnerability reporting).
+- Or send an e-mail to dbal.itx@gmail.com.
+
+Say what is affected, the version, and how to reproduce it. Leave out real computer names, serial numbers, tenant names and account names; made-up ones such as CONTOSO and PC-0417 are enough. When it is fixed, the release notes say so.
+
+## What PatchVice runs on your PC
+
+PatchVice is a program that installs software, so what it runs is the main thing to understand.
+
+- **Reading changes nothing.** Home, Updates, Drivers, Software, History, reports and the scan only read this PC (WMI, the registry and the uninstall keys) and download the vendor catalog.
+- **An install runs the vendor's own package.** When you choose to install, PatchVice downloads the vendor's file (a Dell Update Package, an HP SoftPaq, a Lenovo package) and starts it with the silent switches the vendor's catalog gives. It runs with the rights of the user who started PatchVice, which must be an administrator, or SYSTEM when Intune or Configuration Manager runs it. PatchVice runs nothing else that it downloaded. It does not run a file that came from anywhere other than the vendor.
+- **Tools of Windows.** PatchVice reads a catalog cabinet with `expand.exe` of Windows, and suspends BitLocker with the tools of Windows. Their output is read as text.
+- **A BIOS update is the riskiest step**, since a failed one can leave a PC that does not start. PatchVice starts it only on AC power with at least 30 percent battery (unless you allow battery in Settings, and never when a policy requires AC power), only after a clear confirmation in the window, and last. On the command line it must be asked for by name with `/kind bios`.
+- **PatchVice has no agent and no service.** It runs only when someone or something starts it. Intune remediations and Configuration Manager run it on their schedule, not PatchVice.
+- **Policies limit it.** `ReadOnly`, `DisableBiosUpdates`, `AllowedKinds` and `RequireAcPower` under `HKLM\SOFTWARE\Policies\PatchVice` are enforced in the window and on the command line. `DisableGraphSignIn` turns off the pages for administrators.
+
+## How downloads are verified
+
+- **https only, to an allow-list.** Catalogs and files come over https on the default port, without a user name in the address, from the hosts of the three makers (`downloads.dell.com`, `dl.dell.com`, `hpia.hpcloud.hp.com`, `ftp.hp.com`, `ftp.ext.hp.com` and `download.lenovo.com`) and from the hosts of a mirror set with a policy. Every redirect is checked again against the same list, and one that leads anywhere else is refused.
+- **Every file is hashed.** The file is compared with the SHA-256 in the vendor's catalog. Where the vendor gives only an MD5, it is used when the catalog itself is signed. A file whose hash does not match is deleted and never run. The hash is checked again right before the file runs, so a file that was swapped on disk in between is not run.
+- **A file with no hash is not run.** When the catalog gives no checksum for a file, PatchVice refuses to run it.
+- **Size limits.** A catalog, and a download that is larger than the size the catalog gives plus a small margin, is refused, so a wrong address cannot fill the disk.
+- **Passwords never reach the log.** A BIOS password is masked in every logged command line, and a password with a quote or a control character is refused instead of being passed on.
+
+## Signature checks on catalogs
+
+- **Dell and HP catalogs are cabinet files signed with Authenticode.** PatchVice checks the signature of the cab before it reads it. The signer has to be the maker of the PC. A catalog whose signature fails is refused and removed from the cache. Because those catalogs are signed, the hashes inside them can be trusted.
+- **Lenovo catalogs are plain XML over https.** The trust is in https to `download.lenovo.com` and in the SHA-256 in each package XML.
+- **A mirror may serve an unsigned cab**, since the mirror is your own copy and you choose it. The vendor hosts may never do so. Downloads from a mirror are still checked against the hash in the catalog.
+
+## Where files are kept and who can read them
+
+- `%ProgramData%\PatchVice` holds the catalog cache, the downloads, the logs and the history. The cache and downloads folders are set, when PatchVice runs as administrator, so only SYSTEM and Administrators can use them, so a standard user cannot swap a file that an administrator or SYSTEM is about to run. The logs can be read by users. A user without administrator rights gets a cache folder under their own profile.
+- Settings are in `HKCU\Software\PatchVice` for the user. They hold no password.
+- Packages built on the Packages page go to a work folder under the user's profile (`%LOCALAPPDATA%\PatchVice\Packages` by default).
+
+## Passwords and tokens
+
+- **BIOS passwords are never stored.** The password is typed in the window, or read from the file you name for the run, and is held in memory for that one update. It is not written to the settings, the history or the log. A password file on disk is yours to protect: keep it where only the account that runs PatchVice can read it, and delete it after the run. For Dell it is a plain text file, for HP the `.bin` file that HP's password tool makes.
+- **The sign-in to Intune uses your browser.** PatchVice never sees your Entra ID password. It gets tokens for delegated permissions only, listed in [Microsoft Graph permissions](README.md#microsoft-graph-permissions). Tokens go only to `graph.microsoft.com` and `login.microsoftonline.com`, over https. The upload of a BIOS app goes to the address Intune gives in Azure Blob Storage, and no token is sent there. The refresh token is kept only if you choose to stay signed in, encrypted with DPAPI for your Windows user.
+- **Publishing needs your say.** Nothing is created in Intune until you press Publish, and an assignment is made only if you ask for it.
+
+## The trust model
+
+What PatchVice keeps and sends is in [PRIVACY.md](PRIVACY.md).
+
+- **The vendor is trusted for what it publishes.** If a maker publishes a bad update with a correct hash in a signed catalog, PatchVice installs it when you choose to. PatchVice checks that the file is the one the catalog names, and that the catalog is the vendor's, not that the update is good. Test BIOS and driver updates on a pilot group first, see [docs/GUIDE.md](docs/GUIDE.md).
+- **Your PC is trusted.** Whoever runs code as an administrator on the PC can make PatchVice install what they want. Keep an administrator's PC as one.
+- **What is read is data.** Catalogs, the release notes from GitHub and the output of tools are read as text and are never run. Names and texts are cleaned and cut before they are shown.
+- **CSV and HTML are made safe.** A CSV cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet does not run it as a formula. The HTML report holds no script.
+- **Updates of PatchVice are checked.** PatchVice downloads only from GitHub's own hosts, over https, follows redirects only to those hosts, and compares the MSI or exe with the SHA-256 in `SHA256SUMS.txt` of the same release, or the one GitHub gives for the file, after the download and again just before it runs. It does not offer pre-releases or drafts. It does not check, install or send usage data as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or while a task sequence runs.
+- **GitHub is trusted for PatchVice's own updates.** `SHA256SUMS.txt` comes from the same release as the files, so it shows that a download is complete and unchanged on the way, not who made the release.
+
+What remains open, by design: the exe and MSI are not code signed (see the [Roadmap](ROADMAP.md)), so SmartScreen warns and AppLocker or WDAC need your own certificate; someone who controls the GitHub release can hold back a newer release or publish a file with a matching `SHA256SUMS.txt`; a BIOS password in a file is only as safe as that file; and the vendors are trusted for their own updates.
+
+## Checking a download
+
+Each release has `SHA256SUMS.txt`, with one `<hash>  <file>` line for `PatchVice.exe` and `PatchVice.msi`. Download it from the [release page](https://github.com/Baldissera88/PatchVice/releases/latest) with the file, then compare.
+
+In PowerShell:
+
+```powershell
+$want = (Select-String -Path .\SHA256SUMS.txt -Pattern '  PatchVice\.msi$').Line.Split(' ')[0]
+$have = (Get-FileHash -Path .\PatchVice.msi -Algorithm SHA256).Hash
+if ($have -eq $want) { 'OK' } else { 'The hash does not match. Do not run this file.' }
+```
+
+On Linux or macOS, in the folder with the downloads:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS.txt
+```
+
+The files are not code signed, so the file properties show no publisher and SmartScreen warns on the first start.

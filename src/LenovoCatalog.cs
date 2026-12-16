@@ -1,0 +1,549 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Text.RegularExpressions;
+    using System.Threading;
+    using System.Xml;
+
+    // The Lenovo catalog engine, modelled on Lenovo System Update and the LSUClient module.
+    // <BaseUrl>/<MTM>_Win11.xml (else _Win10.xml) lists packages; each package XML says what it is, how to install it,
+    // the SHA256 of its files and the rules (Dependencies, DetectInstall) that tell whether it is for this PC and installed.
+    //
+    // The install contract for the installer: the main file is downloaded to the folder %DIR% (no spaces), and
+    // %FILE% is that downloaded file. ExtractCommand and InstallCommand run with %DIR% as the working directory.
+    // Lenovo's %PACKAGEPATH% is written as %DIR%, and a command that starts with the installer's file name starts
+    // with %FILE% instead. Extra files (Update.Files) are placed in %DIR% too.
+    public sealed class LenovoCatalog : IVendorCatalog
+    {
+        public const string DefaultBaseUrl = "https://download.lenovo.com/catalog";
+
+        // Replaceable with an internal mirror (policy LenovoCatalogUrl).
+        public string BaseUrl { get; set; }
+
+        public LenovoCatalog() : this(null) { }
+
+        public LenovoCatalog(string baseUrl)
+        {
+            BaseUrl = string.IsNullOrEmpty(baseUrl) ? DefaultBaseUrl : baseUrl;
+        }
+
+        public Vendor Vendor { get { return Vendor.Lenovo; } }
+
+        public bool Supports(DeviceInfo device)
+        {
+            return device != null && device.Vendor == Vendor.Lenovo && IsMachineType(device.SystemId);
+        }
+
+        static bool IsMachineType(string id)
+        {
+            return !string.IsNullOrEmpty(id) && Regex.IsMatch(id.Trim(), "^[A-Za-z0-9]{4}$");
+        }
+
+        public string CatalogUrl(string machineType, bool win11)
+        {
+            return BaseUrl.TrimEnd('/') + "/" + machineType.Trim().ToUpperInvariant() + (win11 ? "_Win11.xml" : "_Win10.xml");
+        }
+
+        public CatalogResult Load(DeviceInfo device, ICatalogSource source, CancellationToken cancel)
+        {
+            if (device == null) throw new ArgumentNullException("device");
+            if (source == null) throw new ArgumentNullException("source");
+            if (!IsMachineType(device.SystemId)) throw new InvalidOperationException("This PC has no Lenovo machine type, so there is no update list for it.");
+            string mt = device.SystemId.Trim().ToUpperInvariant();
+            CatalogResult result = new CatalogResult();
+            result.Vendor = Vendor.Lenovo;
+
+            List<bool> order = new List<bool>();
+            if (device.IsWindows11) order.Add(true);
+            order.Add(false);
+            string text = null, url = null, lastError = null;
+            bool fell = false;
+            foreach (bool win11 in order)
+            {
+                cancel.ThrowIfCancellationRequested();
+                url = CatalogUrl(mt, win11);
+                try
+                {
+                    text = source.GetText(url, cancel);
+                    if (!string.IsNullOrEmpty(text)) break;
+                    lastError = "the list is empty";
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { lastError = ex.Message; }
+                text = null;
+                if (win11) fell = true;
+            }
+            if (text == null)
+                throw new InvalidOperationException("Lenovo has no update list for machine type " + mt + " (" + lastError + ").");
+            if (fell) result.Warnings.Add("Lenovo has no Windows 11 list for " + mt + ", so the Windows 10 list is used.");
+            result.SourceUrl = url;
+            result.FromCache = source.LastFromCache;
+            result.SignatureChecked = false;
+
+            XmlDocument doc;
+            try { doc = LenovoXml.Load(text); }
+            catch (XmlException ex) { throw new InvalidOperationException("The Lenovo update list for " + mt + " could not be read: " + ex.Message); }
+            if (doc.DocumentElement != null) result.CatalogVersion = LenovoXml.Attr(doc.DocumentElement, "version");
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (XmlElement p in LenovoXml.Descendants(doc, "package"))
+            {
+                cancel.ThrowIfCancellationRequested();
+                // The catalog package element: location and category as child elements or attributes.
+                string loc = LenovoXml.Https(url, LenovoXml.Value(p, "location"));
+                string category = LenovoXml.Value(p, "category");
+                if (loc == null)
+                {
+                    result.Warnings.Add("A package in the Lenovo list has no usable https address and is skipped.");
+                    continue;
+                }
+                if (!seen.Add(loc)) continue;
+                string pxml;
+                try { pxml = source.GetText(loc, cancel); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    result.Warnings.Add("Could not get " + LenovoXml.FileNameOf(loc) + " (" + ex.Message + "). It is skipped.");
+                    continue;
+                }
+                CatalogUpdate u = ParsePackage(pxml, loc, category, result.Warnings);
+                if (u != null) result.Updates.Add(u);
+            }
+            return result;
+        }
+
+        // ---------- package XML ----------
+
+        // One package XML to one update, or null (with a warning) when it cannot be used.
+        public static CatalogUpdate ParsePackage(string xml, string packageUrl, string category, List<string> warnings)
+        {
+            if (warnings == null) warnings = new List<string>();
+            string shortName = LenovoXml.FileNameOf(packageUrl) ?? "a package";
+            XmlDocument doc;
+            try { doc = LenovoXml.Load(xml); }
+            catch (XmlException)
+            {
+                warnings.Add("The package " + shortName + " could not be read. It is skipped.");
+                return null;
+            }
+            XmlElement root = doc.DocumentElement;
+            if (root == null) { warnings.Add("The package " + shortName + " is empty. It is skipped."); return null; }
+            if (!root.LocalName.Equals("package", StringComparison.OrdinalIgnoreCase))
+            {
+                XmlElement inner = null;
+                List<XmlElement> d = LenovoXml.Descendants(root, "package");
+                if (d.Count > 0) inner = d[0];
+                if (inner == null) { warnings.Add("The package " + shortName + " has an unknown form. It is skipped."); return null; }
+                root = inner;
+            }
+
+            CatalogUpdate u = new CatalogUpdate();
+            u.Vendor = Vendor.Lenovo;
+            u.Id = LenovoXml.Attr(root, "id");
+            if (u.Id == null)
+            {
+                string f = shortName;
+                if (f.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)) f = f.Substring(0, f.Length - 4);
+                u.Id = f;
+            }
+            u.MetadataUrl = packageUrl;
+            u.Category = category ?? "";
+            u.Title = TitleOf(root) ?? LenovoXml.Attr(root, "name") ?? u.Id;
+            u.Description = DescOf(LenovoXml.Child(root, "Description"));
+            u.Version = LenovoXml.Value(root, "Version") ?? "";
+            u.ReleaseDate = Versions.ParseDate(LenovoXml.Value(root, "ReleaseDate"));
+            u.Severity = SeverityOf(TypeOf(root, "Severity"));
+            u.Reboot = RebootOf(TypeOf(root, "Reboot"));
+            u.RebootRequired = u.Reboot != RebootBehavior.None;
+            int ptype = TypeOf(root, "PackageType");
+            u.Kind = KindOf(ptype, u.Category);
+            if (u.Reboot == RebootBehavior.PackageReboots) u.Extra["RunLast"] = "true";
+
+            // Files. URLs are relative to the folder of the package XML.
+            XmlElement files = LenovoXml.Child(root, "Files");
+            XmlElement installerEl = LenovoXml.Child(files, "Installer");
+            string mainName = null;
+            bool first = true;
+            foreach (XmlElement f in LenovoXml.Children(installerEl, "File"))
+            {
+                PackageFile pf = FileOf(f, packageUrl, false);
+                if (pf == null) { warnings.Add("A file of " + u.Id + " has no usable address and is left out."); continue; }
+                if (first)
+                {
+                    first = false;
+                    u.DownloadUrl = pf.Url; u.FileName = pf.FileName; u.Size = pf.Size; u.Sha256 = pf.Sha256; u.Md5 = pf.Md5;
+                    mainName = pf.FileName;
+                }
+                else u.Files.Add(pf);
+            }
+            foreach (XmlElement f in LenovoXml.Children(LenovoXml.Child(files, "External"), "File"))
+            {
+                PackageFile pf = FileOf(f, packageUrl, true);
+                if (pf != null) u.Files.Add(pf);
+            }
+            foreach (XmlElement f in LenovoXml.Children(LenovoXml.Child(files, "Readme"), "File"))
+            {
+                PackageFile pf = FileOf(f, packageUrl, false);
+                if (pf != null) { u.ReleaseNotesUrl = pf.Url; break; }
+            }
+            if (u.DownloadUrl == null) warnings.Add("The package " + u.Id + " has no installer file, so it cannot be installed.");
+            else if (u.Sha256 == null && u.Md5 == null) warnings.Add("Lenovo gives no checksum for " + u.FileName + ", so the download cannot be verified.");
+
+            // Commands.
+            u.ExtractCommand = MapCommand(LenovoXml.Value(root, "ExtractCommand"), mainName);
+            XmlElement install = LenovoXml.Child(root, "Install");
+            List<int> rc = new List<int>();
+            if (install != null)
+            {
+                foreach (string part in Regex.Split(LenovoXml.Attr(install, "rc") ?? "", @"[\s,;]+"))
+                {
+                    int c;
+                    if (part.Length > 0 && int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out c) && !rc.Contains(c)) rc.Add(c);
+                }
+                string itype = (LenovoXml.Attr(install, "type") ?? "cmd").ToLowerInvariant();
+                string cmd = LenovoXml.Value(install, "Cmdline");
+                if (itype == "inf")
+                {
+                    XmlElement infEl = LenovoXml.Child(install, "INFCmd");
+                    string inf = LenovoXml.Attr(infEl, "INFfile") ?? (infEl != null && infEl.InnerText.Trim().Length > 0 ? infEl.InnerText.Trim() : null);
+                    if (inf != null) u.InstallCommand = "pnputil /add-driver \"%DIR%\\" + inf.Replace("%PACKAGEPATH%\\", "").Replace("\"", "") + "\" /install";
+                    else u.InstallCommand = MapCommand(cmd, mainName);
+                }
+                else u.InstallCommand = MapCommand(cmd, mainName);
+            }
+            if (rc.Count == 0) rc.Add(0);
+            u.SuccessCodes.AddRange(rc);
+            u.RebootCodes.Add(3010);
+            u.RebootCodes.Add(1641);
+            u.ExitCodeText[3010] = "Done, a restart is needed.";
+            u.ExitCodeText[1641] = "Done, the PC restarts.";
+            if (LenovoXml.Child(root, "ManualInstall") != null && u.InstallCommand == null) u.Extra["ManualInstall"] = "true";
+            if (u.InstallCommand == null)
+                warnings.Add(u.Id + " has no install command that PatchVice can run" + (u.Extra.ContainsKey("ManualInstall") ? " (Lenovo describes manual steps)." : "."));
+
+            // Rules, kept as XML for Evaluate.
+            XmlElement detect = LenovoXml.Child(root, "DetectInstall");
+            XmlElement deps = LenovoXml.Child(root, "Dependencies");
+            XmlElement detectVersion = LenovoXml.Child(root, "DetectVersion");
+            if (detect != null) u.Extra["DetectInstall"] = detect.OuterXml;
+            if (deps != null) u.Extra["Dependencies"] = deps.OuterXml;
+            if (detectVersion != null) u.Extra["DetectVersion"] = detectVersion.OuterXml;
+            foreach (XmlElement rule in new XmlElement[] { detect, deps })
+            {
+                if (rule == null) continue;
+                foreach (string id in LenovoRules.HardwareIds(rule))
+                    if (!u.HardwareIds.Contains(id)) u.HardwareIds.Add(id);
+            }
+            if (detect != null && u.Kind != UpdateKind.Bios) u.CompareVersion = LenovoRules.DriverVersion(detect);
+            if (u.Kind == UpdateKind.Bios) u.CompareVersion = Versions.BiosComparable(u.Version);
+            u.Family = Vendors.KindName(u.Kind) + ":" + Regex.Replace((u.Title ?? "").ToLowerInvariant(), @"[^a-z]+", " ").Trim();
+            return u;
+        }
+
+        static string TitleOf(XmlElement root)
+        {
+            XmlElement t = LenovoXml.Child(root, "Title");
+            string s = DescOf(t);
+            if (s != null) return s;
+            XmlElement dt = LenovoXml.Child(root, "DesktopTitle");
+            return DescOf(dt);
+        }
+
+        // <Title><Desc id="EN">text</Desc></Title>: English first, else the first text.
+        static string DescOf(XmlElement e)
+        {
+            if (e == null) return null;
+            string firstText = null;
+            foreach (XmlElement d in LenovoXml.Children(e, "Desc"))
+            {
+                string t = d.InnerText.Trim();
+                if (t.Length == 0) continue;
+                if ((LenovoXml.Attr(d, "id") ?? "").Equals("EN", StringComparison.OrdinalIgnoreCase)) return t;
+                if (firstText == null) firstText = t;
+            }
+            if (firstText != null) return firstText;
+            bool anyElement = false;
+            foreach (XmlNode n in e.ChildNodes) if (n is XmlElement) anyElement = true;
+            string own = e.InnerText.Trim();
+            return !anyElement && own.Length > 0 ? own : null;
+        }
+
+        static int TypeOf(XmlElement root, string name)
+        {
+            XmlElement e = LenovoXml.Child(root, name);
+            string t = e == null ? null : (LenovoXml.Attr(e, "type") ?? (e.InnerText.Trim().Length > 0 ? e.InnerText.Trim() : null));
+            int v;
+            if (t != null && int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return v;
+            return -1;
+        }
+
+        static Severity SeverityOf(int t)
+        {
+            switch (t)
+            {
+                case 1: return Severity.Critical;
+                case 2: return Severity.Recommended;
+                case 3: return Severity.Optional;
+                default: return Severity.Unknown;
+            }
+        }
+
+        // 0 none, 1 the package reboots itself, 3 required, 4 shutdown, 5 delayed forced. No <Reboot> at all: none.
+        static RebootBehavior RebootOf(int t)
+        {
+            switch (t)
+            {
+                case -1: return RebootBehavior.None;
+                case 0: return RebootBehavior.None;
+                case 1: return RebootBehavior.PackageReboots;
+                case 4: return RebootBehavior.Shutdown;
+                default: return RebootBehavior.Required;
+            }
+        }
+
+        static UpdateKind KindOf(int ptype, string category)
+        {
+            string cat = (category ?? "").ToLowerInvariant();
+            bool dock = cat.Contains("dock");
+            switch (ptype)
+            {
+                case 3: return UpdateKind.Bios;
+                case 4: return dock ? UpdateKind.Dock : UpdateKind.Firmware;
+                case 2: return dock ? UpdateKind.Dock : UpdateKind.Driver;
+                case 1: return UpdateKind.Software;
+            }
+            if (cat.Contains("bios")) return UpdateKind.Bios;
+            if (dock) return UpdateKind.Dock;
+            if (cat.Contains("firmware") || cat.Contains("thunderbolt")) return UpdateKind.Firmware;
+            if (cat.Contains("software") || cat.Contains("utilit") || cat.Contains("vantage") || cat.Contains("application")) return UpdateKind.Software;
+            return UpdateKind.Driver;
+        }
+
+        static PackageFile FileOf(XmlElement f, string packageUrl, bool external)
+        {
+            string name = LenovoXml.Value(f, "Name");
+            if (name == null && f.ChildNodes.Count == 1 && f.FirstChild is XmlText) name = f.InnerText.Trim();
+            if (string.IsNullOrEmpty(name)) return null;
+            string url = LenovoXml.Https(packageUrl, name.Replace('\\', '/'));
+            if (url == null) return null;
+            PackageFile pf = new PackageFile();
+            pf.Url = url;
+            pf.FileName = LenovoXml.FileNameOf(url);
+            pf.Size = LenovoXml.Long(LenovoXml.Value(f, "Size"));
+            // The CRC field is a SHA256 (64 hex) in current packages, an MD5 (32 hex) in old ones, else not usable as a hash.
+            string crc = LenovoXml.Value(f, "CRC");
+            pf.Sha256 = LenovoXml.Hex(crc, 64);
+            pf.Md5 = LenovoXml.Hex(crc, 32);
+            pf.External = external;
+            return pf;
+        }
+
+        // %PACKAGEPATH% is %DIR%; a command that starts with the installer's own file name starts with %FILE%.
+        public static string MapCommand(string cmd, string mainFile)
+        {
+            if (string.IsNullOrEmpty(cmd)) return null;
+            string c = cmd.Trim();
+            if (c.Length == 0) return null;
+            c = Regex.Replace(c, "%PACKAGEPATH%", "%DIR%", RegexOptions.IgnoreCase);
+            if (!string.IsNullOrEmpty(mainFile))
+            {
+                string[] prefixes = { "", "%DIR%\\" };
+                string[] quotes = { "\"", "" };
+                foreach (string pre in prefixes)
+                    foreach (string q in quotes)
+                    {
+                        string start = q + pre + mainFile + q;
+                        if (c.StartsWith(start, StringComparison.OrdinalIgnoreCase) && (c.Length == start.Length || q.Length > 0 || char.IsWhiteSpace(c[start.Length])))
+                            return "%FILE%" + c.Substring(start.Length);
+                    }
+            }
+            return c;
+        }
+
+        // ---------- evaluate ----------
+
+        public List<UpdateFinding> Evaluate(DeviceInfo device, CatalogResult catalog, IDeviceProbe probe)
+        {
+            List<UpdateFinding> list = new List<UpdateFinding>();
+            if (catalog == null || device == null) return list;
+            foreach (CatalogUpdate u in catalog.Updates)
+            {
+                UpdateFinding f;
+                try { f = EvaluateOne(device, u, probe); }
+                catch (Exception ex)
+                {
+                    if (ex is OutOfMemoryException || ex is OperationCanceledException) throw;
+                    f = new UpdateFinding();
+                    f.Update = u;
+                    f.State = UpdateState.Unknown;
+                    f.Reason = "PatchVice could not check this update on this PC.";
+                }
+                list.Add(f);
+            }
+            return list;
+        }
+
+        static string Rule(CatalogUpdate u, string key)
+        {
+            string x;
+            return u.Extra.TryGetValue(key, out x) ? x : null;
+        }
+
+        static string When(DateTime? d)
+        {
+            return d.HasValue ? " from " + d.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "";
+        }
+
+        static string VersionText(CatalogUpdate u)
+        {
+            return string.IsNullOrEmpty(u.Version) ? "" : u.Version;
+        }
+
+        static UpdateFinding EvaluateOne(DeviceInfo device, CatalogUpdate u, IDeviceProbe probe)
+        {
+            UpdateFinding f = new UpdateFinding();
+            f.Update = u;
+
+            // What the package says about hardware: the best match among the installed devices.
+            if (u.HardwareIds.Count > 0 && device.Drivers != null && device.Drivers.Count > 0)
+            {
+                int rank; string matched;
+                InstalledDriver d = HardwareMatch.Best(u.HardwareIds, device.Drivers, out rank, out matched);
+                if (d != null) { f.MatchedDriver = d; f.MatchRank = rank; f.MatchedHardwareId = matched; }
+            }
+
+            // Architecture.
+            if (!string.IsNullOrEmpty(u.Architecture) && !string.IsNullOrEmpty(device.OsArchitecture)
+                && !u.Architecture.Equals(device.OsArchitecture, StringComparison.OrdinalIgnoreCase))
+            {
+                f.State = UpdateState.NotApplicable;
+                f.Reason = "Not for this PC: it is for " + u.Architecture + " and this PC is " + device.OsArchitecture + ".";
+                return f;
+            }
+
+            // Dependencies: is the package for this PC at all.
+            string note = null;
+            string depXml = Rule(u, "Dependencies");
+            if (!string.IsNullOrEmpty(depXml))
+            {
+                RuleResult dep = LenovoRules.Evaluate(depXml, device, probe);
+                if (dep.Value == RuleValue.False)
+                {
+                    f.State = UpdateState.NotApplicable;
+                    f.Reason = "Not for this PC: " + dep.Explanation;
+                    return f;
+                }
+                if (dep.Value == RuleValue.Unsupported) note = dep.Explanation;
+            }
+
+            if (f.MatchedDriver != null && u.Kind != UpdateKind.Bios) f.InstalledVersion = f.MatchedDriver.DriverVersion;
+            if (u.Kind == UpdateKind.Bios) f.InstalledVersion = device.BiosVersion;
+
+            // DetectInstall: is it installed.
+            RuleResult det = null;
+            string detXml = Rule(u, "DetectInstall");
+            if (!string.IsNullOrEmpty(detXml)) det = LenovoRules.Evaluate(detXml, device, probe);
+            bool heuristic = false;
+
+            if (det != null && det.Value == RuleValue.True)
+            {
+                f.State = UpdateState.UpToDate;
+                f.Reason = "Lenovo's check says it is installed. " + det.Explanation;
+            }
+            else if (det != null && det.Value == RuleValue.False)
+            {
+                f.State = UpdateState.Available;
+                f.Reason = "Lenovo's check says it is not installed. " + det.Explanation;
+                if (u.Kind == UpdateKind.Bios)
+                {
+                    // Never offer an older or equal BIOS, whatever the rule says.
+                    int? c = Versions.TryCompare(u.CompareVersion ?? u.Version, device.BiosVersion);
+                    if (c.HasValue && c.Value <= 0)
+                    {
+                        f.State = UpdateState.UpToDate;
+                        f.Reason = "Installed " + device.BiosVersion + ". This is " + VersionText(u) + When(u.ReleaseDate) + ".";
+                    }
+                    else if (!c.HasValue)
+                    {
+                        // Without a version to compare, "not this level" could mean a newer BIOS: never offer a possible downgrade.
+                        f.State = UpdateState.Unknown;
+                        f.Reason = "Lenovo's check says this BIOS level is not installed, but PatchVice cannot compare " + VersionText(u) + " with the installed BIOS "
+                            + (string.IsNullOrEmpty(device.BiosVersionRaw) ? "(not known)" : device.BiosVersionRaw.Trim()) + ".";
+                    }
+                }
+            }
+            else
+            {
+                string why = det == null ? "Lenovo gives no check for this one." : det.Explanation;
+                if (u.Kind == UpdateKind.Bios)
+                {
+                    BiosByVersion(device, u, f, why);
+                    heuristic = f.State == UpdateState.Available;
+                }
+                else
+                {
+                    f.State = UpdateState.Unknown;
+                    f.Reason = "For this model, but PatchVice cannot tell what is installed. " + why;
+                }
+            }
+
+            // Drivers for hardware this PC does not have are not for it.
+            if ((f.State == UpdateState.Available || f.State == UpdateState.Unknown) && f.MatchedDriver == null && u.HardwareIds.Count > 0
+                && (u.Kind == UpdateKind.Driver || u.Kind == UpdateKind.Firmware || u.Kind == UpdateKind.Dock)
+                && device.Drivers != null && device.Drivers.Count > 0)
+            {
+                f.State = UpdateState.NotApplicable;
+                f.Reason = "Not for this PC: it has no device with the hardware id " + u.HardwareIds[0] + ".";
+                return f;
+            }
+
+            if (f.State == UpdateState.Available && f.MatchedDriver != null && !string.IsNullOrEmpty(f.InstalledVersion) && u.Kind != UpdateKind.Bios)
+                f.Reason = "Installed " + f.InstalledVersion + ". This is " + VersionText(u) + When(u.ReleaseDate) + ". " + (det != null ? det.Explanation : "");
+            else if (f.State == UpdateState.Available && string.IsNullOrEmpty(VersionText(u)) == false && u.Kind != UpdateKind.Bios)
+                f.Reason = "Version " + VersionText(u) + When(u.ReleaseDate) + " is not installed. " + (det != null ? det.Explanation : "");
+            f.Reason = f.Reason.Trim();
+            if (note != null && f.State != UpdateState.NotApplicable) f.Reason += " Not all of Lenovo's checks could be run here: " + note;
+
+            bool hasHash = !string.IsNullOrEmpty(u.Sha256) || !string.IsNullOrEmpty(u.Md5);
+            bool canInstall = !string.IsNullOrEmpty(u.InstallCommand) && !string.IsNullOrEmpty(u.DownloadUrl);
+            f.Selected = f.State == UpdateState.Available && u.Severity != Severity.Optional && hasHash && canInstall && !heuristic && note == null;
+            if (f.State == UpdateState.Available && !hasHash) f.Reason += " Lenovo gives no checksum, so it is not selected.";
+            else if (f.State == UpdateState.Available && !canInstall) f.Reason += " It has no install step PatchVice can run, so it is not selected.";
+            else if (f.State == UpdateState.Available && note != null) f.Reason += " It is not selected.";
+            return f;
+        }
+
+        // A BIOS package with no usable rule: compare with the installed BIOS when both are of the same series.
+        static void BiosByVersion(DeviceInfo device, CatalogUpdate u, UpdateFinding f, string why)
+        {
+            f.State = UpdateState.Unknown;
+            string raw = device.BiosVersionRaw ?? "";
+            Match m = Regex.Match(raw.Trim(), "^[A-Za-z0-9]+");
+            string idPart = m.Success ? m.Value.ToUpperInvariant() : "";
+            string pid = (u.Id ?? "").ToUpperInvariant();
+            if (idPart.Length < 4 || pid.Length < 4 || !pid.StartsWith(idPart.Substring(0, 4), StringComparison.Ordinal))
+            {
+                f.Reason = "BIOS for this model, but PatchVice cannot tell whether it fits the installed BIOS " + (string.IsNullOrEmpty(raw) ? "(not known)" : raw.Trim()) + ". " + why;
+                return;
+            }
+            int? c = Versions.TryCompare(u.CompareVersion ?? u.Version, device.BiosVersion);
+            if (!c.HasValue)
+            {
+                f.Reason = "BIOS " + VersionText(u) + " cannot be compared with the installed " + raw.Trim() + ". " + why;
+                return;
+            }
+            if (c.Value > 0)
+            {
+                f.State = UpdateState.Available;
+                f.Reason = "Installed " + device.BiosVersion + ". This is " + VersionText(u) + When(u.ReleaseDate) + ".";
+            }
+            else
+            {
+                f.State = UpdateState.UpToDate;
+                f.Reason = "Installed " + device.BiosVersion + ". This is " + VersionText(u) + When(u.ReleaseDate) + ", the same or older.";
+            }
+        }
+    }
+}

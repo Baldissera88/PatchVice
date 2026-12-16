@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3pvs04w" name="Lenovo Vantage Service" version="3.12.4.0">
+  <Title><Desc id="EN">Lenovo Vantage Service</Desc></Title>
+  <Version>3.12.4.0</Version>
+  <ReleaseDate>2026-03-01</ReleaseDate>
+  <Severity type="3"/>
+  <Reboot type="0"/>
+  <PackageType type="1"/>
+  <Files>
+    <Installer>
+      <File><Name>n3pvs04w.exe</Name><CRC>7777777777777777777777777777777777777777777777777777777777777777</CRC><Size>8800000</Size></File>
+      <File><Name>vantage.cfg</Name><CRC>8888888888888888888888888888888888888888888888888888888888888888</CRC><Size>1200</Size></File>
+    </Installer>
+  </Files>
+  <Install rc="0,3010" type="cmd"><Cmdline>n3pvs04w.exe /VERYSILENT /NORESTART</Cmdline></Install>
+  <DetectInstall>
+    <And>
+      <_RegistryKeyValue><Key>HKEY_LOCAL_MACHINE\SOFTWARE\Lenovo\VantageService</Key><KeyName>Version</KeyName><KeyValue>3.12.4.0^</KeyValue></_RegistryKeyValue>
+      <_FileVersion><File>%ProgramFiles%\Lenovo\VantageService\LenovoVantageService.exe</File><Version>3.12.4.0^</Version></_FileVersion>
+    </And>
+  </DetectInstall>
+  <Dependencies><_OS>WIN11</_OS></Dependencies>
+</Package>

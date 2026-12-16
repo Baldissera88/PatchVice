@@ -1,0 +1,293 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Drawing;
+    using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
+    using System.Windows.Forms;
+
+    // The parts of the list and grid theming that all pages share: a header strip in one colour all the way to the right,
+    // columns that fill the width, comfortable rows.
+    internal static class ListKit
+    {
+        static readonly ConditionalWeakTable<ListView, ListState> states = new ConditionalWeakTable<ListView, ListState>();
+
+        sealed class ListState
+        {
+            public List<double> Weights = new List<double>();
+            public bool Fitting, Attached;
+            // The column that takes the width that is left. -1: all columns share the width by their own widths.
+            public int Fill = -1;
+            public HeaderPaint Header;
+        }
+
+        public static int RowHeight { get { return Dpi.S(28); } }
+        public static int HeaderHeight { get { return Dpi.S(30); } }
+
+        // Draws the details view of the list in the colours of the theme and makes it fill its width. Safe to call again.
+        static ListState StateOf(ListView lv)
+        {
+            ListState st;
+            if (!states.TryGetValue(lv, out st))
+            {
+                st = new ListState();
+                states.Add(lv, st);
+            }
+            return st;
+        }
+
+        // One column takes the width that is left, and the others keep their width.
+        public static void FillColumn(ListView lv, int column)
+        {
+            StateOf(lv).Fill = column;
+        }
+
+        public static void Attach(ListView lv)
+        {
+            ListState st = StateOf(lv);
+            if (st.Attached) return;
+            st.Attached = true;
+            lv.OwnerDraw = true;
+            lv.DrawColumnHeader += DrawHeader;
+            lv.DrawItem += delegate (object s, DrawListViewItemEventArgs e) { e.DrawDefault = lv.View != View.Details; };
+            lv.DrawSubItem += DrawCell;
+            if (lv.SmallImageList == null)
+            {
+                // The height of the images sets the height of the rows.
+                ImageList rows = new ImageList();
+                rows.ImageSize = new Size(1, RowHeight);
+                lv.SmallImageList = rows;
+            }
+            lv.ClientSizeChanged += delegate { Fit(lv); };
+            lv.HandleCreated += delegate { HookHeader(lv); Fit(lv); };
+            lv.HandleDestroyed += delegate { ReleaseHeader(lv); };
+            lv.ColumnWidthChanged += delegate (object s, ColumnWidthChangedEventArgs e)
+            {
+                ListState x;
+                if (!states.TryGetValue(lv, out x) || x.Fitting) return;
+                // The user pulled a column: keep the new widths as the shares, and let the last column take what is left.
+                x.Weights.Clear();
+                Fit(lv);
+            };
+            if (lv.IsHandleCreated) { HookHeader(lv); Fit(lv); }
+        }
+
+        static Theme Th()
+        {
+            return UiStyle.Current ?? Theme.Light();
+        }
+
+        static void DrawHeader(object sender, DrawListViewColumnHeaderEventArgs e)
+        {
+            ListView lv = (ListView)sender;
+            Theme th = Th();
+            using (SolidBrush br = new SolidBrush(th.Header)) e.Graphics.FillRectangle(br, e.Bounds);
+            using (Pen p = new Pen(th.Divider))
+            {
+                e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                if (e.ColumnIndex < lv.Columns.Count - 1) e.Graphics.DrawLine(p, e.Bounds.Right - 1, e.Bounds.Top + Dpi.S(6), e.Bounds.Right - 1, e.Bounds.Bottom - Dpi.S(6));
+            }
+            TextFormatFlags f = Draw.Line | TextFormatFlags.EndEllipsis;
+            if (e.Header.TextAlign == HorizontalAlignment.Right) f |= TextFormatFlags.Right;
+            Draw.Text(e.Graphics, e.Header.Text, Fonts.UiSemibold, new Rectangle(e.Bounds.X + Dpi.S(8), e.Bounds.Y, Math.Max(0, e.Bounds.Width - Dpi.S(16)), e.Bounds.Height), th.Text2, f);
+        }
+
+        static void DrawCell(object sender, DrawListViewSubItemEventArgs e)
+        {
+            ListView lv = (ListView)sender;
+            Theme th = Th();
+            bool sel = e.Item.Selected;
+            Color back = sel ? th.AccentSoft : (e.Item.BackColor.IsEmpty || e.Item.BackColor == SystemColors.Window ? th.Card : e.Item.BackColor);
+            using (SolidBrush br = new SolidBrush(back)) e.Graphics.FillRectangle(br, e.Bounds);
+            using (Pen p = new Pen(th.Divider)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            Rectangle r = e.Bounds;
+            if (e.ColumnIndex == 0 && lv.SmallImageList != null && e.Item.ImageIndex >= 0 && e.Item.ImageIndex < lv.SmallImageList.Images.Count)
+            {
+                Image im = lv.SmallImageList.Images[e.Item.ImageIndex];
+                e.Graphics.DrawImage(im, r.X + Dpi.S(6), r.Y + Math.Max(0, (r.Height - im.Height) / 2), im.Width, im.Height);
+                r = new Rectangle(r.X + im.Width + Dpi.S(6), r.Y, Math.Max(0, r.Width - im.Width - Dpi.S(6)), r.Height);
+            }
+            Color fore = e.Item.ForeColor.IsEmpty || e.Item.ForeColor == SystemColors.WindowText ? th.Text : e.Item.ForeColor;
+            TextFormatFlags f = Draw.Line | TextFormatFlags.EndEllipsis;
+            if (e.ColumnIndex < lv.Columns.Count && lv.Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right) f |= TextFormatFlags.Right;
+            Draw.Text(e.Graphics, e.SubItem.Text, lv.Font, new Rectangle(r.X + Dpi.S(8), r.Y, Math.Max(0, r.Width - Dpi.S(16)), r.Height), fore, f);
+        }
+
+        // The columns keep their shares of the width, and together they fill the list, so the header has no empty end.
+        public static void Fit(ListView lv)
+        {
+            ListState st;
+            if (!states.TryGetValue(lv, out st) || st.Fitting) return;
+            int n = lv.Columns.Count;
+            if (n == 0 || lv.View != View.Details || lv.ClientSize.Width <= Dpi.S(40)) return;
+            st.Fitting = true;
+            try
+            {
+                if (st.Weights.Count != n)
+                {
+                    st.Weights.Clear();
+                    for (int i = 0; i < n; i++) st.Weights.Add(Math.Max(1, lv.Columns[i].Width));
+                }
+                // The columns add up to the client width exactly.
+                int width = lv.ClientSize.Width;
+                int min = Dpi.S(40);
+                int fill = st.Fill >= 0 && st.Fill < n ? st.Fill : -1;
+                int[] w = new int[n];
+                if (fill >= 0)
+                {
+                    int others = 0;
+                    for (int i = 0; i < n; i++) if (i != fill) others += Math.Max(min, (int)st.Weights[i]);
+                    int room = Math.Max(Dpi.S(120), width - others);
+                    double scale = others + room > width && others > 0 ? Math.Max(0.3, (double)(width - Dpi.S(120)) / others) : 1.0;
+                    int used = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i == fill) continue;
+                        w[i] = Math.Max(min, (int)Math.Round(Math.Max(min, st.Weights[i]) * scale));
+                        used += w[i];
+                    }
+                    w[fill] = Math.Max(min, width - used);
+                }
+                else
+                {
+                    double total = 0;
+                    foreach (double x in st.Weights) total += x;
+                    int used = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        w[i] = i == n - 1 ? Math.Max(min, width - used) : Math.Max(min, (int)Math.Round(st.Weights[i] / total * width));
+                        used += w[i];
+                    }
+                }
+                for (int i = 0; i < n; i++) if (lv.Columns[i].Width != w[i]) lv.Columns[i].Width = w[i];
+                lv.Invalidate();
+            }
+            finally { st.Fitting = false; }
+        }
+
+        static void HookHeader(ListView lv)
+        {
+            ListState st;
+            if (!states.TryGetValue(lv, out st)) return;
+            ReleaseHeader(lv);
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
+            try
+            {
+                IntPtr h = ListNative.SendMessage(lv.Handle, 0x101F, IntPtr.Zero, IntPtr.Zero);
+                if (h == IntPtr.Zero) return;
+                st.Header = new HeaderPaint();
+                st.Header.AssignHandle(h);
+            }
+            catch (Exception) { st.Header = null; }
+        }
+
+        static void ReleaseHeader(ListView lv)
+        {
+            ListState st;
+            if (!states.TryGetValue(lv, out st) || st.Header == null) return;
+            try { st.Header.ReleaseHandle(); } catch (Exception) { }
+            st.Header = null;
+        }
+
+        // The native header paints the empty strip after the last column itself. This paints it in the colour of the theme.
+        sealed class HeaderPaint : NativeWindow
+        {
+            const int WM_ERASEBKGND = 0x14, WM_PAINT = 0x0F, HDM_GETITEMCOUNT = 0x1200, HDM_GETITEMRECT = 0x1207;
+
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg == WM_ERASEBKGND)
+                {
+                    try
+                    {
+                        ListNative.RECT rc;
+                        if (ListNative.GetClientRect(Handle, out rc))
+                        {
+                            using (Graphics g = Graphics.FromHdc(m.WParam))
+                            using (SolidBrush br = new SolidBrush(Th().Header))
+                                g.FillRectangle(br, rc.Left, rc.Top, rc.Right - rc.Left, rc.Bottom - rc.Top);
+                            m.Result = (IntPtr)1;
+                            return;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+                base.WndProc(ref m);
+                if (m.Msg == WM_PAINT) PaintEnd();
+            }
+
+            void PaintEnd()
+            {
+                try
+                {
+                    int count = (int)ListNative.SendMessage(Handle, HDM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
+                    ListNative.RECT client;
+                    if (count <= 0 || !ListNative.GetClientRect(Handle, out client)) return;
+                    ListNative.RECT last = new ListNative.RECT();
+                    if (ListNative.SendMessage(Handle, HDM_GETITEMRECT, (IntPtr)(count - 1), ref last) == IntPtr.Zero) return;
+                    if (last.Right >= client.Right) return;
+                    Theme th = Th();
+                    using (Graphics g = Graphics.FromHwnd(Handle))
+                    {
+                        using (SolidBrush br = new SolidBrush(th.Header)) g.FillRectangle(br, last.Right, client.Top, client.Right - last.Right, client.Bottom - client.Top);
+                        using (Pen p = new Pen(th.Divider)) g.DrawLine(p, last.Right, client.Bottom - 1, client.Right, client.Bottom - 1);
+                    }
+                }
+                catch (Exception) { }
+            }
+        }
+
+        // --- grids ---
+
+        static readonly ConditionalWeakTable<DataGridView, object> grids = new ConditionalWeakTable<DataGridView, object>();
+
+        // The grid has the colours of the theme behind and after its columns, its last column fills the width, and its rows are comfortable.
+        public static void AttachGrid(DataGridView g)
+        {
+            object o;
+            if (!grids.TryGetValue(g, out o))
+            {
+                grids.Add(g, g);
+                g.ColumnAdded += delegate { FillLast(g); };
+                g.ColumnDisplayIndexChanged += delegate { FillLast(g); };
+                g.HandleCreated += delegate { FillLast(g); };
+            }
+            g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            g.ColumnHeadersHeight = HeaderHeight;
+            g.RowTemplate.Height = RowHeight;
+            g.RowHeadersVisible = g.RowHeadersVisible && g.RowHeadersWidth > 0;
+            FillLast(g);
+        }
+
+        public static void PadCells(DataGridViewCellStyle s)
+        {
+            s.Padding = new Padding(Dpi.S(6), Dpi.S(3), Dpi.S(6), Dpi.S(3));
+        }
+
+        static void FillLast(DataGridView g)
+        {
+            DataGridViewColumn last = null;
+            foreach (DataGridViewColumn c in g.Columns)
+                if (c.Visible && (last == null || c.DisplayIndex > last.DisplayIndex)) last = c;
+            if (last == null || last.AutoSizeMode == DataGridViewAutoSizeColumnMode.Fill) return;
+            if (last.MinimumWidth < Dpi.S(60)) last.MinimumWidth = Dpi.S(60);
+            last.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        }
+    }
+
+    internal static class ListNative
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref RECT lParam);
+
+        [DllImport("user32.dll")]
+        public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+    }
+}

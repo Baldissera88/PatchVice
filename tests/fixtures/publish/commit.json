@@ -1,0 +1,12 @@
+{
+  "fileEncryptionInfo": {
+    "@odata.type": "#microsoft.graph.fileEncryptionInfo",
+    "encryptionKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+    "macKey": "AgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICE=",
+    "initializationVector": "AwQFBgcICQoLDA0ODxAREg==",
+    "mac": "BAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiM=",
+    "profileIdentifier": "ProfileVersion1",
+    "fileDigest": "BQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQ=",
+    "fileDigestAlgorithm": "SHA256"
+  }
+}

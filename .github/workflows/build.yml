@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Mono and msitools
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools python3
+
+      - name: Check the release files
+        run: ./release-check.sh --no-tests
+
+      - name: Build PatchVice.exe and PatchVice.msi
+        run: ./package.sh
+
+      - name: Run tests
+        run: ./tests/run.sh
+
+      - name: Read version
+        id: info
+        run: |
+          version=$(msiinfo export PatchVice.msi Property | awk -F'\t' '$1=="ProductVersion"{print $2}' | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "PatchVice $version"
+
+      - name: Keep the build as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PatchVice-${{ steps.info.outputs.version }}
+          path: |
+            PatchVice.exe
+            PatchVice.msi
+            SHA256SUMS.txt

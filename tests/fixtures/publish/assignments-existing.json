@@ -1,0 +1,64 @@
+{
+  "@odata.context": "x",
+  "value": [
+    {
+      "@odata.type": "#microsoft.graph.mobileAppAssignment",
+      "id": "a1",
+      "intent": "required",
+      "source": "direct",
+      "sourceId": null,
+      "target": {
+        "@odata.type": "#microsoft.graph.groupAssignmentTarget",
+        "deviceAndAppManagementAssignmentFilterId": null,
+        "deviceAndAppManagementAssignmentFilterType": "none",
+        "groupId": "11111111-1111-4111-8111-111111111111"
+      },
+      "settings": {
+        "@odata.type": "#microsoft.graph.win32LobAppAssignmentSettings",
+        "notifications": "hideAll",
+        "deliveryOptimizationPriority": "notConfigured",
+        "installTimeSettings": null,
+        "restartSettings": null
+      }
+    },
+    {
+      "@odata.type": "#microsoft.graph.mobileAppAssignment",
+      "id": "a2",
+      "intent": "available",
+      "source": "direct",
+      "sourceId": null,
+      "target": {
+        "@odata.type": "#microsoft.graph.allLicensedUsersAssignmentTarget",
+        "deviceAndAppManagementAssignmentFilterId": null,
+        "deviceAndAppManagementAssignmentFilterType": "none"
+      },
+      "settings": {
+        "@odata.type": "#microsoft.graph.win32LobAppAssignmentSettings",
+        "notifications": "showAll",
+        "deliveryOptimizationPriority": "notConfigured",
+        "installTimeSettings": null,
+        "restartSettings": null
+      }
+    },
+    {
+      "@odata.type": "#microsoft.graph.mobileAppAssignment",
+      "id": "a3",
+      "intent": "required",
+      "source": "direct",
+      "sourceId": null,
+      "target": {
+        "@odata.type": "#microsoft.graph.groupAssignmentTarget",
+        "deviceAndAppManagementAssignmentFilterId": null,
+        "deviceAndAppManagementAssignmentFilterType": "none",
+        "groupId": "22222222-2222-4222-8222-222222222222"
+      },
+      "settings": {
+        "@odata.type": "#microsoft.graph.win32LobAppAssignmentSettings",
+        "notifications": "showAll",
+        "deliveryOptimizationPriority": "notConfigured",
+        "installTimeSettings": null,
+        "restartSettings": null
+      }
+    }
+  ]
+}

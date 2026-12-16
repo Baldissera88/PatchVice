@@ -1,0 +1,8 @@
+{
+  "value": [
+    { "id": "aaaaaaaa-0000-0000-0000-000000000001", "displayName": "Drivers - Pilot (manual)", "description": "Pilot ring", "approvalType": "manual", "deviceReporting": 112, "newUpdates": 4, "deploymentDeferralInDays": null, "createdDateTime": "2026-09-01T10:00:00Z",
+      "inventorySyncStatus": { "lastSuccessfulSyncDateTime": "2026-12-15T22:10:00Z", "driverInventorySyncState": "success" } },
+    { "id": "aaaaaaaa-0000-0000-0000-000000000002", "displayName": "Drivers - Broad (automatic)", "approvalType": "automatic", "deviceReporting": 904, "newUpdates": 0, "deploymentDeferralInDays": 14,
+      "inventorySyncStatus": { "lastSuccessfulSyncDateTime": "0001-01-01T00:00:00Z", "driverInventorySyncState": "pending" } }
+  ]
+}

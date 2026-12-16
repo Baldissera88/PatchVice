@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3pw10w" name="Trackpoint Driver (Windows 10)" version="11.0.9">
+  <Title><Desc id="EN">Mouse Driver for Windows 10 (64-bit)</Desc></Title>
+  <Version>11.0.9</Version>
+  <ReleaseDate>2024-08-14</ReleaseDate>
+  <Severity type="3"/>
+  <Reboot type="0"/>
+  <PackageType type="2"/>
+  <Files>
+    <Installer><File><Name>n3pw10w.exe</Name><CRC>BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB</CRC><Size>9000000</Size></File></Installer>
+  </Files>
+  <Install rc="0" type="cmd"><Cmdline>n3pw10w.exe /S</Cmdline></Install>
+  <DetectInstall><_Driver><HardwareID>ACPI\VEN_LEN&amp;DEV_0071</HardwareID><Version>11.0.9^</Version></_Driver></DetectInstall>
+  <Dependencies><_OS>WIN10</_OS></Dependencies>
+</Package>

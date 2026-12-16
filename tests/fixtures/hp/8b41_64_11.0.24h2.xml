@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImagePal>
+  <ImagePalVersion>2026.03.12.1</ImagePalVersion>
+  <SystemInfo>
+    <SystemID>8B41</SystemID>
+    <SystemName>HP EliteBook 840 14 inch G10 Notebook PC</SystemName>
+  </SystemInfo>
+  <Solutions>
+    <UpdateInfo IdRef="sp160123">
+      <Id>sp160123</Id>
+      <Name>HP Elite/Pro Notebook System BIOS (T37) Ver. 01.17.00</Name>
+      <Category>BIOS</Category>
+      <Version>01.17.00 Rev.A</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <Url>ftp.hp.com/pub/softpaq/sp160001-160500/sp160123.exe</Url>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp160001-160500/sp160123.cva</CvaUrl>
+      <ReleaseNotesUrl>http://ftp.hp.com/pub/softpaq/sp160001-160500/sp160123.html</ReleaseNotesUrl>
+      <DateReleased>2026-03-12</DateReleased>
+      <MD5>0123456789ABCDEF0123456789ABCDEF</MD5>
+      <Sha256>00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF</Sha256>
+      <Size>16777216</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp159876">
+      <Id>sp159876</Id>
+      <Name>Intel Iris Xe Graphics Driver</Name>
+      <Category>Driver - Graphics</Category>
+      <Version>31.0.101.5333</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <SSMCompliant>true</SSMCompliant>
+      <DPBCompliant>true</DPBCompliant>
+      <Url>http://ftp.hp.com/pub/softpaq/sp159501-160000/sp159876.exe</Url>
+      <CvaFileUrl>http://ftp.hp.com/pub/softpaq/sp159501-160000/sp159876.cva</CvaFileUrl>
+      <ReleaseNotesUrl>ftp.hp.com/pub/softpaq/sp159501-160000/sp159876.html</ReleaseNotesUrl>
+      <DateReleased>2026-02-20</DateReleased>
+      <MD5>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</MD5>
+      <Size>812345678</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158001">
+      <Id>sp158001</Id>
+      <Name>Realtek High Definition Audio Driver</Name>
+      <Category>Driver - Audio</Category>
+      <Version>6.0.9704.1 A</Version>
+      <Vendor>Realtek</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158001-158500/sp158001.exe</Url>
+      <DateReleased>2025-11-03</DateReleased>
+      <MD5>BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB</MD5>
+      <Size>29000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp157000">
+      <Id>sp157000</Id>
+      <Name>Realtek High Definition Audio Driver</Name>
+      <Category>Driver - Audio</Category>
+      <Version>6.0.9500.1</Version>
+      <Vendor>Realtek</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp156501-157000/sp157000.exe</Url>
+      <DateReleased>2025-06-10</DateReleased>
+      <MD5>CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC</MD5>
+      <Size>28000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp159500">
+      <Id>sp159500</Id>
+      <Name>Intel Wi-Fi 6E AX211 Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>23.60.0.7</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Critical</ReleaseType>
+      <Supersedes>sp159100, sp159700</Supersedes>
+      <Url>ftp.hp.com/pub/softpaq/sp159001-159500/sp159500.exe</Url>
+      <CvaUrl>ftp.hp.com/pub/softpaq/sp159001-159500/sp159500.cva</CvaUrl>
+      <DateReleased>2026-01-15</DateReleased>
+      <MD5>DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD</MD5>
+      <Sha256>FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100</Sha256>
+      <Size>41000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp159700">
+      <Id>sp159700</Id>
+      <Name>Intel Wi-Fi 6E AX211 Driver</Name>
+      <Category>Driver - Network</Category>
+      <Version>23.40.0.5</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp159501-160000/sp159700.exe</Url>
+      <DateReleased>2025-09-02</DateReleased>
+      <MD5>EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE</MD5>
+      <Size>40000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158200">
+      <Id>sp158200</Id>
+      <Name>Intel Management Engine Firmware Update</Name>
+      <Category>Firmware</Category>
+      <Version>16.1.30.2307</Version>
+      <Vendor>Intel</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158001-158500/sp158200.exe</Url>
+      <DateReleased>2025-12-01</DateReleased>
+      <MD5>11111111111111111111111111111111</MD5>
+      <Size>5000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158900">
+      <Id>sp158900</Id>
+      <Name>HP Thunderbolt Dock G4 Firmware</Name>
+      <Category>Dock</Category>
+      <Version>1.0.55.1</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158501-159000/sp158900.exe</Url>
+      <DateReleased>2025-12-20</DateReleased>
+      <MD5>22222222222222222222222222222222</MD5>
+      <Size>12000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158700">
+      <Id>sp158700</Id>
+      <Name>HP Notifications</Name>
+      <Category>Software - Enhancements</Category>
+      <Version>1.2.30.1</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158501-159000/sp158700.exe</Url>
+      <DateReleased>2026-01-08</DateReleased>
+      <MD5>33333333333333333333333333333333</MD5>
+      <Size>9000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158710">
+      <Id>sp158710</Id>
+      <Name>HP Hotkey Support</Name>
+      <Category>Software - Enhancements</Category>
+      <Version>1.7.9.1</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158501-159000/sp158710.exe</Url>
+      <DateReleased>2025-12-05</DateReleased>
+      <MD5>44444444444444444444444444444444</MD5>
+      <Size>11000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158720">
+      <Id>sp158720</Id>
+      <Name>HP Wolf Security</Name>
+      <Category>Software - Security</Category>
+      <Version>5.1.0.3</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Recommended</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158501-159000/sp158720.exe</Url>
+      <DateReleased>2025-12-05</DateReleased>
+      <MD5>55555555555555555555555555555555</MD5>
+      <Size>90000000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp158800">
+      <Id>sp158800</Id>
+      <Name>HP System Default Settings</Name>
+      <Category>Operating System - Enhancements</Category>
+      <Version>1.0.3.0</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp158501-159000/sp158800.exe</Url>
+      <DateReleased>2025-10-01</DateReleased>
+      <MD5>66666666666666666666666666666666</MD5>
+      <Size>1500000</Size>
+    </UpdateInfo>
+    <UpdateInfo IdRef="sp159999">
+      <Id>sp159999</Id>
+      <Name>HP Elite/Pro Notebook Driver Pack for Windows 11</Name>
+      <Category>Manageability - Driver Pack</Category>
+      <Version>24.12.1</Version>
+      <Vendor>HP</Vendor>
+      <ReleaseType>Routine</ReleaseType>
+      <Url>ftp.hp.com/pub/softpaq/sp159501-160000/sp159999.exe</Url>
+      <DateReleased>2026-02-01</DateReleased>
+      <MD5>77777777777777777777777777777777</MD5>
+      <Size>1900000000</Size>
+    </UpdateInfo>
+  </Solutions>
+  <Devices>
+    <Device>
+      <DeviceName>Intel(R) Iris(R) Xe Graphics</DeviceName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_46A6&amp;SUBSYS_8B418086</DeviceId>
+      <SolutionId>sp159876</SolutionId>
+      <DriverVersion>31.0.101.5333</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>Realtek High Definition Audio</DeviceName>
+      <DeviceId>HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0245&amp;SUBSYS_103C8B41</DeviceId>
+      <SolutionId>sp158001</SolutionId>
+      <DriverVersion>6.0.9704.1</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>Realtek High Definition Audio (older)</DeviceName>
+      <DeviceId>HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0245&amp;SUBSYS_103C8B41</DeviceId>
+      <SolutionId>sp157000</SolutionId>
+      <DriverVersion>6.0.9500.1</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>Intel(R) Wi-Fi 6E AX211 160MHz</DeviceName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_51F1&amp;SUBSYS_00948086</DeviceId>
+      <SolutionId>sp159500</SolutionId>
+      <DriverVersion>23.60.0.7</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>Intel(R) Wi-Fi 6E AX211 160MHz</DeviceName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_51F1&amp;SUBSYS_00948086</DeviceId>
+      <SolutionId>sp159700</SolutionId>
+      <DriverVersion>23.40.0.5</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>Intel(R) Management Engine Interface</DeviceName>
+      <DeviceId>PCI\VEN_8086&amp;DEV_51E0</DeviceId>
+      <SolutionId>sp158200</SolutionId>
+      <DriverVersion>2406.5.4.0</DriverVersion>
+    </Device>
+    <Device>
+      <DeviceName>HP Thunderbolt Dock G4</DeviceName>
+      <DeviceId>USB\VID_03F0&amp;PID_0667</DeviceId>
+      <SolutionId>sp158900</SolutionId>
+    </Device>
+  </Devices>
+</ImagePal>

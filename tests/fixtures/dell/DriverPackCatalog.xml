@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-16"?>
+<DriverPackManifest baseLocation="downloads.dell.com" version="26.03.01" dateTime="2026-03-14T06:00:00+00:00" identifier="dp-1">
+  <DriverPackage schemaVersion="2.0" path="FOLDER11800300M/1/Latitude-7440-7640-Win11-A05-ABCDE.cab" releaseID="DPAD888" dellVersion="A05" vendorVersion="A05" dateTime="2026-03-01T07:00:00+00:00" size="1450000000" hashMD5="ad88898332ac63f67c316c5601e75ab7" format="cab" type="win">
+    <Name><Display lang="en"><![CDATA[Latitude 7440 Win11 Driver Pack]]></Display></Name>
+    <Description><Display lang="en"><![CDATA[Latitude 7440 Win11 Driver Pack driver pack]]></Display></Description>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA" name="Latitude 7440"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model><Model systemID="0BDB" name="Latitude 7640"><Display lang="en"><![CDATA[Latitude 7640]]></Display></Model></Brand></SupportedSystems>
+    <SupportedOperatingSystems><OperatingSystem osCode="Windows11" osArch="x64"/></SupportedOperatingSystems>
+    <Cryptography><Hash algorithm="MD5">ad88898332ac63f67c316c5601e75ab7</Hash><Hash algorithm="SHA256">4C3B8DEC1650DF37912D8CDFDE2C6F552AF02F56EE7C76FF2B19D67834049E4E</Hash></Cryptography>
+  </DriverPackage>
+  <DriverPackage schemaVersion="2.0" path="FOLDER11800301M/1/Latitude-7440-7640-Win10-A05-FGHIJ.cab" releaseID="DP3A1A0" dellVersion="A05" vendorVersion="A05" dateTime="2026-03-01T07:00:00+00:00" size="1400000000" hashMD5="3a1a009c7b9ff99642fd6dff4e2d95e9" format="cab" type="win">
+    <Name><Display lang="en"><![CDATA[Latitude 7440 Win10 Driver Pack]]></Display></Name>
+    <Description><Display lang="en"><![CDATA[Latitude 7440 Win10 Driver Pack driver pack]]></Display></Description>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA" name="Latitude 7440"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+    <SupportedOperatingSystems><OperatingSystem osCode="Windows10" osArch="x64"/></SupportedOperatingSystems>
+    <Cryptography><Hash algorithm="MD5">3a1a009c7b9ff99642fd6dff4e2d95e9</Hash><Hash algorithm="SHA256">40AF6E70F9307E62F27B77223F83B6708A5E262FA1E0FC1AB4730561028FB4FE</Hash></Cryptography>
+  </DriverPackage>
+  <DriverPackage schemaVersion="2.0" path="FOLDER11800302M/1/Latitude-7440-WinPE11-A03-KLMNO.cab" releaseID="DPE7AD0" dellVersion="A03" vendorVersion="A03" dateTime="2026-02-01T07:00:00+00:00" size="600000000" hashMD5="e7ad065a7cf939f55ff9a797c601bc96" format="cab" type="winpe">
+    <Name><Display lang="en"><![CDATA[Latitude 7440 WinPE 11.0 Driver Pack]]></Display></Name>
+    <Description><Display lang="en"><![CDATA[Latitude 7440 WinPE 11.0 Driver Pack driver pack]]></Display></Description>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA" name="Latitude 7440"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model></Brand></SupportedSystems>
+    <SupportedOperatingSystems><OperatingSystem osCode="WinPE11" osArch="x64"/></SupportedOperatingSystems>
+    <Cryptography><Hash algorithm="MD5">e7ad065a7cf939f55ff9a797c601bc96</Hash><Hash algorithm="SHA256">FBCFBD218433D295F462170490814B5DB7A1183E2FCB99672A8F673FBB050025</Hash></Cryptography>
+  </DriverPackage>
+  <DriverPackage schemaVersion="2.0" path="FOLDER11800303M/1/Latitude-5450-Win11-A02-PQRST.exe" releaseID="DPC6BA9" dellVersion="A02" vendorVersion="A02" dateTime="2026-02-15T07:00:00+00:00" size="900000000" hashMD5="c6ba93d54f09f939cacfeab918ed5ab6" format="exe" type="win">
+    <Name><Display lang="en"><![CDATA[Latitude 5450 Win11 Driver Pack]]></Display></Name>
+    <Description><Display lang="en"><![CDATA[Latitude 5450 Win11 Driver Pack driver pack]]></Display></Description>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0C12" name="Latitude 5450"><Display lang="en"><![CDATA[Latitude 5450]]></Display></Model></Brand></SupportedSystems>
+    <SupportedOperatingSystems><OperatingSystem osCode="Windows11" osArch="x64"/><OperatingSystem osCode="Windows11" osArch="arm64"/></SupportedOperatingSystems>
+    <Cryptography><Hash algorithm="MD5">c6ba93d54f09f939cacfeab918ed5ab6</Hash><Hash algorithm="SHA256">80744424605D9FC7C66F6B5A0C176AA92EDBFAFA4F3ECD7655957C9BD43D38B0</Hash></Cryptography>
+  </DriverPackage>
+  <DriverPackage releaseID="BADPK" dellVersion="A01" type="win"><Name><Display lang="en">Broken</Display></Name></DriverPackage>
+</DriverPackManifest>

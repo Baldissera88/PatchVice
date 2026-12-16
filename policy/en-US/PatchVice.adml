@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>PatchVice</displayName>
+  <description>Policy settings for PatchVice, the BIOS, driver and firmware update tool for Dell, HP and Lenovo.</description>
+  <resources>
+    <stringTable>
+      <string id="PatchVice">PatchVice</string>
+      <string id="SUPPORTED_PatchVice_1_0">PatchVice 1.0.0 or later</string>
+      <string id="DisableUpdateCheck">Turn off the update check</string>
+      <string id="DisableUpdateCheck_Help">PatchVice checks GitHub at every start and every 6 hours for a newer version and says so on Home and in the Activity strip when one is available. The user can install the new version from PatchVice: it is downloaded from GitHub, checked against the SHA-256 checksums of the release and run. Nothing about the user or the files is sent.
+
+If you enable this policy, PatchVice does not check for updates, does not show the update note, and users cannot turn the check on. Use this when you deploy PatchVice with Intune or ConfigMgr.
+
+If you disable or do not configure this policy, users can turn the check on or off under Settings &gt; Updates. It is on by default.</string>
+      <string id="DisableUsageData">Turn off usage data</string>
+      <string id="DisableUsageData_Help">PatchVice can send anonymous usage data once a day, but only when the user turns it on under Settings &gt; Privacy. It then sends the version, the Windows build, which pages and features were used and how often, and the type of a crash. It never sends paths, file names, app, tenant or group names, or names of computers, users or domains. It is never sent as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or while a task sequence runs.
+
+If you enable this policy, PatchVice does not count or send usage data, does not ask the user about it, and the user cannot turn it on. Settings says that your organization has turned it off.
+
+If you disable or do not configure this policy, usage data stays off until the user turns it on. There is no policy that turns it on for users.</string>
+      <string id="DisableGraphSignIn">Turn off the Intune sign-in</string>
+      <string id="DisableGraphSignIn_Help">The Fleet and Packages pages sign in to Microsoft Entra ID and call Microsoft Graph to read Intune devices and to create Win32 apps. Only what the user reads or publishes goes to Microsoft.
+
+If you enable this policy, PatchVice offers no sign-in and the Fleet page is not shown in the sidebar.
+
+If you disable or do not configure this policy, users can sign in under Settings and use Fleet and Packages.</string>
+      <string id="GraphClientId">Client ID for the sign-in to Intune</string>
+      <string id="GraphClientId_Help">By default PatchVice signs in to Microsoft Graph with the Microsoft Graph Command Line Tools app (client ID 14d82eec-204b-4c2f-b7e8-296a70dab67e). Use this policy to make PatchVice sign in with an app registration of your own organization instead.
+
+The app needs the delegated permissions DeviceManagementApps.ReadWrite.All, DeviceManagementManagedDevices.Read.All and, for the group picker, GroupMember.Read.All (optional), the redirect address http://localhost under Mobile and desktop applications, and public client flows turned on.
+
+If you enable this policy, PatchVice uses this client ID, and the client ID that users can set under Settings is not used. The value must be an ID such as 00000000-0000-0000-0000-000000000000; anything else is ignored.
+
+If you disable or do not configure this policy, users can set their own client ID, and otherwise PatchVice uses the Microsoft Graph Command Line Tools app.</string>
+      <string id="GraphTenant">Tenant for the sign-in to Intune</string>
+      <string id="GraphTenant_Help">The tenant that PatchVice signs in to: a tenant ID or a domain name such as example.onmicrosoft.com.
+
+If you enable this policy, PatchVice signs in to this tenant, and the tenant that users can set under Settings is not used.
+
+If you disable or do not configure this policy, users can set their own tenant, and otherwise PatchVice signs in to the organization of the account that signs in.</string>
+      <string id="ReadOnly">Read only mode: scan and report, install nothing</string>
+      <string id="ReadOnly_Help">In read only mode PatchVice finds updates and shows them, but never installs anything on this PC and never publishes anything to Intune. Every install and publish button is hidden. The command line /install does nothing and exits with code 4; /scan and /detect still work.
+
+If you enable this policy, PatchVice runs in read only mode.
+
+If you disable or do not configure this policy, users with the rights to do so can install updates.</string>
+      <string id="DisableBiosUpdates">Do not offer BIOS updates</string>
+      <string id="DisableBiosUpdates_Help">BIOS updates restart the PC and need AC power and, with BitLocker, a suspended protector. Some organizations roll them out only with their own process.
+
+If you enable this policy, PatchVice does not offer or install BIOS updates, in the window, on the command line and in packages. Drivers, firmware, software and docks are not affected.
+
+If you disable or do not configure this policy, BIOS updates are offered like the other kinds.</string>
+      <string id="AllowedKinds">Kinds of updates that are allowed</string>
+      <string id="AllowedKinds_Help">A comma separated list of the kinds of updates PatchVice may offer and install: bios, driver, firmware, software and dock. For example: driver,firmware,dock
+
+If you enable this policy, only the kinds in the list are offered and installed. A word that is not a kind is ignored; a list with no kind allows nothing. The command line option /kind can only narrow the list further.
+
+If you disable or do not configure this policy, every kind is allowed (a BIOS still only when DisableBiosUpdates is not on).</string>
+      <string id="RequireAcPower">Require AC power for every install</string>
+      <string id="RequireAcPower_Help">A BIOS update always needs AC power. With this policy every install does.
+
+If you enable this policy, PatchVice installs nothing while the PC runs on battery, and says so.
+
+If you disable or do not configure this policy, only a BIOS update needs AC power.</string>
+      <string id="DellCatalogUrl">Dell catalog mirror</string>
+      <string id="DellCatalogUrl_Help">The address of an internal https mirror of the Dell catalog, for example https://updates.example.com/dell/CatalogIndexPC.cab. PatchVice then reads the Dell catalog from there instead of downloads.dell.com, and trusts the host of the address for catalogs and downloads. Downloads are still checked against the hash in the catalog.
+
+Only an https address without a user name is used.
+
+If you disable or do not configure this policy, PatchVice uses downloads.dell.com.</string>
+      <string id="HpCatalogUrl">HP catalog mirror</string>
+      <string id="HpCatalogUrl_Help">The address of an internal https mirror of the HP Image Assistant reference files (the folder that holds ref/platformList.cab and the platform cabs), for example https://updates.example.com/hp/. PatchVice then reads the HP catalog from there instead of hpia.hpcloud.hp.com, and trusts the host of the address. Downloads are still checked against the hash in the catalog.
+
+Only an https address without a user name is used.
+
+If you disable or do not configure this policy, PatchVice uses hpia.hpcloud.hp.com.</string>
+      <string id="LenovoCatalogUrl">Lenovo catalog mirror</string>
+      <string id="LenovoCatalogUrl_Help">The address of an internal https mirror of the Lenovo catalog, for example https://updates.example.com/lenovo/. PatchVice then reads the catalog and the package files from there instead of download.lenovo.com, and trusts the host of the address. Downloads are still checked against the SHA256 in each package.
+
+Only an https address without a user name is used.
+
+If you disable or do not configure this policy, PatchVice uses download.lenovo.com.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="GraphClientId">
+        <textBox refId="GraphClientId">
+          <label>Client ID</label>
+        </textBox>
+      </presentation>
+      <presentation id="GraphTenant">
+        <textBox refId="GraphTenant">
+          <label>Tenant</label>
+        </textBox>
+      </presentation>
+      <presentation id="AllowedKinds">
+        <textBox refId="AllowedKinds">
+          <label>Kinds (bios,driver,firmware,software,dock)</label>
+        </textBox>
+      </presentation>
+      <presentation id="DellCatalogUrl">
+        <textBox refId="DellCatalogUrl">
+          <label>Address (https)</label>
+        </textBox>
+      </presentation>
+      <presentation id="HpCatalogUrl">
+        <textBox refId="HpCatalogUrl">
+          <label>Address (https)</label>
+        </textBox>
+      </presentation>
+      <presentation id="LenovoCatalogUrl">
+        <textBox refId="LenovoCatalogUrl">
+          <label>Address (https)</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

@@ -1,0 +1,332 @@
+# PatchVice guide
+
+A practical guide to PatchVice 1.0.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
+
+**In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Packages](#packages) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
+
+## The window
+
+PatchVice has a sidebar with the pages, a top bar with Back and Forward, **Open** and one search box, and an **Activity** strip at the bottom that says what PatchVice is doing and what it just did.
+
+| Group | Pages |
+|---|---|
+| Start | **Home** |
+| This PC | **Updates**, **Drivers**, **Software**, **History** |
+| Administrators | **Fleet**, **Packages** |
+| Bottom | **Settings**, **Help**, and the fold button |
+
+The pages under This PC are for the PC where PatchVice runs. The pages for administrators sign in to Intune and are about your tenant. If your administrator turned the sign-in off with a policy, **Fleet** is hidden.
+
+**Run as administrator to install.** A scan needs no special rights. Installing a BIOS, driver or firmware update does: start PatchVice as administrator, or run it through Intune or Configuration Manager. When it does not have the rights, the install button says so.
+
+## Home
+
+![Home: the answer for this PC, the PC at a glance, quick actions and recent installs](images/patchvice-home.png)
+
+Home answers one question: **is there anything new for this PC?**
+
+- **The headline** counts the updates by kind, says how many are critical, and reminds you that a BIOS update restarts the PC to finish, so it is installed last. Under it you see when the PC was scanned and which catalog was used: from the saved copy or freshly downloaded, and whether its signature was checked.
+- **Scan now** reads the PC and compares it with the catalog. **Refresh catalog** downloads the vendor's catalog again first.
+- **The PC card** shows the model, serial number, model id, BIOS version and date, Windows build, BitLocker state, power, manufacturer, last scan and catalog.
+- **Notes from the last scan** lists anything PatchVice wants you to know, such as that a catalog for the newest Windows was not available, or that a restart is waiting.
+- **Quick actions:** **Install recommended** (opens Updates with the recommended ones ticked), **View updates**, **Copy for ticket**, **Save report**, **Open log folder** and **Open log in LogVice**.
+- **Recent installs** shows the last ones, with a link to the whole History.
+
+When a restart is already waiting, Home says so with a **Restart now** button. Restart before you install more.
+
+## Updates
+
+![Updates: BIOS, drivers, firmware and software with severity, size and a tick for each](images/patchvice-updates.png)
+
+The list of what is new for this PC, grouped as **BIOS**, **Drivers**, **Firmware**, **Software** and **Docks**. Each row shows the title, the installed version and the new one, the release date, the size, whether a restart is needed, and a severity: **Critical**, **Recommended** or **Optional**.
+
+1. Open **Updates**. If the PC has not been scanned, PatchVice scans it.
+2. Read the rows. Select a row to see **why** PatchVice offers it, in plain words.
+3. Tick what you want. **Select recommended** ticks critical and recommended updates, **Select none** clears the ticks. Optional updates and updates in the state Unknown are never ticked for you. The line next to the buttons says how many are ticked and how much will be downloaded.
+4. Press **Install selected**. PatchVice shows the list, the size and, for a BIOS, extra steps (see below), and asks you to confirm.
+5. Watch the progress. Each update goes through Waiting, Downloading, Checking, Installing and Done. **Cancel** stops after the current update.
+
+![An install in progress: each update waiting, installing or done](images/patchvice-install.png)
+
+**The order.** Drivers first, then firmware, software and docks, and the BIOS last. An update that needs another one waits for it.
+
+**Show up to date and not for this PC** adds the rows that are not offered, each with its reason, so you can see why something is missing. The search box filters by name.
+
+**Pending restart.** If a restart is waiting on the PC, PatchVice stops the run and asks you to restart first, because installing on top of a pending restart can fail. PatchVice never restarts the PC by itself.
+
+### A BIOS update
+
+A BIOS update restarts the PC to finish, and a failed one can leave a PC that does not start. PatchVice takes these steps:
+
+1. **AC power.** The PC must be on AC power with at least 30 percent battery. Plug it in. (Settings > Updates for this PC has **Allow on battery**, off by default, and the policy `RequireAcPower` forbids it.)
+2. **Confirm.** Tick **I understand the PC restarts to finish the BIOS update; keep it plugged in**.
+3. **BIOS password.** If the BIOS has a password, type it. For HP, choose the `.bin` file that HP's password tool made. The password is used for this update only and is never saved or logged. Leave it empty if there is none.
+4. **BitLocker** is suspended for two restarts, so the PC does not ask for the recovery key afterwards, and turns on again by itself. If BitLocker cannot be suspended, the BIOS update does not start. (Settings > Updates for this PC has **Suspend BitLocker**, on by default.)
+5. **Restart.** When the update is done, restart the PC when it suits you. Some BIOS updates finish during the restart, and the screen shows the progress.
+
+## Drivers
+
+![Drivers: every driver on this PC, with the ones that have a newer version marked](images/patchvice-drivers.png)
+
+Every driver installed on this PC, with its class, provider, version, date, INF and hardware id. The ones the vendor has a newer version of are marked and show the new version. **Only with an update** filters to those. **Show the update** jumps to the row on the Updates page. **Copy rows** and **Export CSV** take the list out, for a ticket or a spreadsheet.
+
+If a driver you expected is not marked, see [Unknown states](#unknown-states) below: PatchVice compares versions only when it can be sure what it compares.
+
+## Software
+
+The vendor's own software and utilities for this PC (for example the maker's update tool, a dock manager or a power utility) with the installed version, the new version, size, status and the reason, and below it the apps installed on the PC with version and publisher. **Export apps to CSV** saves the list. Updates for other software through winget are planned.
+
+## History
+
+![History: what was installed, when, and how it ended](images/patchvice-history.png)
+
+What PatchVice installed on this PC, newest first, with the versions, the result and a note: **Installed**, **Installed, restart needed**, **Failed**, **Cancelled** or **Skipped**. **Only problems and restarts** filters the list. **Open the log** opens the log of the selected install, **Open in LogVice** opens it in [LogVice](https://github.com/Baldissera88/LogVice), **Copy for ticket** and **Export CSV** take the lines out. The history is a file in `%ProgramData%\PatchVice`, shared by every user of the PC.
+
+## Fleet
+
+![Fleet: Intune devices by vendor and model, with BIOS versions in use and the newest BIOS](images/patchvice-fleet.png)
+
+For administrators. **Fleet** reads Intune and shows your Windows devices by vendor and model. It only reads. The first use asks you to sign in to Microsoft Entra ID in your browser, see [Microsoft Graph permissions](../README.md#microsoft-graph-permissions).
+
+### Devices by model
+
+1. Open **Fleet** and sign in. PatchVice reads the Windows devices of Intune and the BIOS version each reports. The BIOS versions are kept on this PC for a day, so the next read is fast. **Read again** reads Intune again.
+2. The counts show devices, models, how many are **Behind**, **Up to date**, and **Unknown or not checked**.
+3. Select a model, choose the **Windows** version, and press **Find the newest BIOS**. The newest BIOS comes from the vendor catalog: Lenovo by machine type, HP by platform name, and Dell by a system id that you type once (Intune does not tell it). **System id...** asks for it, and the id is found on the PC with `(Get-CimInstance Win32_ComputerSystem).SystemSKUNumber`.
+4. **Find for all models** does it for every model in the list.
+5. Select a model to see its devices below: name, serial number, user, BIOS, last sync and status.
+6. **Make a BIOS app** and **Driver pack** jump to Packages with the model filled in. **Export models...** and **Export all devices...** save CSV files.
+
+### Driver approvals
+
+![Driver approvals: Windows Update for Business driver update profiles](images/patchvice-approvals.png)
+
+Windows Update for Business can offer drivers and firmware to your devices. A **driver update profile** with **manual approval** waits until you approve each driver; a profile with **automatic approval** approves them after a wait.
+
+1. Open the tab **Driver approvals**. PatchVice lists the profiles, how many new drivers each has, how many devices, and when the inventory was synced. **Sync inventory** asks Intune to refresh it.
+2. Select a profile. The drivers it offers are listed below with version, maker, class, release date, number of devices, kind (Recommended or Other) and status (Needs review, Approved, Declined, Paused).
+3. Filter, or press **Select the ones to review**. Choose a **Start on** date, and press **Approve**, **Decline** or **Pause**.
+
+Approving drivers changes what your devices get, so try a pilot profile first. This needs the permission `DeviceManagementConfiguration.ReadWrite.All`.
+
+## Packages
+
+![Packages: a BIOS app for Intune, built as an .intunewin file](images/patchvice-packages.png)
+
+For administrators. Three tabs make something you deploy.
+
+### BIOS app for Intune
+
+Makes a Win32 app that installs one BIOS on one model.
+
+1. **Choose the BIOS.** Pick the vendor, the model (or type the system id; several models can share a package, so separate ids with commas), and the Windows version, and press **Load the BIOS list**. Select the version you want. PatchVice shows version, date, size and severity.
+2. **BIOS password.** Choose whether the PCs have a BIOS password and give the password file: for Dell a plain text file that is put inside the package, for HP the `.bin` file that HP's tool makes.
+3. **Build package.** PatchVice downloads the vendor file, checks it against the vendor's checksum and builds the package folder with `Install-PatchViceBios.ps1`, `Uninstall-PatchViceBios.ps1`, `Detect-PatchViceBios.ps1`, `Requirement-PatchViceModel.ps1` and a `README.txt`, then packs it as an `.intunewin` file. The package installs only on the model that matches the system id, only on AC power, suspends BitLocker when needed and asks Intune for the restart. Detection is the BIOS version, and the return codes are 0 and 1707 success, 3010 soft restart, 1641 hard restart and 1618 retry.
+4. **Publish to Intune** (optional). Check the app name and description, and **Publish to Intune**. The app is created with its content, detection and requirement. **Assign the app** is optional: without an assignment the app is in Intune but nobody receives it. A Required assignment flashes the BIOS on every matching PC, so start with a small pilot group. Read only mode, `DisableBiosUpdates` and `DisableGraphSignIn` stop publishing. You can still build the package and hand the `.intunewin` to someone who may publish it.
+
+### Driver pack for OS deployment
+
+For Configuration Manager OSD or an Intune task: the vendor's driver pack for a model, unpacked.
+
+1. Pick the vendor, type the model or system id (for example `Latitude 7440`, `EliteBook 840 G10`, `ThinkPad T14 Gen 4` or `0BDA`, `8B41`, `21HD`), choose Windows, and press **Find driver packs**.
+2. Select a pack, choose the **Export to** folder, and press **Download and unpack**. PatchVice checks the download against the vendor's checksum, then unpacks it to `<folder>\DriverPacks\<vendor>\<model>\<Windows>\<version>`.
+3. Use the scripts it writes: `Import-PatchViceDriverPack.ps1` imports the drivers into Configuration Manager as a driver package (or a standard package for a DISM step), `Install-Drivers.ps1` installs them with `pnputil` from Intune or a task sequence step, and the README gives the DISM command for a task sequence.
+
+### Remediation scripts
+
+Choose which kinds to handle (Drivers, Firmware, Vendor software, Docks, and BIOS, which is off) and the least severe update to install (Critical only, Recommended and critical, or All). The page shows four scripts that follow your choice, and **Save the scripts to a folder** writes them:
+
+| Script | For |
+|---|---|
+| `Detect-PatchViceUpdates.ps1` | Intune detection. Exits 1 when updates are available |
+| `Remediate-PatchViceUpdates.ps1` | Intune remediation. Installs them, never restarts, exits 0 when done and 1 when it failed |
+| `Discover-PatchViceUpdates.ps1` | A Configuration Manager configuration item, data type Boolean. Writes True when nothing is available |
+| The same remediation script | The remediation of the noncompliant setting of the configuration item |
+
+PatchVice has to be installed on the PCs, for example with the MSI as a Win32 app. Run both scripts as the system account, with the 64-bit PowerShell.
+
+## Command palette and keyboard shortcuts
+
+**Ctrl+K** opens the command palette. Type to find a page, an action (scan, copy for ticket, save the report), a setting or a Help page, and press Enter. The search box in the top bar opens it too.
+
+| Key | Does |
+|---|---|
+| Ctrl+K | The command palette |
+| Alt+1 to Alt+7 | Home, Updates, Drivers, Software, History, Fleet, Packages |
+| Alt+Left, Alt+Right | Back and Forward, also with the mouse's side buttons |
+| Ctrl+B | Fold or unfold the sidebar |
+| Ctrl+F | Filter the list on the page |
+| Ctrl+O | Open an `.intunewin` file on the Packages page |
+| Ctrl+J | Open or close the Activity panel |
+| Ctrl+, | Settings |
+| F1 | The Help menu |
+| Esc | Close the palette or a window |
+
+Help > Keyboard shortcuts shows them all.
+
+## Settings and policies
+
+Settings has a search box and these parts:
+
+| Part | Holds |
+|---|---|
+| Appearance | The theme (System, Light, Dark, Vice, Terminal, Amber, Synthwave), fold the sidebar, and the start page |
+| Files | The default output folder for reports, exports and `.intunewin` files, and the recent files |
+| Updates | Check for a new version of PatchVice, install it from PatchVice, What's new, and the release page |
+| Updates for this PC | Which kinds to look for (BIOS, Drivers, Firmware, Software, Docks), optional updates, how many hours to keep the catalog (1 to 168), scan when PatchVice opens, **Suspend BitLocker**, **Allow on battery** and a **Proxy address** for the catalogs and downloads |
+| Sign in to Intune | The Intune sign-in: method, stay signed in, look up groups, and the permissions asked for |
+| Privacy | Anonymous usage data, What is sent, where settings are stored and Report a problem |
+
+A setting that an administrator fixes with a policy cannot be changed. The policies are in the [README](../README.md#policies).
+
+## Command line
+
+See [Command line](../README.md#command-line) in the README for the switches and exit codes. A short version:
+
+```powershell
+PatchVice.exe /scan /json C:\Temp\scan.json            # read only
+PatchVice.exe /detect /kind driver,firmware            # exit 1 when something is new
+PatchVice.exe /install /kind driver,firmware /noreboot  # as administrator
+```
+
+## Common tasks
+
+### Update one PC
+
+1. Start PatchVice as administrator on the PC. Open **Updates**.
+2. Press **Select recommended**, read the list and the reasons, and press **Install selected**.
+3. When it is done, restart the PC if History says **restart needed**. Press **Scan now** on Home: the updates are now up to date.
+4. For the ticket, press **Copy for ticket** or **Save report** on Home. Open the log in LogVice if something failed.
+
+### A BIOS update on one PC, with a BIOS password
+
+1. Plug in the PC and close other programs. Have the BitLocker recovery key at hand anyway.
+2. On **Updates**, tick only the BIOS and press **Install selected**.
+3. Tick that you understand the PC restarts, type the BIOS password (or choose the HP `.bin` file), and press **Install**.
+4. When PatchVice says the update is done, save your work and restart. Leave the PC plugged in while it flashes. Do not switch it off.
+5. After the restart, scan again. The BIOS version on Home shows the new version.
+
+A wrong password gives the Dell exit code 7 ("A BIOS password is needed, or the one given is wrong"). Run it again with the right one.
+
+### Keep PCs up to date with an Intune remediation
+
+1. Deploy `PatchVice.msi` to the PCs as a Win32 app (install `msiexec /i PatchVice.msi /qn`, detection by the MSI product code).
+2. In PatchVice open **Packages > Remediation scripts**. Choose the kinds (leave the BIOS off), a minimum severity (Recommended is a good start), and **Save the scripts to a folder**.
+3. In Intune go to **Devices > Scripts and remediations > Create**. Add `Detect-PatchViceUpdates.ps1` as the detection script and `Remediate-PatchViceUpdates.ps1` as the remediation script. Run them with the logged-on credentials **No** (as SYSTEM), **Enforce script signature check** off unless you sign them, and **Run script in 64-bit PowerShell** **Yes**.
+4. Assign to a **pilot group** first, with a daily schedule. Look at the detection output, which lists the updates found, and at the status of the devices.
+5. Use `AllowedKinds` and `ReadOnly` policies to set what is allowed on the PCs.
+6. After a week, widen the assignment. Do not add the BIOS here: use a BIOS app.
+
+The remediation never restarts a PC. A device that needs a restart shows 3010 in its log and restarts when the user does.
+
+### A BIOS app: rollout rings
+
+A wrong BIOS on a PC can be a lost PC, so roll out in rings:
+
+1. **Build it for one model** on **Packages > BIOS app for Intune** and look at the generated scripts and the README.
+2. **Ring 0, IT and lab PCs** of that model (5 to 10). Assign as **Required**. Check that the BIOS version changes, that BitLocker is on again afterwards, and that no PC asks for the recovery key.
+3. **Ring 1, a pilot of users** (about 5 to 10 percent) on different days of the week. Give them a restart that fits, with the Intune restart grace period and a clear message.
+4. **Ring 2, everyone else** of that model, in waves. Stop if a failure shows in one ring.
+5. Use the model requirement that PatchVice builds in, so a PC of another model never runs it, and make one app for each model (or each group of system ids the vendor says share a package).
+6. Use the **Fleet** page to see the effect: how many devices are behind before and after.
+7. When a newer BIOS comes, build a new app that supersedes the old one, or update the content of the existing one, and start again from ring 0.
+
+PCs on battery do not install: the script waits for AC power. Check the app's install status for devices that stayed on battery.
+
+### Make a driver pack for OS deployment
+
+1. Open **Packages > Driver pack for OS deployment**. Pick the vendor, type the model, choose Windows, and **Find driver packs**.
+2. Select the pack, choose the folder (a share the site server can read is practical), and **Download and unpack**.
+3. For Configuration Manager, run `Import-PatchViceDriverPack.ps1` on a machine with the console: `.\Import-PatchViceDriverPack.ps1 -SiteCode ABC -SourcePath \\server\share\Drivers\Pack -PackagePath \\server\share\DriverPackages\Pack`. Add `-Standard` to make a standard package for a DISM step. Then use **Apply Driver Package** in the task sequence with a model condition, or the DISM command from the README: `DISM /Image:%OSDTargetSystemDrive%\ /Add-Driver /Driver:.\ /Recurse`.
+4. For Intune or another task, use `Install-Drivers.ps1` (`powershell.exe -ExecutionPolicy Bypass -NoProfile -File Install-Drivers.ps1`).
+
+### PCs behind a firewall: mirrors and proxy
+
+1. **Allow the hosts** in the [README](../README.md#sources), or send PatchVice through your proxy. Set it in **Settings > Updates for this PC > Proxy address** (such as `http://proxy.example.com:8080`) or leave it empty to use the proxy of Windows.
+2. **Or host a mirror.** Copy the catalogs and the update files to an internal https server, in the same folder layout as the vendor, and set the policies `DellCatalogUrl`, `HpCatalogUrl` and `LenovoCatalogUrl`. The mirror host is trusted for catalogs and downloads, and every download is still checked against the hash in the catalog. A mirror may hold an unsigned copy of a catalog; the vendor hosts may not.
+3. Use `PatchVice.exe /scan` on a PC to see which catalog it used: the JSON report says the source.
+
+## Troubleshooting
+
+### The catalog cannot be reached
+
+Home says the catalog could not be read, or a scan gives an error about the network.
+
+- **Test the address.** From the PC, open `https://downloads.dell.com`, `https://hpia.hpcloud.hp.com` or `https://download.lenovo.com` in a browser. If it does not open, a firewall or proxy blocks it. Allow the hosts in the [README](../README.md#sources).
+- **A proxy that needs a sign-in.** PatchVice uses the proxy of Windows unless you set one. A proxy that asks the user to sign in first, or that opens a page, can block it. Allow the vendor hosts without sign-in, or give the proxy address in Settings.
+- **TLS inspection.** If your proxy replaces certificates, the PC has to trust the proxy's certificate. Catalog signatures are checked on the file itself, so inspection does not hide a bad file, but an untrusted certificate stops the connection.
+- **No internet.** PatchVice uses the saved copy of the catalog while it is newer than the hours you set, and says so on Home. **Refresh catalog** needs the connection.
+- **SYSTEM and the proxy.** A scan as SYSTEM through Intune uses the proxy settings of the machine, not of the user.
+
+### The signature check of the catalog failed
+
+PatchVice says "The catalog was refused". Dell and HP catalogs are signed, and PatchVice refuses one whose signature is not the maker's. The usual causes are a proxy or security product that changed the file, a mirror that serves a modified cab, a PC clock that is far off (a signature has a validity time), or a PC that cannot reach the certificate revocation lists. Press **Refresh catalog** to download it again. Do not turn the check off: it is not a setting. If it keeps failing without a proxy in the way, report it with the address shown in the message.
+
+### HP: no catalog for the newest Windows
+
+HP publishes the catalog for each platform and Windows version, and does not always have one for the newest Windows on a model yet. PatchVice then uses the catalog of the Windows version that exists and shows a note on Home: "HP has no catalog for Windows 11 24H2 on this model yet, so the one for Windows 11 23H2 was used." The result is a good guide, but a driver that exists only for the newer Windows is not listed. Check again after HP has published it.
+
+### Unknown states
+
+**Unknown** means the update is for this model but PatchVice cannot tell what is installed. It is shown, never ticked, and never installed unless you tick it. It happens when:
+
+- the catalog gives no version for the driver, or the installed driver has none;
+- the two versions are in different forms, so they cannot be compared safely;
+- the installed driver is a Microsoft inbox driver and the vendor does not name the device;
+- the PC does not report the hardware (a dock that is not attached, a device that is turned off).
+
+Look at the reason in the row. If you know the update is needed, tick it and install it. It is safe: PatchVice would rather ask you than guess.
+
+### A pending restart
+
+"Restart this PC first. A restart is already waiting." PatchVice stops because installing on top of a pending restart can fail. Restart (Home has a **Restart now** button) and run PatchVice again. A restart may be pending because of Windows Update, a driver or an earlier PatchVice update.
+
+### An update failed or was skipped
+
+Open **History** and read the note, then **Open the log**. Each install has a log in `%ProgramData%\PatchVice\Logs`, with the exact command and the exit code. Open it in LogVice to read it easily. Common causes: the installer needs another package first (the update says it was not run because it needs one that did not install), the package is not for this PC, the PC was on battery, or an installer took longer than its time limit and was stopped.
+
+### Exit codes by vendor
+
+PatchVice turns the installer's exit code into a result and a sentence in History. For a vendor that gives no list, 0 is success and 3010 means a restart is needed.
+
+| Vendor | Code | Meaning in PatchVice |
+|---|---|---|
+| Dell | 0 | Installed |
+| Dell | 1 | Failed |
+| Dell | 2 | Installed, a restart is needed |
+| Dell | 3 | Not needed: already installed, or a related part is missing |
+| Dell | 4 | Not possible: something the update needs is missing |
+| Dell | 5 | Not for this PC: it did not qualify |
+| Dell | 6 | The update restarts the PC now. The queue stops, run PatchVice again after the restart |
+| Dell | 7 | A BIOS password is needed, or the one given is wrong |
+| HP | 0 | Installed |
+| HP | 3010 | Installed, a restart is needed |
+| HP | 1641 | Installed, the installer started a restart |
+| HP | 273 | A BIOS update is staged. Restart to finish it |
+| HP | 282 | A BIOS update: this PC already has this BIOS or a newer one. Nothing to do |
+| HP | 1602 | Cancelled |
+| HP | 1603 | The installer failed |
+| Lenovo | 0 | Installed |
+| Lenovo | 3010, 1641 | Installed, a restart is needed, or the PC restarts |
+| Lenovo | other | As the package lists it in its own return codes, and the reboot type of the package: 1 the package restarts the PC (run last), 3 a restart is required, 4 a shutdown, 5 a delayed restart |
+
+### Exit codes of PatchVice.exe
+
+| Code | Meaning |
+|---|---|
+| 0 | Done, or nothing to do |
+| 1 | Updates found (`/detect`) |
+| 2 | Failed, or a wrong command line. Some failed and a restart is needed too: the text says so |
+| 3010 | Done, a restart is needed |
+| 4 | This PC is not supported (not a Dell, HP or Lenovo), or `/install` is switched off by `ReadOnly` |
+
+### The Intune sign-in fails
+
+- **403 or "not allowed".** The account needs an Intune role that can read devices (Fleet), manage driver update profiles (Driver approvals) or create apps (Packages), and the delegated permission has to be granted. An administrator may have to grant consent for the Microsoft Graph Command Line Tools app, or your own app registration set with `GraphClientId`.
+- **A Conditional Access policy blocked the sign-in** from this device. Use a device that meets the policy.
+- **The browser does not open.** Choose the device code method in Settings > Sign in.
+- **The Fleet page is missing.** The policy `DisableGraphSignIn` is on.
+
+### Getting help
+
+**Help > Report a problem** opens a GitHub issue filled in with the version, Windows and the last errors, with names replaced. You read it before it is sent. Attach the log of the install, without names you do not want to share.

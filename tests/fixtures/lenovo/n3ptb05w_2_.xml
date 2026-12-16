@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3ptb05w" name="Thunderbolt Firmware" version="1.0.4.2">
+  <Title><Desc id="EN">Intel Thunderbolt Controller Firmware</Desc></Title>
+  <Version>1.0.4.2</Version>
+  <ReleaseDate>2026-02-02</ReleaseDate>
+  <Severity type="1"/>
+  <Reboot type="1"/>
+  <PackageType type="4"/>
+  <Files>
+    <Installer><File><Name>n3ptb05w.exe</Name><CRC>6666666666666666666666666666666666666666666666666666666666666666</CRC><Size>2500000</Size></File></Installer>
+  </Files>
+  <Install rc="0,1,3010" type="cmd"><Cmdline>n3ptb05w.exe /s</Cmdline></Install>
+  <DetectInstall>
+    <_Driver><HardwareID>PCI\VEN_8086&amp;DEV_466D</HardwareID><Version>1.0.4.2^</Version></_Driver>
+  </DetectInstall>
+</Package>

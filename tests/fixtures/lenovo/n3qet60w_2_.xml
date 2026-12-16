@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3qet60w" name="n3qet60w" version="1.60" hide="0">
+  <Title><Desc id="EN">BIOS Update Utility (Windows 10/11) - ThinkPad T14 Gen 4</Desc><Desc id="DE">BIOS-Update</Desc></Title>
+  <DesktopTitle><Desc id="EN">BIOS Update Utility</Desc></DesktopTitle>
+  <Version>1.60</Version>
+  <ReleaseDate>2026-03-12</ReleaseDate>
+  <Severity type="2"/>
+  <Reboot type="3"/>
+  <PackageType type="3"/>
+  <Files>
+    <Installer><File><Name>n3qet60w.exe</Name><CRC>2222222222222222222222222222222222222222222222222222222222222222</CRC><Size>16384000</Size></File></Installer>
+    <Readme><File><Name>n3qet60w.txt</Name><CRC>00000000</CRC><Size>9000</Size></File></Readme>
+  </Files>
+  <ExtractCommand>n3qet60w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <Install rc="0,1,3010" type="cmd"><Cmdline>%PACKAGEPATH%\winuptp.exe -s</Cmdline></Install>
+  <Uninstall/>
+  <DetectInstall><_Bios><Level>N3QET60W</Level></_Bios></DetectInstall>
+  <Dependencies><_OS>WIN10</_OS><_OS>WIN11</_OS></Dependencies>
+</Package>

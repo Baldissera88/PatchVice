@@ -1,0 +1,9 @@
+{
+  "value": [
+    { "id": "bbbbbbbb-0000-0000-0000-000000000001", "name": "Intel(R) Wi-Fi 6E AX211 160MHz", "version": "23.60.0.7", "manufacturer": "Intel Corporation", "releaseDateTime": "2026-11-20T00:00:00Z", "driverClass": "Net", "applicableDeviceCount": 87, "approvalStatus": "needsReview", "category": "recommended", "deployDateTime": null },
+    { "id": "bbbbbbbb-0000-0000-0000-000000000002", "name": "Realtek High Definition Audio", "version": "6.0.9700.1", "manufacturer": "Realtek", "releaseDateTime": "2026-10-02T00:00:00Z", "driverClass": "MEDIA", "applicableDeviceCount": 40, "approvalStatus": "approved", "category": "previouslyApproved", "deployDateTime": "2026-12-01T00:00:00Z" },
+    { "id": "bbbbbbbb-0000-0000-0000-000000000003", "name": "Dell Touchpad", "version": "1.2.3", "manufacturer": "Dell", "releaseDateTime": "2026-08-12T00:00:00Z", "driverClass": "HIDClass", "applicableDeviceCount": 12, "approvalStatus": "suspended", "category": "other", "deployDateTime": null },
+    { "id": "bbbbbbbb-0000-0000-0000-000000000004", "name": "Old camera", "version": "1.0", "manufacturer": "Acme", "releaseDateTime": "2025-01-01T00:00:00Z", "driverClass": "Camera", "applicableDeviceCount": 3, "approvalStatus": "declined", "category": "other", "deployDateTime": null },
+    { "approvalStatus": "approved" }
+  ]
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3pex03w" name="Lenovo Utility" version="2.0">
+  <Title><Desc id="EN">Lenovo Utility (vendor detection)</Desc></Title>
+  <Version>2.0</Version>
+  <ReleaseDate>2025-12-01</ReleaseDate>
+  <Severity type="2"/>
+  <Reboot type="0"/>
+  <PackageType type="1"/>
+  <Files>
+    <Installer><File><Name>n3pex03w.exe</Name><CRC>9999999999999999999999999999999999999999999999999999999999999999</CRC><Size>5000000</Size></File></Installer>
+    <External><File><Name>n3pex03w_detect.exe</Name><CRC>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</CRC><Size>40000</Size></File></External>
+  </Files>
+  <Install rc="0" type="cmd"><Cmdline>n3pex03w.exe /S</Cmdline></Install>
+  <DetectInstall><_ExternalDetection><Command>%PACKAGEPATH%\n3pex03w_detect.exe</Command><ReturnCode>0</ReturnCode></_ExternalDetection></DetectInstall>
+</Package>

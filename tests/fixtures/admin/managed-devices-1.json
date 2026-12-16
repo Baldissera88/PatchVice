@@ -1,0 +1,9 @@
+{
+  "@odata.context": "https://graph.microsoft.com/beta/$metadata#deviceManagement/managedDevices(id,deviceName,manufacturer,model,serialNumber,lastSyncDateTime,osVersion,userPrincipalName)",
+  "@odata.nextLink": "https://graph.microsoft.com/beta/deviceManagement/managedDevices?$filter=operatingSystem%20eq%20'Windows'&$top=999&$skiptoken=page2",
+  "value": [
+    { "id": "11111111-1111-1111-1111-111111111111", "deviceName": "LT-DELL-001", "manufacturer": "Dell Inc.", "model": "Latitude 7440", "serialNumber": "ABC1234", "lastSyncDateTime": "2026-12-15T08:30:00Z", "osVersion": "10.0.26100.2605", "userPrincipalName": "anna@contoso.example" },
+    { "id": "22222222-2222-2222-2222-222222222222", "deviceName": "LT-DELL-002", "manufacturer": "Dell Inc.", "model": "Latitude 7440", "serialNumber": "ABC1235", "lastSyncDateTime": "2026-12-14T19:02:11.123Z", "osVersion": "10.0.26100.2605", "userPrincipalName": "=cmd|' /C calc'!A0" },
+    { "id": "33333333-3333-3333-3333-333333333333", "deviceName": "LT-HP-001", "manufacturer": "HP", "model": "HP EliteBook 840 G10 Notebook PC", "serialNumber": "5CG1", "lastSyncDateTime": "2026-12-10T10:00:00Z", "osVersion": "10.0.22631.4460", "userPrincipalName": "bo@contoso.example" }
+  ]
+}

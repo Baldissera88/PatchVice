@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="5AAC21CF-1753-42AD-8C70-A3ADFF6D1830" Name="PatchVice" Language="1033"
+           Version="1.0.0" Manufacturer="Daniel L. Baldissera"
+           UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of PatchVice is already installed." />
+    <Media Id="1" Cabinet="patchvice.cab" EmbedCab="yes" />
+    <Property Id="NETFX4RELEASE">
+      <RegistrySearch Id="NetFx4Release" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="PatchVice needs .NET Framework 4.5 or later.">Installed OR NETFX4RELEASE</Condition>
+
+    <Icon Id="PatchVice.ico" SourceFile="PatchVice.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PatchVice.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Baldissera88/PatchVice" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Baldissera88/PatchVice/issues" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="PatchVice">
+          <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.0.0.0">
+              <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
+                        WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
+            </File>
+          </Component>
+          <Component Id="Registration" Guid="F381C051-03F5-4661-93C9-10BDF5516E1C" Win64="yes">
+            <RegistryValue Root="HKLM" Key="SOFTWARE\PatchVice" Name="InstallDir" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />
+            <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\PatchVice.exe" Value="[INSTALLDIR]PatchVice.exe" Type="string" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <Feature Id="Main" Title="PatchVice" Level="1">
+      <ComponentRef Id="PatchViceExe" />
+      <ComponentRef Id="Registration" />
+    </Feature>
+  </Product>
+</Wix>

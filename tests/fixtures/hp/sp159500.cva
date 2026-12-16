@@ -1,0 +1,24 @@
+[CVA File Information]
+CVAFileVersion=1.0
+
+[Software Title]
+Title=Intel Wi-Fi 6E AX211 Driver
+
+[General]
+Category=Driver - Network
+Version=23.60.0.7
+
+[Devices]
+PCI\VEN_8086&DEV_51F1&SUBSYS_00948086=Intel(R) Wi-Fi 6E AX211 160MHz
+PCI\VEN_8086&DEV_51F0&SUBSYS_00948086=Intel(R) Wi-Fi 6E AX211 160MHz
+PCI\VEN_8086&DEV_51F0&SUBSYS_00948086=duplicate line
+
+[DetailFileInformation]
+File1=netwtw06.sys
+DriverVersion=23.60.0.7
+
+[Install Execution]
+SilentInstall="Setup.exe" -s -norestart
+
+[SoftPaq]
+SoftPaqSHA256=ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100

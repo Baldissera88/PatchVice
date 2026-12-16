@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3paa12w" name="Realtek Audio Driver" version="6.0.9600.1">
+  <Title><Desc id="EN">Realtek High Definition Audio Driver</Desc></Title>
+  <Version>6.0.9600.1</Version>
+  <ReleaseDate>2025-11-05</ReleaseDate>
+  <Severity type="3"/>
+  <Reboot type="0"/>
+  <PackageType type="2"/>
+  <Files>
+    <Installer><File><Name>n3paa12w.exe</Name><CRC>44444444444444444444444444444444</CRC><Size>45000000</Size></File></Installer>
+  </Files>
+  <ExtractCommand>n3paa12w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <Install rc="0,3010" type="inf"><INFCmd INFfile="HDXRT.inf"/></Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>HDAUDIO\FUNC_01&amp;VEN_10EC&amp;DEV_0287</HardwareID>
+      <Version>6.0.9600.1^</Version>
+    </_Driver>
+  </DetectInstall>
+</Package>

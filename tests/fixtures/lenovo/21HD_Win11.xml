@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<packages>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3qet60w_2_.xml</location>
+    <category>BIOS UEFI</category>
+    <checksum type="md5">0A1B2C3D4E5F60718293A4B5C6D7E8F9</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3pgp01w_2_.xml</location>
+    <category>Display and Video Graphics</category>
+    <checksum type="md5">11111111111111111111111111111111</checksum>
+  </package>
+  <package location="https://download.lenovo.com/pccbbs/mobiles/n3paa12w_2_.xml" category="Audio">
+    <checksum type="md5">22222222222222222222222222222222</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3pwl07w_2_.xml</location>
+    <category>Networking: Wireless LAN</category>
+    <checksum type="md5">33333333333333333333333333333333</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3ptb05w_2_.xml</location>
+    <category>Thunderbolt</category>
+    <checksum type="md5">44444444444444444444444444444444</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3pvs04w_2_.xml</location>
+    <category>Lenovo Vantage</category>
+    <checksum type="md5">55555555555555555555555555555555</checksum>
+  </package>
+  <package location="https://download.lenovo.com/pccbbs/mobiles/n3pex03w_2_.xml" category="Software and Utilities">
+    <checksum type="md5">66666666666666666666666666666666</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3pw10w_2_.xml</location>
+    <category>Mouse and Keyboard</category>
+    <checksum type="md5">77777777777777777777777777777777</checksum>
+  </package>
+</packages>

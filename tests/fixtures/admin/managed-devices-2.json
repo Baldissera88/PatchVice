@@ -1,0 +1,7 @@
+{
+  "value": [
+    { "id": "44444444-4444-4444-4444-444444444444", "deviceName": "LT-LEN-001", "manufacturer": "LENOVO", "model": "21HD0043MD", "serialNumber": "PF1", "lastSyncDateTime": "2026-12-15T07:00:00Z", "osVersion": "10.0.22631.4460", "userPrincipalName": "cy@contoso.example" },
+    { "id": "55555555-5555-5555-5555-555555555555", "deviceName": "LT-LEN-002", "manufacturer": "LENOVO", "model": "21HDS01A00", "serialNumber": "PF2", "lastSyncDateTime": "2026-12-15T07:10:00Z", "osVersion": "10.0.22631.4460", "userPrincipalName": "di@contoso.example" },
+    { "id": "66666666-6666-6666-6666-666666666666", "deviceName": "VM-001", "manufacturer": "Microsoft Corporation", "model": "Virtual Machine", "serialNumber": "0000", "lastSyncDateTime": "2026-12-15T07:10:00Z", "osVersion": "10.0.26100.2605", "userPrincipalName": null }
+  ]
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-16"?>
+<ManifestIndex baseLocation="downloads.dell.com/catalog" dateTime="2026-03-14T06:15:00+00:00" version="26.03.01" identifier="idx-1">
+  <GroupManifest version="26.03.01" dateTime="2026-03-14T06:12:44+00:00" size="123456" hashMD5="a6004a8fe4767f1bb309608ced641f72" identifier="g-a6004a">
+    <Description><Display lang="en"><![CDATA[Latitude 5450 Manifest]]></Display></Description>
+    <ManifestInformation path="FOLDER11700100M/1/Latitude_5450_0C12_Win.cab" version="26.03.01" size="1" hashMD5="a6004a8fe4767f1bb309608ced641f72"/>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0C12"><Display lang="en"><![CDATA[Latitude 5450]]></Display></Model></Brand></SupportedSystems>
+  </GroupManifest>
+  <GroupManifest version="26.03.01" dateTime="2026-03-14T06:12:44+00:00" size="123456" hashMD5="acb175a25afe79ca4528a7e365fcf390" identifier="g-acb175">
+    <Description><Display lang="en"><![CDATA[Latitude 7440 Manifest]]></Display></Description>
+    <ManifestInformation path="FOLDER11800099M/1/Latitude_7440_0BDA_Win.cab" version="26.03.01" size="1" hashMD5="acb175a25afe79ca4528a7e365fcf390"/>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0BDA"><Display lang="en"><![CDATA[Latitude 7440]]></Display></Model><Model systemID="0BDB"><Display lang="en"><![CDATA[Latitude 7640]]></Display></Model></Brand></SupportedSystems>
+  </GroupManifest>
+  <GroupManifest version="26.02.01" dateTime="2026-03-14T06:12:44+00:00" size="123456" hashMD5="8d430438e0a69c8759369e0a550d0a43" identifier="g-8d4304">
+    <Description><Display lang="en"><![CDATA[OptiPlex 7010 Manifest]]></Display></Description>
+    <ManifestInformation path="FOLDER11700200M/1/OptiPlex_7010_0B3A_Win.cab" version="26.02.01" size="1" hashMD5="8d430438e0a69c8759369e0a550d0a43"/>
+    <SupportedSystems><Brand key="3" prefix="LAT"><Display lang="en"><![CDATA[Latitude]]></Display><Model systemID="0B3A"><Display lang="en"><![CDATA[OptiPlex 7010]]></Display></Model></Brand></SupportedSystems>
+  </GroupManifest>
+</ManifestIndex>

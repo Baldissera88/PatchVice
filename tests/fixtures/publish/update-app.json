@@ -1,0 +1,132 @@
+{
+  "@odata.type": "#microsoft.graph.win32LobApp",
+  "displayName": "Demo Viewer",
+  "description": "",
+  "publisher": "Example Software",
+  "displayVersion": "2.1.0",
+  "developer": "Example Software",
+  "owner": "IT Packaging",
+  "notes": "Pilot build",
+  "informationUrl": "https://example.com/demo",
+  "privacyInformationUrl": null,
+  "isFeatured": false,
+  "fileName": "DemoViewerSetup.intunewin",
+  "setupFilePath": "DemoViewerSetup.exe",
+  "installCommandLine": "DemoViewerSetup.exe /VERYSILENT /NORESTART",
+  "uninstallCommandLine": "\"C:\\Program Files\\Demo Viewer\\unins000.exe\" /VERYSILENT /NORESTART",
+  "applicableArchitectures": "none",
+  "allowedArchitectures": "x64,arm64",
+  "minimumSupportedWindowsRelease": "21H1",
+  "allowAvailableUninstall": false,
+  "installExperience": {
+    "@odata.type": "#microsoft.graph.win32LobAppInstallExperience",
+    "runAsAccount": "user",
+    "deviceRestartBehavior": "suppress",
+    "maxRunTimeInMinutes": 30
+  },
+  "returnCodes": [
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 0,
+      "type": "success"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 5,
+      "type": "failed"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 1641,
+      "type": "hardReboot"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 3010,
+      "type": "softReboot"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppReturnCode",
+      "returnCode": 1618,
+      "type": "retry"
+    }
+  ],
+  "rules": [
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppFileSystemRule",
+      "ruleType": "detection",
+      "path": "C:\\Program Files\\Demo Viewer",
+      "fileOrFolderName": "viewer.exe",
+      "check32BitOn64System": false,
+      "operationType": "version",
+      "operator": "greaterThanOrEqual",
+      "comparisonValue": "2.1.0"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppRegistryRule",
+      "ruleType": "detection",
+      "check32BitOn64System": true,
+      "keyPath": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Demo Viewer_is1",
+      "valueName": "DisplayVersion",
+      "operationType": "version",
+      "operator": "greaterThanOrEqual",
+      "comparisonValue": "2.1.0"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppRegistryRule",
+      "ruleType": "detection",
+      "check32BitOn64System": false,
+      "keyPath": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Example Software\\Demo Viewer",
+      "valueName": null,
+      "operationType": "exists",
+      "operator": "notConfigured",
+      "comparisonValue": null
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppPowerShellScriptRule",
+      "ruleType": "detection",
+      "displayName": null,
+      "enforceSignatureCheck": false,
+      "runAs32Bit": true,
+      "runAsAccount": null,
+      "scriptContent": "JHAgPSAnQzpcUHJvZ3JhbSBGaWxlc1xEZW1vIFZpZXdlclx2aWV3ZXIuZXhlJwppZiAoVGVzdC1QYXRoICRwKSB7IFdyaXRlLU91dHB1dCAnRm91bmQnIH0K",
+      "operationType": "notConfigured",
+      "operator": "notConfigured",
+      "comparisonValue": null
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppPowerShellScriptRule",
+      "ruleType": "requirement",
+      "displayName": "Has a licence file",
+      "enforceSignatureCheck": true,
+      "runAs32Bit": false,
+      "runAsAccount": "user",
+      "scriptContent": "VGVzdC1QYXRoICdDOlxQcm9ncmFtRGF0YVxFeGFtcGxlIFNvZnR3YXJlXGxpY2VuY2UuZGF0Jwo=",
+      "operationType": "boolean",
+      "operator": "equal",
+      "comparisonValue": "true"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppRegistryRule",
+      "ruleType": "requirement",
+      "check32BitOn64System": false,
+      "keyPath": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Example Software\\Licence",
+      "valueName": "Seats",
+      "operationType": "integer",
+      "operator": "greaterThan",
+      "comparisonValue": "0"
+    },
+    {
+      "@odata.type": "#microsoft.graph.win32LobAppFileSystemRule",
+      "ruleType": "requirement",
+      "path": "C:\\Windows\\System32",
+      "fileOrFolderName": "drivers",
+      "check32BitOn64System": false,
+      "operationType": "exists",
+      "operator": "notConfigured",
+      "comparisonValue": null
+    }
+  ],
+  "msiInformation": null,
+  "committedContentVersion": "2"
+}

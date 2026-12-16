@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3pwl07w" name="Intel Wi-Fi Driver" version="23.80.0.5">
+  <Title><Desc id="EN">Intel Wi-Fi 6E AX211 Driver</Desc></Title>
+  <Version>23.80.0.5</Version>
+  <ReleaseDate>2026-01-15</ReleaseDate>
+  <Severity type="1"/>
+  <Reboot type="0"/>
+  <PackageType type="2"/>
+  <Files>
+    <Installer><File><Name>n3pwl07w.exe</Name><CRC>5555555555555555555555555555555555555555555555555555555555555555</CRC><Size>31000000</Size></File></Installer>
+  </Files>
+  <ExtractCommand>n3pwl07w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <Install rc="0" type="cmd"><Cmdline>%PACKAGEPATH%\Install.cmd</Cmdline></Install>
+  <DetectInstall>
+    <_Driver><HardwareID>PCI\VEN_8086&amp;DEV_51F0</HardwareID><Version>23.80.0.5^</Version></_Driver>
+  </DetectInstall>
+  <Dependencies>
+    <And>
+      <_PnPID>PCI\VEN_8086&amp;DEV_51F0</_PnPID>
+      <_CPUAddressWidth><AddressWidth>64</AddressWidth></_CPUAddressWidth>
+    </And>
+  </Dependencies>
+</Package>

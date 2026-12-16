@@ -1,0 +1,147 @@
+# Testing PatchVice
+
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.0.0.
+
+## Try it with the demo
+
+`--demo` opens PatchVice with a made-up PC and made-up updates. Nothing is read from the PC, the network or the registry, nothing is installed, no update check is made and no sign-in is asked for. Settings stay in memory, so a demo run leaves nothing behind. It works on any Windows PC, whatever its make.
+
+```text
+PatchVice.exe --demo dell       # a Dell Latitude 7440
+PatchVice.exe --demo hp         # an HP EliteBook
+PatchVice.exe --demo lenovo     # a Lenovo ThinkPad
+PatchVice.exe --demo            # Dell
+```
+
+What to look at in the demo:
+
+- **Home** shows the headline, the PC card, a note from the last scan and recent installs. **Scan now** runs again.
+- **Updates** has a BIOS (critical, restart needed), drivers, firmware, software and a dock. Select recommended, press **Install selected** and watch the steps. The BIOS shows the extra confirmation, password and BitLocker note. The demo "installs" without running anything: updates end as installed, and the BIOS and any update that needs a restart end as installed with a restart needed. History shows a made-up failed install from the past. The next scan shows the installed ones as up to date.
+- **Drivers**, **Software** and **History** have made-up data. History also shows the installs of the demo run.
+- **Fleet** shows made-up Intune devices in six models, with BIOS versions, and driver update profiles under **Driver approvals**. **Packages** builds a BIOS package, a driver pack and remediation scripts from made-up data. Publishing is not done in the demo.
+- Use **Ctrl+K**, **Alt+1** to **Alt+7**, Back and Forward and the themes.
+
+The three makes use different catalogs and different installer exit codes, so look at all three: the reasons, sizes and exit code sentences differ a little.
+
+## Pictures with --shot
+
+`--shot <file.png>` draws the window to a picture with made-up data and exits. Nothing is saved to the registry, no update check is made and no sign-in is asked for. It is how the pictures in `docs/images` are made, see [RELEASE.md](RELEASE.md).
+
+```text
+PatchVice.exe --demo dell --page updates --theme vice --size 1400x900 --shot updates.png
+```
+
+| Option | Meaning |
+|---|---|
+| `--page <id>` | `home`, `updates`, `drivers`, `software`, `history`, `fleet`, `packages` or `settings` |
+| `--theme <name>` | `light`, `dark`, `vice`, `terminal`, `amber`, `synthwave` or `system` |
+| `--size WxH` | The size of the window, such as `1400x900` |
+| `--scale <percent>` | The display scale, such as `150`, to check that nothing is cut off |
+| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details` or `all`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers` or `scripts`; Home `scanning` |
+| `--fold` | Start with the sidebar folded |
+
+On Linux with Mono, the demo and the pictures run under a virtual screen:
+
+```sh
+xvfb-run -a -s "-screen 0 1600x1000x24" mono PatchVice.exe --demo hp --page updates --theme vice --size 1400x900 --shot updates.png
+```
+
+Look at every picture for a real name, path or computer before you use it.
+
+## Automatic tests
+
+`./tests/run.sh` builds the source with the tests and runs them under Mono. The vendor engines (Dell, HP, Lenovo), the matching of drivers, the installer, the exit codes, the command line, the policies, the scripts and the Graph code are tested with fixtures and fakes. It ends with `ALL TESTS PASSED`. A part of the name runs only those tests: `./tests/run.sh Policy`. The pages and the real PC are not covered: use the checklist below for them.
+
+## Test on lab machines
+
+Use lab PCs, not users' PCs, and an Intune test tenant that is not in production. Have at least one PC of each make you support, a model with a BIOS that is a version or two behind, and a way to recover a PC (the vendor's recovery tool, a spare of the same model). Take a note of the model, system id, BIOS version and Windows build of each.
+
+### Before you start
+
+- [ ] PatchVice is installed with the MSI on a lab PC of each make (`msiexec /i PatchVice.msi /qn`), or `PatchVice.exe` is on the PC
+- [ ] The PC can reach the vendor hosts (see [Sources](../README.md#sources)), or a mirror is set
+- [ ] BitLocker is on, and you have the recovery key
+- [ ] LogVice is installed, to read the install logs
+- [ ] Start PatchVice as administrator
+
+### 1. First start and the window
+
+- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.0.0`
+- [ ] The sidebar, themes, Ctrl+K, Back and Forward work
+- [ ] **Settings > Privacy** says usage data is off until you turn it on
+
+### 2. The MSI
+
+- [ ] Install, upgrade over an earlier build with PatchVice closed, and uninstall (`msiexec /x {5AAC21CF-1753-42AD-8C70-A3ADFF6D1830} /qn`). The Start menu shortcut appears and goes. The product code is found by Intune or Configuration Manager detection
+
+### 3. Scan
+
+- [ ] **Scan now** shows the right model, serial number, model id, BIOS version and date, Windows build, BitLocker state and power
+- [ ] The catalog line says the make, whether it came from the saved copy, and that the signature was checked (Dell and HP)
+- [ ] Every update has a reason in plain words, and the sizes look right
+- [ ] The BIOS in the list is newer than the installed one. An update that is already installed is **Up to date** and one for other hardware is **Not for this PC** (show them with **Show up to date and not for this PC**)
+- [ ] An **Unknown** update is shown, not ticked
+- [ ] On HP, with a Windows version HP has no catalog for yet, Home says which catalog was used instead
+- [ ] With the network off, the saved catalog is used and Home says so. **Refresh catalog** then says it cannot reach the vendor
+- [ ] **Drivers** lists the drivers with the right versions, and the ones with an update are marked. **Software** lists the vendor software and the installed apps
+
+### 4. Install
+
+- [ ] Install one driver. The steps run (Downloading, Checking, Installing, Done), History has a line, and a log is in `%ProgramData%\PatchVice\Logs`
+- [ ] Change one byte of a downloaded file in `%ProgramData%\PatchVice\Downloads` between Checking and Installing, or use a test file whose hash is wrong. The install stops with a hash message and the file is deleted
+- [ ] Install recommended updates together. The BIOS, if ticked, is last
+- [ ] Cancel in the middle. The current update finishes, the rest are cancelled
+- [ ] An update that needs a restart ends as **restart needed** and PatchVice does not restart the PC
+- [ ] Start a Windows update that leaves a restart pending, then start an install. PatchVice stops and asks for a restart first
+
+### 5. The BIOS
+
+Do this on a PC you can recover.
+
+- [ ] On battery, the BIOS update is refused. On AC power but below 30 percent it is refused too
+- [ ] The confirmation needs the tick. The password box is there (and the `.bin` file choice on HP)
+- [ ] BitLocker protection is suspended before the BIOS runs (`manage-bde -status` shows protection off with 2 reboots left) and is on again after the restarts
+- [ ] With **Suspend BitLocker** off in Settings, the window says BitLocker will not be suspended
+- [ ] With a BIOS password set in the BIOS, a wrong password gives a failure with the vendor's message (Dell exit code 7), and the right one installs. The password is not in the log
+- [ ] After the restart the BIOS version is the new one, and the next scan says the BIOS is up to date
+- [ ] On each make, check the exit code of the BIOS in the log: Dell 2, HP 3010 or 273, Lenovo as the package says
+
+### 6. Command line
+
+- [ ] `PatchVice.exe /scan /json C:\Temp\scan.json` writes the JSON and exits 0. In PowerShell: `(Start-Process .\PatchVice.exe '/scan' -Wait -PassThru).ExitCode`
+- [ ] `/detect` exits 1 when updates are available and 0 when none are
+- [ ] `/install /kind driver /dryrun` shows what would run and installs nothing
+- [ ] `/install /kind driver /noreboot` as administrator installs, and exits 0 or 3010. Without administrator rights it says so and exits 2
+- [ ] `/install` without `/kind` leaves the BIOS out. `/install /kind bios` includes it
+- [ ] On a PC that is not a Dell, HP or Lenovo, `/scan` exits 4
+- [ ] A wrong switch exits 2 and shows the usage
+
+### 7. Policies
+
+Set each with a policy, or by hand under `HKLM\SOFTWARE\Policies\PatchVice`, and check the window and the command line:
+
+- [ ] `ReadOnly` = 1: no install button, `/install` exits 4, `/scan` and `/detect` work, nothing can be published
+- [ ] `DisableBiosUpdates` = 1: no BIOS in the list or in `/install /kind bios`
+- [ ] `AllowedKinds` = `driver,dock`: only those kinds are listed. An empty or wrong list allows nothing
+- [ ] `RequireAcPower` = 1: an install on battery is refused, and **Allow on battery** is locked
+- [ ] `DellCatalogUrl`, `HpCatalogUrl` or `LenovoCatalogUrl` set to a mirror: the scan uses the mirror, and a mirror address that is not https is ignored
+- [ ] `DisableUpdateCheck` and `DisableUsageData` = 1: no check, no question about usage data
+- [ ] `DisableGraphSignIn` = 1: the Fleet page is hidden and Packages cannot publish. `GraphClientId` and `GraphTenant` are used at sign-in
+
+### 8. Fleet, Packages and approvals (test tenant)
+
+- [ ] Sign in. The Fleet page lists the Windows devices by model with BIOS versions. **Find the newest BIOS** works for each make (for Dell after **System id...**)
+- [ ] **Behind**, **Up to date** and **Unknown or not checked** add up to the number of devices
+- [ ] **Driver approvals** lists the profiles of the tenant. Approve, decline and pause change a driver in a **test** profile, and Intune shows it
+- [ ] **Packages > BIOS app for Intune** builds a package, and **Publish to Intune** creates the app with its detection, requirement and return codes. Assign it to a test group of one PC and check that it installs, that the PC restarts as Intune says, and that detection then passes
+- [ ] **Driver pack** downloads and unpacks a pack, and the import script runs in a lab Configuration Manager site
+- [ ] **Remediation scripts** run as a proactive remediation on a lab PC: the detection output lists the updates, the remediation installs them, and the next detection exits 0
+
+### 9. Updates of PatchVice and usage data
+
+- [ ] With a newer release published, **Settings > Updates** offers it, shows the release notes, and **Install** checks the checksum and installs
+- [ ] Usage data: the question on a fresh profile, **What is sent**, turning it off, and the policy `DisableUsageData`
+
+### Reporting what you find
+
+Open an issue on GitHub, or use **Settings > Privacy > Report a problem** in PatchVice. Add the make, the model and system id, the BIOS version, the Windows build and the log of the install, without names you do not want to share.

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<packages>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3qet60w_2_.xml</location>
+    <category>BIOS UEFI</category>
+    <checksum type="md5">0A1B2C3D4E5F60718293A4B5C6D7E8F9</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n3pw10w_2_.xml</location>
+    <category>Mouse and Keyboard</category>
+    <checksum type="md5">77777777777777777777777777777777</checksum>
+  </package>
+</packages>

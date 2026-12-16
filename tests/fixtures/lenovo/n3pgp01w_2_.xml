@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package id="n3pgp01w" name="Intel Graphics Driver" version="31.0.101.5186">
+  <Title><Desc id="EN">Intel Graphics Driver for Windows 11 (64-bit) - ThinkPad T14 Gen 4</Desc></Title>
+  <Version>31.0.101.5186</Version>
+  <ReleaseDate>2026-02-20</ReleaseDate>
+  <Severity type="2"/>
+  <Reboot type="3"/>
+  <PackageType type="2"/>
+  <Files>
+    <Installer><File><Name>n3pgp01w.exe</Name><CRC>3333333333333333333333333333333333333333333333333333333333333333</CRC><Size>912345678</Size></File></Installer>
+    <Readme><File><Name>n3pgp01w.txt</Name><CRC>00000000</CRC><Size>12000</Size></File></Readme>
+  </Files>
+  <ExtractCommand>n3pgp01w.exe /VERYSILENT /DIR=%PACKAGEPATH% /EXTRACT="YES"</ExtractCommand>
+  <Install rc="0,3010" type="cmd"><Cmdline>%PACKAGEPATH%\Setup.exe -s -overwrite</Cmdline></Install>
+  <DetectInstall>
+    <_Driver>
+      <HardwareID>PCI\VEN_8086&amp;DEV_46A6</HardwareID>
+      <HardwareID>PCI\VEN_8086&amp;DEV_46A8</HardwareID>
+      <Version>31.0.101.5186^</Version>
+    </_Driver>
+  </DetectInstall>
+  <Dependencies><_OS>WIN11</_OS></Dependencies>
+</Package>

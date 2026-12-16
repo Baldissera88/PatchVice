@@ -1,0 +1,9 @@
+{
+  "relationships": [
+    {
+      "@odata.type": "#microsoft.graph.mobileAppSupersedence",
+      "supersedenceType": "replace",
+      "targetId": "3f2b8a10-5c4d-4e6f-9a7b-1c2d3e4f5a6b"
+    }
+  ]
+}
