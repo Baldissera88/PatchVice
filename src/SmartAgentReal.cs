@@ -84,6 +84,26 @@ namespace PatchVice
             catch (Exception ex) { return "Windows could not be asked to restart: " + ex.Message; }
         }
 
+        public string CancelRestart()
+        {
+            try
+            {
+                string exe = PatchProcessRules.ResolveSystemTool("shutdown.exe");
+                ProcessStartInfo psi = new ProcessStartInfo(exe, "/a");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                using (Process p = Process.Start(psi))
+                {
+                    if (p == null) return "Windows could not be asked to stop the restart.";
+                    p.WaitForExit(15000);
+                    // 1116: no restart is on its way any more. That is what we want.
+                    if (p.HasExited && p.ExitCode != 0 && p.ExitCode != 1116) return "Windows did not stop the restart (shutdown.exe exit code " + p.ExitCode + ").";
+                }
+                return null;
+            }
+            catch (Exception ex) { return "Windows could not be asked to stop the restart: " + ex.Message; }
+        }
+
         public void ClearRebootMarker()
         {
             try
@@ -173,9 +193,53 @@ namespace PatchVice
             d.Registry = new WindowsSmartRegistry();
             d.Lock = new NamedMutexLock();
             d.ReadOnly = delegate { return Policy.ReadOnly; };
+            d.Conflicts = SmartConflictsReal.Read;
+            d.ActiveHours = delegate { return ActiveHoursReader.Read(); };
+            d.BlockedRestarts = BlockedRestarts;
+            d.UserAskedRestart = UserAskedRestart;
+            d.NewWatch = delegate (Func<bool> asked, Action<string> stopped) { return RestartWatch.ForThisPc(asked, stopped); };
             d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
+            d.Postpone = SmartPostponeFile.ForThisPc();
+            d.NobodySignedInNow = delegate { return SmartSignalsReader.CurrentSignedIn().Count == 0; };
             d.Log = log;
             return d;
+        }
+
+        // Vendor installer restarts that were stopped in the last 30 days, from the history.
+        static int BlockedRestarts(DateTime now)
+        {
+            int n = 0;
+            try
+            {
+                foreach (HistoryEntry e in Wiring.NewHistory().Read(2000))
+                    if (e != null && e.Id == VendorRestartRules.HistoryId && e.Time >= now.AddDays(-30)) n++;
+            }
+            catch (Exception) { }
+            return n;
+        }
+
+        // A user chose "Restart now" in the last 15 minutes: the restart that follows is theirs, the watch leaves it alone.
+        static bool UserAskedRestart()
+        {
+            try
+            {
+                string folder = SmartPaths.UsersFolder;
+                if (!Directory.Exists(folder)) return false;
+                DateTime now = DateTime.Now;
+                foreach (string file in Directory.GetFiles(folder, "*.json"))
+                {
+                    string sid = Path.GetFileNameWithoutExtension(file);
+                    if (!SmartPaths.IsSid(sid)) continue;
+                    string err;
+                    UserChoice c = SmartStateStore.LoadChoice(file, now, sid, out err);
+                    // Only the one user who is signed in can ask for a restart; with two (or an unknown) it is not honoured.
+                    List<string> signed = SmartSignalsReader.CurrentSignedIn();
+                    if (signed.Count != 1 || !string.Equals(signed[0], sid, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (c != null && c.Restart == SmartChoiceRules.RestartNow && now - c.WrittenAt <= TimeSpan.FromMinutes(SmartRestart.ChoiceNowMinutes)) return true;
+                }
+            }
+            catch (Exception) { }
+            return false;
         }
 
         // The PC and the catalog, all kinds that the policy allows (Smart updates choose their own kinds), cache allowed.

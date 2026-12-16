@@ -151,6 +151,15 @@ namespace PatchVice
                 return p;
             }
 
+            // 6b. A package that restarts or shuts down the PC itself (Lenovo reboot type 1 or 4) runs only when nobody is signed in.
+            if (RestartsItself(u) && sig.UserSignedIn)
+            {
+                p.Reason = WaitReason.RestartWindow;
+                p.NotBefore = nextWindow;
+                p.Text = "This package restarts the PC by itself, so it installs only when nobody is signed in.";
+                return p;
+            }
+
             // 7. gates
             if (sig.UserBusy == true)
             {
@@ -190,6 +199,12 @@ namespace PatchVice
             else
                 p.Text = "Installs now.";
             return p;
+        }
+
+        // The package restarts or shuts down the PC on its own (Lenovo reboot type 1 or 4).
+        public static bool RestartsItself(CatalogUpdate u)
+        {
+            return u != null && (u.Reboot == RebootBehavior.PackageReboots || u.Reboot == RebootBehavior.Shutdown);
         }
 
         // " on Wednesday 23 Dec at 17:00" or " tonight at 17:00".
@@ -315,7 +330,13 @@ namespace PatchVice
                 DateTime deadline = st.RestartDeadline.HasValue ? st.RestartDeadline.Value : st.RestartPendingSince.Value.AddHours(s.RestartDeadlineHours);
                 plan.RestartDeadline = deadline;
                 double left = (deadline - now).TotalHours;
-                if (left <= 0)
+                if (left <= 0 && (s.Enforcement == RestartEnforcement.Remind || s.Mode == SmartMode.ReportOnly))
+                {
+                    // Never forced: the notice comes back every hour, and the status says the restart is overdue.
+                    plan.Notice = NoticeLevel.DeadlineSoon;
+                    plan.NoticeText = SmartForce.RemindText;
+                }
+                else if (left <= 0)
                 {
                     if (sig.UserBusy == true && now < deadline.AddHours(s.DeadlineGraceHours))
                     {

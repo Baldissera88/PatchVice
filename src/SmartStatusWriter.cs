@@ -56,6 +56,11 @@ namespace PatchVice
             string last = "";
             if (active.Count > 0) last = active[active.Count - 1].Text ?? "";
             d["LastHealthText"] = Cut(last, 500);
+            d["Conflicts"] = SmartConflicts.SourceList(s.Conflicts);
+            d["ConflictCount"] = s.Conflicts == null ? 0 : s.Conflicts.Count;
+            d["Mode"] = s.Mode.ToString();
+            d["ForceHeld"] = Cut(s.ForceHeldBecause ?? "", 300);
+            d["BlockedVendorRestarts"] = s.BlockedVendorRestarts;
             d["LastError"] = Cut(s.LastError ?? "", 500);
             d["Summary"] = Cut(s.Summary ?? "", 500);
             return d;
@@ -77,13 +82,16 @@ namespace PatchVice
         {
             if (s == null) return "No Smart updates status yet. The agent has not run on this PC.";
             StringBuilder b = new StringBuilder();
-            b.AppendLine("Smart updates: " + (s.Enabled ? "on" : "off") + ", ring " + s.Ring + ", restart " + schedule.ToString().ToLowerInvariant() + ", last run " + s.WrittenAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+            b.AppendLine("Smart updates: " + (!s.Enabled ? "off" : s.Mode == SmartMode.ReportOnly ? "report only" : "on") + ", ring " + s.Ring + ", restart " + schedule.ToString().ToLowerInvariant() + ", last run " + s.WrittenAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
             if (!string.IsNullOrEmpty(s.Summary)) b.AppendLine(s.Summary);
             b.AppendLine("Installed " + s.Installed + ", waiting " + s.Waiting + ", held " + s.Held + ".");
             if (s.NextWindowStart.HasValue) b.AppendLine("Next restart window: " + s.NextWindowStart.Value.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture));
             if (s.RestartDeadline.HasValue) b.AppendLine("Restart needed by " + s.RestartDeadline.Value.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture));
+            if (!string.IsNullOrEmpty(s.ForceHeldBecause)) b.AppendLine("The forced restart waits: " + s.ForceHeldBecause);
+            if (s.BlockedVendorRestarts > 0) b.AppendLine("Restarts by vendor installers that PatchVice stopped (30 days): " + s.BlockedVendorRestarts);
             if (s.CountdownStarted && s.CountdownEnds.HasValue) b.AppendLine("This PC restarts at " + s.CountdownEnds.Value.ToString("HH:mm", CultureInfo.InvariantCulture) + ".");
             foreach (HealthFinding h in s.Health) b.AppendLine("Health: " + h.Text);
+            if (s.Conflicts != null) foreach (UpdateSourceConflict c in s.Conflicts) b.AppendLine("Other update tool: " + c.Text + " " + c.Fix);
             if (!string.IsNullOrEmpty(s.LastError)) b.AppendLine("Last error: " + s.LastError);
             return b.ToString().TrimEnd();
         }

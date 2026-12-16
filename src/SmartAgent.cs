@@ -38,6 +38,8 @@ namespace PatchVice
         // Removes HKLM\SOFTWARE\PatchVice\RebootPending.
         void ClearRebootMarker();
         void AddHistory(string title, string message);
+        // shutdown.exe /a: stops the countdown PatchVice started. Returns null when it is stopped (or none was running), else a sentence.
+        string CancelRestart();
         // The one-shot task for "restart tonight". Returns null or a sentence.
         string ScheduleTonight(DateTime at);
         void RemoveTonight();
@@ -69,6 +71,22 @@ namespace PatchVice
         public Func<bool> ReadOnly;
         // The planner's window test (SmartPlanner.InWindow); null uses the simple one.
         public Func<DateTime, SmartSettings, SmartState, bool> InWindow;
+        // Other tools that also install updates on this PC; read once per run. Null: none looked for.
+        public Func<List<UpdateSourceConflict>> Conflicts;
+        // 1.2 restart safety. All optional: null means "not known" (the rules then use the defaults).
+        // The user's active hours (Windows Update). Null: 8:00-17:00.
+        public Func<ActiveHours> ActiveHours;
+        // Vendor installer restarts that were stopped in the last 30 days (from the history). Null: 0.
+        public Func<DateTime, int> BlockedRestarts;
+        // True while a restart that a user asked for ("Restart now") is on its way, so the watch leaves it alone.
+        public Func<bool> UserAskedRestart;
+        // Makes the watch that stops a vendor installer's own restart: (is a restart asked for, what to do when one was stopped).
+        public Func<Func<bool>, Action<string>, RestartWatch> NewWatch;
+        // Where the one postpone of each pending restart is kept. Null: kept in memory for this run only.
+        public ISmartPostpone Postpone;
+        // Asked right before a package that restarts the PC by itself runs: true only when nobody is signed in now. Null: the
+        // signals of the start of the run decide.
+        public Func<bool> NobodySignedInNow;
         public Action<string> Log;
     }
 
@@ -118,11 +136,13 @@ namespace PatchVice
             SmartState state = d.Store.Load() ?? new SmartState();
             SmartStatus previous = d.Store.LoadStatus();
 
-            if (!settings.Enabled)
+            if (!settings.Enabled || settings.Mode == SmartMode.Off)
             {
+                CancelCountdown(d, previous, now, "Smart updates are turned off");
                 SmartStatus off = new SmartStatus();
                 off.WrittenAt = now;
                 off.Enabled = false;
+                off.Mode = SmartMode.Off;
                 off.Ring = settings.Ring;
                 off.Summary = "Smart updates are off on this PC.";
                 d.Store.SaveStatus(off);
@@ -133,6 +153,23 @@ namespace PatchVice
 
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
+            // Report only: scan, plan and write the status, but install nothing and never restart or start a countdown.
+            bool reportOnly = settings.Mode == SmartMode.ReportOnly;
+            // The users who are signed in. More than one (or one that Windows cannot name) means a user's "Restart now" and "Tonight"
+            // are not honoured, and the notice program says so.
+            ISmartSignalsUsers userList = d.Signals as ISmartSignalsUsers;
+            List<string> sids = userList != null ? userList.SignedInUsers : null;
+            if (sids == null)
+            {
+                // The list is not known: the users who left a choice file say who is there.
+                sids = new List<string>();
+                foreach (UserChoice c in d.Signals.Choices ?? new List<UserChoice>())
+                    if (c != null && !sids.Contains(c.Sid ?? "")) sids.Add(c.Sid ?? "");
+            }
+            bool others = SmartStatusExtra.OthersFrom(sids, signals.UserSignedIn);
+            // A policy that no longer lets PatchVice restart the PC (Report only, Remind) stops the countdown that is running.
+            if (reportOnly) CancelCountdown(d, previous, now, "the policy is now Report only");
+            else if (settings.Enforcement == RestartEnforcement.Remind) CancelCountdown(d, previous, now, "the policy is now Remind");
 
             HealthStep(d, settings, state, signals, now);
 
@@ -143,7 +180,7 @@ namespace PatchVice
             if (scan == null || scan.Error != null || scanError != null)
             {
                 string err = scanError ?? (scan == null ? "The scan gave no answer." : scan.Error);
-                SmartStatus bad = Basic(settings, now, state);
+                SmartStatus bad = Basic(settings, now, state, others);
                 bad.LastError = "The scan failed: " + err;
                 bad.Summary = "Smart updates could not read the update list. Nothing was installed.";
                 // LastRun stays: a run that could not scan had no chance to use a restart window, so a window missed this way still
@@ -154,7 +191,7 @@ namespace PatchVice
             }
             if (!scan.Supported)
             {
-                SmartStatus un = Basic(settings, now, state);
+                SmartStatus un = Basic(settings, now, state, others);
                 un.Summary = scan.UnsupportedReason ?? "This PC has no vendor update catalog.";
                 Finish(d, settings, state, un, now);
                 Log(d, un.Summary);
@@ -171,12 +208,14 @@ namespace PatchVice
             int installed = 0;
             string firstFailure = null;
             bool readOnly = d.ReadOnly != null && d.ReadOnly();
+            if (reportOnly) ReportBaseline(d, state, scan);
 
             // What goes in now.
             List<UpdateFinding> toInstall = new List<UpdateFinding>();
             foreach (PlannedUpdate p in plan.Items)
             {
                 if (p.Action != SmartAction.InstallNow || p.Finding == null) continue;
+                if (reportOnly) { p.Text = "Report only: PatchVice would install this now. " + (p.Text ?? ""); continue; }
                 if (readOnly) { notes[Key(p.Finding)] = "Your administrator allows no installs on this PC (read only)."; continue; }
                 if (!string.IsNullOrEmpty(p.Finding.Update.PasswordArgument) && device != null && device.BiosPasswordSet == true)
                 {
@@ -184,6 +223,13 @@ namespace PatchVice
                     continue;
                 }
                 toInstall.Add(p.Finding);
+            }
+            // A restart is on its way (a countdown that is running, or a user's Restart now): nothing new starts, so no installer is cut
+            // off by that restart. The updates go in at the next run.
+            if (toInstall.Count > 0 && RestartOnItsWay(d, previous, now))
+            {
+                foreach (UpdateFinding f in toInstall) notes[Key(f)] = "A restart is on its way. This update installs after it.";
+                toInstall.Clear();
             }
 
             bool rideAlong = signals.WindowsRestartPending && !state.RestartPendingSince.HasValue;
@@ -207,6 +253,40 @@ namespace PatchVice
                 o.AllowBiosOnBattery = false;
                 // Smart updates decide when to install, also on top of a restart that is waiting (ours or Windows').
                 o.IgnorePendingReboot = true;
+                // No vendor installer restarts the PC on its own. A package that does (Lenovo reboot type 1 or 4) runs only with nobody
+                // signed in. A restart that a user asked for, or one that PatchVice started, is not touched by the watch.
+                o.BlockVendorRestarts = settings.BlockVendorRestarts;
+                o.AllowPackageReboot = !signals.UserSignedIn;
+                if (o.AllowPackageReboot && d.NobodySignedInNow != null)
+                {
+                    Func<bool> nobody = d.NobodySignedInNow;
+                    // Someone may sign in while the run goes on: asked again right before the package runs. An error means "someone".
+                    o.PackageRebootOk = delegate { try { return nobody(); } catch (Exception) { return false; } };
+                }
+                // A script that restarts the PC runs only in the restart window with nobody signed in, or after the user's Restart now.
+                o.ScriptRestartOk = delegate
+                {
+                    try
+                    {
+                        DateTime t = d.System.Now;
+                        bool nobodyHere = d.NobodySignedInNow != null ? d.NobodySignedInNow() : !signals.UserSignedIn;
+                        bool inWindow = (d.InWindow != null ? d.InWindow(t, settings, state) : SmartRestart.InWindow(t, settings)) && SmartPlanner.RuleOk(t, settings, state);
+                        if (nobodyHere && inWindow) return true;
+                        return !others && SmartRestart.PickChoice(d.Signals.Choices, state, t, "now") != null;
+                    }
+                    catch (Exception) { return false; }
+                };
+                if (settings.BlockVendorRestarts && d.NewWatch != null)
+                {
+                    DateTime? running = previous != null && previous.CountdownStarted ? previous.CountdownEnds : null;
+                    Func<bool> asked = delegate
+                    {
+                        if (running.HasValue && running.Value > d.System.Now) return true;
+                        if (d.UserAskedRestart != null && d.UserAskedRestart()) return true;
+                        return !others && SmartRestart.PickChoice(d.Signals.Choices, state, d.System.Now, "now") != null;
+                    };
+                    o.Watch = delegate (Action<string> stopped) { return d.NewWatch(asked, stopped); };
+                }
                 Log(d, "Installing " + toInstall.Count + " update(s).");
                 List<InstallOutcome> outcomes = d.Installer.Run(toInstall, o, delegate (InstallProgress p)
                 {
@@ -276,7 +356,7 @@ namespace PatchVice
                 plan = d.Planner.Plan(left, settings, state, signals, device);
             }
 
-            SmartStatus status = Basic(settings, now, state);
+            SmartStatus status = Basic(settings, now, state, others);
             status.Items = plan.Items;
             foreach (PlannedUpdate p in plan.Items)
             {
@@ -290,6 +370,14 @@ namespace PatchVice
             }
             status.NextWindowStart = plan.NextWindowStart;
             status.RestartDeadline = state.RestartPendingSince.HasValue ? (state.RestartDeadline ?? plan.RestartDeadline) : plan.RestartDeadline;
+            status.BlockedVendorRestarts = BlockedCount(d, now);
+            if (reportOnly && !state.RestartPendingSince.HasValue)
+            {
+                // Nothing was installed, so nothing waits for a restart.
+                plan.Notice = NoticeLevel.None; plan.NoticeText = null; plan.RestartDeadline = null; status.RestartDeadline = null;
+            }
+            if (reportOnly && plan.Summary != null)
+                plan.Summary = plan.Summary.Replace(" installs now.", " would install now.").Replace(" install now.", " would install now.");
             status.Notice = plan.Notice;
             status.NoticeText = plan.NoticeText;
             status.Installed = installed;
@@ -305,6 +393,7 @@ namespace PatchVice
             RestartInput ri = new RestartInput();
             ri.Now = now; ri.Settings = settings; ri.State = state; ri.Signals = signals; ri.Plan = plan;
             ri.Choices = d.Signals.Choices ?? new List<UserChoice>();
+            ri.OthersSignedIn = others;
             ri.Tonight = d.Store.LoadTonight();
             if (previous != null && previous.CountdownStarted) ri.PreviousCountdownEnds = previous.CountdownEnds;
             if (d.InWindow != null)
@@ -318,6 +407,23 @@ namespace PatchVice
                     view.LastRestartRequested = null;
                 ri.InWindow = delegate (DateTime t) { return d.InWindow(t, settings, view); };
             }
+            // The safeguards of a forced restart: when it may not start, the user is told why and the PC waits.
+            ri.Settings = settings;
+            string forceHeld = null;
+            DateTime? forceDeadline = state.RestartPendingSince.HasValue ? (state.RestartDeadline ?? plan.RestartDeadline) : null;
+            bool forcing = !reportOnly && settings.Enforcement == RestartEnforcement.Deadline && plan.ForceRestart && forceDeadline.HasValue && now >= forceDeadline.Value;
+            if (forcing)
+            {
+                DateTime? postponed = PostponeUntil(d.Postpone ?? new MemoryPostpone(), state, ri.Choices, now);
+                if (postponed.HasValue && postponed.Value > now)
+                {
+                    forceHeld = "You postponed the restart until " + SmartText.Clock(postponed.Value) + ".";
+                    // The countdown that was stopped is over, and the 12 hour gap of automatic restarts does not start from it.
+                    ri.PreviousCountdownEnds = null;
+                }
+                else forceHeld = SmartForce.HeldBecause(ForceFor(d, settings, state, signals, ri.Choices, now, forceDeadline.Value));
+            }
+            ri.ForceHeld = forceHeld;
             RestartDecision rd = SmartRestart.Decide(ri);
             if (rd.ChangeTonight)
             {
@@ -329,6 +435,13 @@ namespace PatchVice
                 }
                 else d.System.RemoveTonight();
             }
+            if (forceHeld != null)
+            {
+                status.ForceHeldBecause = forceHeld;
+                status.Notice = NoticeLevel.DeadlineSoon;
+                status.NoticeText = SmartForce.WaitingNotice(forceHeld);
+                Log(d, "The forced restart waits: " + forceHeld);
+            }
             if (rd.AlreadyRunning && previous != null)
             {
                 status.CountdownStarted = true;
@@ -339,8 +452,27 @@ namespace PatchVice
             {
                 DateTime at = now.AddSeconds(rd.Seconds);
                 string comment = SmartRestart.Comment(at);
-                string err = d.System.StartRestart(rd.Seconds, comment);
-                if (err == null)
+                string err = null;
+                bool go = true;
+                // A forced countdown must be on the status that the notice program reads, or the user cannot see it. The status is
+                // written first and read back; when that fails the restart waits for the next run.
+                if (rd.Reason == SmartRestart.DeadlineReason && signals.UserSignedIn)
+                {
+                    status.CountdownStarted = true; status.CountdownEnds = at; status.Notice = NoticeLevel.Countdown; status.NoticeText = comment;
+                    string why = CheckStatusVisible(d, status, now, at);
+                    if (why != null)
+                    {
+                        go = false;
+                        status.CountdownStarted = false; status.CountdownEnds = null;
+                        status.ForceHeldBecause = why;
+                        status.Notice = NoticeLevel.DeadlineSoon;
+                        status.NoticeText = SmartForce.WaitingNotice(why);
+                        Log(d, "The forced restart waits: " + why);
+                    }
+                }
+                if (go) err = d.System.StartRestart(rd.Seconds, comment);
+                if (!go) { }
+                else if (err == null)
                 {
                     state.LastCountdownAt = now;
                     status.CountdownStarted = true;
@@ -351,6 +483,7 @@ namespace PatchVice
                 }
                 else
                 {
+                    status.CountdownStarted = false; status.CountdownEnds = null;
                     status.LastError = err;
                     Log(d, err);
                 }
@@ -363,6 +496,117 @@ namespace PatchVice
             return state.RestartPendingSince.HasValue ? ExitRestartPending : ExitOk;
         }
 
+        // Stops the countdown that PatchVice started (the status says it runs and its end is still ahead) with shutdown.exe /a, and
+        // clears it from the status that was read, so the rest of the cycle does not count it. A restart that a user asked for is left alone.
+        static void CancelCountdown(SmartAgentDeps d, SmartStatus previous, DateTime now, string why)
+        {
+            if (previous == null || !previous.CountdownStarted || !previous.CountdownEnds.HasValue || previous.CountdownEnds.Value <= now) return;
+            try { if (d.UserAskedRestart != null && d.UserAskedRestart()) return; }
+            catch (Exception) { return; }
+            string err;
+            try { err = d.System.CancelRestart(); }
+            catch (Exception ex) { err = ex.Message; }
+            if (err != null) { Log(d, "The restart countdown could not be stopped (" + why + "): " + err); return; }
+            previous.CountdownStarted = false;
+            previous.CountdownEnds = null;
+            Log(d, "The restart countdown was stopped: " + why + ".");
+        }
+
+        static bool RestartOnItsWay(SmartAgentDeps d, SmartStatus previous, DateTime now)
+        {
+            if (previous != null && previous.CountdownStarted && previous.CountdownEnds.HasValue && previous.CountdownEnds.Value > now) return true;
+            try { return d.UserAskedRestart != null && d.UserAskedRestart(); }
+            catch (Exception) { return false; }
+        }
+
+        static int BlockedCount(SmartAgentDeps d, DateTime now)
+        {
+            try { return d.BlockedRestarts == null ? 0 : Math.Max(0, d.BlockedRestarts(now)); }
+            catch (Exception) { return 0; }
+        }
+
+        // Report only still takes the list of devices with a problem, so a later switch to On has a baseline to compare with.
+        static void ReportBaseline(SmartAgentDeps d, SmartState state, ScanResult scan)
+        {
+            if (state.AwaitingCheck.Count > 0 || scan == null) return;
+            try
+            {
+                List<ProblemDevice> before = d.Devices.ReadProblems();
+                state.BaselineMissing = before == null;
+                state.ProblemsBefore = before ?? new List<ProblemDevice>();
+            }
+            catch (Exception) { state.BaselineMissing = true; state.ProblemsBefore = new List<ProblemDevice>(); }
+        }
+
+        const string PostponePrefix = "postpone:";
+
+        // "Postpone 1 hour" on the countdown: the user stopped the countdown and chose "later". It counts once for each pending restart,
+        // and is kept in the state. Returns the time the restart waits until, or null.
+        static DateTime? PostponeUntil(ISmartPostpone store, SmartState state, List<UserChoice> choices, DateTime now)
+        {
+            if (!state.RestartPendingSince.HasValue) return null;
+            // Early 1.2 builds kept the postpone as a "postpone:<ticks>" entry in FirstSeen: those entries are removed, they are no updates.
+            List<string> old = new List<string>();
+            foreach (string k in state.FirstSeen.Keys) if (k.StartsWith(PostponePrefix, StringComparison.Ordinal)) old.Add(k);
+            foreach (string k in old) state.FirstSeen.Remove(k);
+            DateTime? used = null;
+            try { used = store.Used(state.RestartPendingSince.Value); }
+            catch (Exception) { used = state.RestartPendingSince; }
+            if (used.HasValue) return used;
+            if (!state.LastCountdownAt.HasValue || state.LastCountdownAt.Value < state.RestartPendingSince.Value) return null;
+            UserChoice best = null;
+            foreach (UserChoice c in choices)
+            {
+                if (c == null || c.Restart != SmartChoiceRules.RestartLater || !c.SnoozeUntil.HasValue || c.SnoozeUntil.Value <= now) continue;
+                if (c.WrittenAt < state.LastCountdownAt.Value) continue;
+                if (best == null || c.SnoozeUntil.Value < best.SnoozeUntil.Value) best = c;
+            }
+            if (best == null) return null;
+            // One hour at most, from the moment it was asked for.
+            DateTime until = best.SnoozeUntil.Value;
+            DateTime cap = state.LastCountdownAt.Value.AddHours(1).AddMinutes(30);
+            if (until > cap) until = cap;
+            if (until <= now) return null;
+            try { store.Use(state.RestartPendingSince.Value, until); }
+            catch (Exception) { }
+            state.LastCountdownAt = null;
+            return until;
+        }
+
+        static ForceInput ForceFor(SmartAgentDeps d, SmartSettings settings, SmartState state, SmartSignals signals, List<UserChoice> choices, DateTime now, DateTime deadline)
+        {
+            ForceInput fi = new ForceInput();
+            fi.Now = now;
+            fi.Settings = settings;
+            fi.PendingSince = state.RestartPendingSince;
+            fi.Deadline = deadline;
+            fi.UserSignedIn = signals.UserSignedIn;
+            ISmartSignalsUsers users = d.Signals as ISmartSignalsUsers;
+            fi.SignedInSids = users != null ? users.SignedInUsers : null;
+            fi.Choices = choices;
+            fi.IdleMinutes = signals.IdleMinutes;
+            fi.SessionLocked = signals.SessionLocked;
+            try { fi.Hours = d.ActiveHours != null ? (d.ActiveHours() ?? new ActiveHours()) : new ActiveHours(); }
+            catch (Exception) { fi.Hours = new ActiveHours(); }
+            return fi;
+        }
+
+        // The status is written and read back. Null when the notice program can read a fresh status with the countdown in it, else why not.
+        static string CheckStatusVisible(SmartAgentDeps d, SmartStatus status, DateTime now, DateTime ends)
+        {
+            const string cannot = "The status that the notice program reads could not be updated, so the user cannot see the countdown. PatchVice tries again next run.";
+            try
+            {
+                d.Store.SaveStatus(status);
+                SmartStatus back = d.Store.LoadStatus();
+                if (back == null) return cannot;
+                if (now - back.WrittenAt > TimeSpan.FromMinutes(SmartForce.StatusMaxAgeMinutes)) return cannot;
+                if (!back.CountdownStarted || !back.CountdownEnds.HasValue || Math.Abs((back.CountdownEnds.Value - ends).TotalSeconds) > 2) return cannot;
+                return null;
+            }
+            catch (Exception) { return cannot; }
+        }
+
         static string Summary(int installed, SmartStatus s, SmartPlan plan, SmartState state)
         {
             List<string> parts = new List<string>();
@@ -370,18 +614,27 @@ namespace PatchVice
             if (!string.IsNullOrEmpty(plan.Summary)) parts.Add(plan.Summary);
             else parts.Add(s.Waiting + " waiting, " + s.Held + " held.");
             if (state.RestartPendingSince.HasValue && s.RestartDeadline.HasValue)
-                parts.Add("A restart is needed by " + s.RestartDeadline.Value.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture) + ".");
+            {
+                if (s.Notice == NoticeLevel.DeadlineSoon && s.RestartDeadline.Value <= s.WrittenAt)
+                    parts.Add("Overdue: the restart was needed by " + s.RestartDeadline.Value.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture) + ".");
+                else
+                    parts.Add("A restart is needed by " + s.RestartDeadline.Value.ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture) + ".");
+            }
+            if (s.Mode == SmartMode.ReportOnly) parts.Insert(0, "Report only: nothing is installed and the PC is not restarted.");
             return string.Join(" ", parts.ToArray());
         }
 
-        static SmartStatus Basic(SmartSettings settings, DateTime now, SmartState state)
+        static SmartStatus Basic(SmartSettings settings, DateTime now, SmartState state, bool others)
         {
             SmartStatus s = new SmartStatus();
+            SmartStatusExtra.SetOtherUsers(s, others);
             s.WrittenAt = now;
             s.Enabled = true;
             s.Ring = settings.Ring;
             s.Health = SmartHealth.ActiveProblems(state, now);
             s.RestartDeadline = state.RestartPendingSince.HasValue ? state.RestartDeadline : null;
+            s.RestartPendingSince = state.RestartPendingSince;
+            s.Mode = settings.Mode;
             return s;
         }
 
@@ -393,9 +646,16 @@ namespace PatchVice
         static void Finish(SmartAgentDeps d, SmartSettings settings, SmartState state, SmartStatus status, DateTime now, bool ran)
         {
             if (ran) state.LastRun = now;
+            status.Conflicts = ReadConflicts(d);
             d.Store.Save(state);
             d.Store.SaveStatus(status);
             d.Registry.Write(SmartStatusWriter.Values(status, state, now, settings.Schedule));
+        }
+
+        public static List<UpdateSourceConflict> ReadConflicts(SmartAgentDeps d)
+        {
+            try { return d.Conflicts == null ? new List<UpdateSourceConflict>() : (d.Conflicts() ?? new List<UpdateSourceConflict>()); }
+            catch (Exception) { return new List<UpdateSourceConflict>(); }
         }
 
         static TouchedUpdate Touch(SmartAgentDeps d, InstallOutcome oc, SmartSignals signals, DateTime now)

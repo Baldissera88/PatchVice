@@ -139,7 +139,8 @@ namespace PatchVice.Tests
                 AdminKit.Eq("01.17.00", b.TargetVersion, "comparable target");
                 string i = Read(b, "Install-PatchViceBios.ps1");
                 Has(i, "$ExtractCommand = '\"%FILE%\" -s -e -f\"%DIR%\"'", "softpaq extract");
-                Has(i, "$InstallCommand = '\"%TOOL%\" -s -r -b'", "HpFirmwareUpdRec");
+                Has(i, "$InstallCommand = '\"%TOOL%\" -s -b'", "HpFirmwareUpdRec");
+                T.Check(i.IndexOf("-s -r", StringComparison.Ordinal) < 0 && i.IndexOf("/r ", StringComparison.Ordinal) < 0, "the HP BIOS script has no restart switch");
                 Has(i, "$ToolNames = @('HpFirmwareUpdRec64.exe', 'HpFirmwareUpdRec.exe')", "64-bit tool first");
                 Has(i, "$PasswordArgument = '-p\"%PWDBIN%\"'", "password .bin");
                 Has(i, "$RebootCodes = @(273, 3010, 1641)", "hp reboot codes");

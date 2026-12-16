@@ -186,8 +186,10 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 
 - A tray icon, and a small card when a restart is needed: **Restart now**, **Restart tonight** (22:00 unless changed) or **Remind me later**. The tray menu has the same choices and works with the keyboard (Windows+B, then the menu key).
 - A countdown of 15 minutes with a last **Restart now** when the deadline (48 hours after the install, by default) is near.
-- Nothing appears and nothing installs during a call, a presentation or a full-screen app. A restart never comes in a call or a presentation, unless the deadline is long past.
-- On a PC that several people are signed in to, anyone's choice applies to the PC.
+- Nothing appears and nothing installs during a call, a presentation or a full-screen app. A restart never comes in a call or a presentation, unless the deadline passed more than 72 hours ago (`DeadlineGraceHours`).
+- After the deadline the countdown has **Postpone 1 hour**, once for each waiting restart.
+- On a PC that several people are signed in to, **Restart now** and **Restart tonight** are refused, and the card says: "Another user is signed in on this PC, so PatchVice can't restart it now. It restarts at the deadline, outside active hours." **Remind me later** works for everyone.
+- The full list of when PatchVice restarts a PC, and what stops it, is in [When does PatchVice restart a PC?](SMART-UPDATES.md#when-does-patchvice-restart-a-pc).
 
 ### Troubleshooting
 
@@ -208,7 +210,38 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 | Needs a decision | PatchVice is not sure it fits this PC. Decide on the Updates page |
 | Failed, tries again | The install failed. It tries again after 1, 2 and 4 days, three times at most |
 
-**The restart did not happen.** Open the page: it shows the restart deadline. PatchVice does not restart in a call or a presentation, and it asks for an automatic restart at most once in 12 hours. A restart tonight that was missed by more than 60 minutes (the PC was asleep) is dropped, and you are asked again. Check that the task `\PatchVice\Smart updates notices` exists (`PatchVice.exe /smartstatus`) and that the icon is in the tray.
+**The restart did not happen.** Open the page: it shows the restart deadline, and after the deadline why the restart waits (see **Why didn't my PC restart?** below). PatchVice does not restart in a call or a presentation, and it asks for an automatic restart at most once in 12 hours. A restart tonight that was missed by more than 60 minutes (the PC was asleep) is dropped, and you are asked again. Check that the task `\PatchVice\Smart updates notices` exists (`PatchVice.exe /smartstatus`) and that the icon is in the tray.
+
+**Why didn't my PC restart?** After the deadline the Smart updates page, the card, `PatchVice.exe /smartstatus` and the status value `ForceHeld` (`ForceHeldBecause` in `status.json`) say what holds a forced restart. The texts and what to do:
+
+| Text | Meaning | What to do |
+|---|---|---|
+| The deadline has passed. PatchVice restarts the PC outside your active hours (8:00-17:00). | Active hours are followed. The hours come from Group Policy, MDM or the user's own Windows Update setting | Nothing. It restarts after the active hours, or at the latest 72 hours after the deadline. To restart in active hours, set `ForceOutsideActiveHoursOnly` to 0 |
+| PatchVice could not tell the signed-in user about the restart (the notice program is not running for them). It waits. | `\PatchVice\Smart updates notices` does not run in that session, so there is no proof the user was told | Check the task with `PatchVice.exe /smartstatus`. Register it again with `/register` |
+| The signed-in user has not been told enough yet (1 of 2 notices seen). PatchVice waits. | A notice counts when it was on screen 5 seconds with the PC unlocked and used in the last 5 minutes | Nothing. Lower `MinNoticesBeforeForce` if you want fewer |
+| The first notice was shown less than 24 hours ago. PatchVice waits. | `MinNoticeHoursBeforeForce` | Nothing, or lower it |
+| You are working. PatchVice restarts the PC at the next quiet moment. | Typing or mouse use in the last 2 minutes (`ActiveInputMinutes`) | Nothing |
+| PatchVice cannot tell whether you are working. It restarts the PC at the next quiet moment. | The notice program does not answer, so idle time is not known | Check that the notice program runs for the user |
+| You postponed the restart until 14:05. | The user pressed Postpone 1 hour. It is once for each waiting restart | Nothing |
+| The status that the notice program reads could not be updated, so the user cannot see the countdown. PatchVice tries again next run. | `status.json` could not be written or read back | Check the permissions of `%ProgramData%\PatchVice\Smart`, then press **Run now** |
+| The restart waits: a call or presentation is going on. | The microphone or camera is in use, someone presents or an app is full screen | Nothing. It waits up to 72 hours past the deadline |
+| Windows was already asked to restart at 09:12. PatchVice does not ask again so soon. | At most one automatic restart in 12 hours | Nothing |
+
+Other reasons for no restart: Smart updates are in **Report only** (the status says so, and nothing is installed or restarted), `RestartEnforcement` is **Remind** (the user gets an hourly notice and the status says Overdue), another user is signed in (Restart now and Restart tonight are refused), or the user stopped the countdown from the tray menu. A `SmartMode` that PatchVice cannot read (a typo such as `Onn`) counts as Report only.
+
+**Other update tools.** The Smart updates page (Other update tools on this PC), Home, `PatchVice.exe /smartstatus`, the status values `Conflicts` and `ConflictCount`, the PV1 line (`conflicts=`) and the Fleet column name the tools that also install drivers or firmware on the PC. Two sources fight: one replaces what the other installed, and both can ask for a restart. For each one, turn it off:
+
+| Tool | What to change |
+|---|---|
+| Windows Update drivers | Turn on **Do not include drivers with Windows quality updates** (Intune: Settings catalog > Windows Update for Business; Group Policy: Windows Update > Manage updates offered from Windows Update) |
+| Dell Command \| Update | Set it to manual updates: `dcu-cli /configure -scheduleManual` |
+| HP Support Assistant | Turn off automatic updates in its Settings > Updates, or remove it |
+| HP Image Assistant | Remove the scheduled task, and the script or package that makes it |
+| Lenovo Commercial Vantage | Turn off automatic updates in its policy (`HKLM\SOFTWARE\Policies\Lenovo\Commercial Vantage`) or its settings |
+| Lenovo System Update | Remove its scheduled task, or uninstall it |
+| Lenovo Thin Installer | Remove the scheduled task that runs ThinInstaller |
+
+The finding goes away at the next run. Policy `WarnUpdateSourceConflicts` = 0 turns the check off (only 0 does).
 
 **An update is held.** The health check found a device with a problem after the update and holds the update on this PC. Fix or remove the cause, then press **Release holds on this PC** under Health check (it names the held updates), or run `PatchVice.exe /smartreset holds` as administrator. The update is installed again when its turn comes.
 
@@ -220,6 +253,10 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 | `Ring`, `Schedule` | The ring and the restart schedule |
 | `Waiting`, `Installed`, `Held` | Updates that wait, were installed in the last run, and are held |
 | `RestartPending`, `RestartDeadline` | 1 when a restart is waiting, and by when |
+| `Mode` | `On`, `ReportOnly` or `Off` |
+| `ForceHeld` | Why a forced restart waits, in words. Empty when nothing holds it |
+| `BlockedVendorRestarts` | Restarts by vendor installers that PatchVice stopped in the last 30 days |
+| `Conflicts`, `ConflictCount` | The other update tools found on this PC, and how many |
 | `HealthProblems`, `LastHealthText` | Findings of the last 7 days whose update is still held on this PC, and the last one in words |
 | `LastRun`, `LastError`, `Summary` | When it ran, what went wrong, and a sentence of what it did |
 

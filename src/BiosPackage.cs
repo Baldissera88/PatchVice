@@ -454,7 +454,7 @@ exit 0
                     break;
                 case Vendor.HP:
                     p.Extract = "\"%FILE%\" -s -e -f\"%DIR%\"";
-                    p.Install = "\"%TOOL%\" -s -r -b";
+                    p.Install = "\"%TOOL%\" -s -b";
                     p.Tools = "HpFirmwareUpdRec64.exe, HpFirmwareUpdRec.exe";
                     p.PasswordArg = "-p\"%PWDBIN%\"";
                     p.Done.Add(0);
@@ -471,6 +471,8 @@ exit 0
             }
             p.Extract = QuoteFile(p.Extract.Replace("%PACKAGEPATH%", "%DIR%"));
             p.Install = QuoteFile(p.Install.Replace("%PACKAGEPATH%", "%DIR%"));
+            // The package never restarts the PC itself: Intune or Configuration Manager decides when (the exit code says it is needed).
+            p.Install = VendorRestartRules.Neutralize(p.Install, r.Vendor, null);
             if (u.SuccessCodes != null) foreach (int c in u.SuccessCodes) if (!p.Reboot.Contains(c) && !p.Current.Contains(c) && !p.Done.Contains(c)) p.Done.Add(c);
             if (u.RebootCodes != null) foreach (int c in u.RebootCodes) if (!p.Reboot.Contains(c) && !p.Current.Contains(c)) { p.Done.Remove(c); p.Reboot.Add(c); }
             return p;

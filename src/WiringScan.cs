@@ -152,10 +152,26 @@ namespace PatchVice
             return l;
         }
 
+        // When the user of this app last asked Windows to restart (Restart now on Home, Updates or Smart updates). The watch that stops a
+        // vendor installer's own restart leaves a restart alone that the user asked for just now.
+        static long userRestartTicks;
+        public const int UserRestartMinutes = 2;
+
+        public static void NoteUserRestart(DateTime at) { System.Threading.Interlocked.Exchange(ref userRestartTicks, at.Ticks); }
+
+        public static bool UserRestartAsked(DateTime now)
+        {
+            long t = System.Threading.Interlocked.Read(ref userRestartTicks);
+            if (t == 0) return false;
+            DateTime at = new DateTime(t);
+            return at <= now.AddSeconds(5) && now - at <= TimeSpan.FromMinutes(UserRestartMinutes);
+        }
+
         // Asks Windows to restart in 30 seconds, with a comment. Returns null when it worked, else a sentence.
         public static string RestartWindows()
         {
             if (DemoMode.Active) return null;
+            NoteUserRestart(DateTime.Now);
             try
             {
                 string exe = PatchProcessRules.ResolveSystemTool("shutdown.exe");

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-005fb8">
+  <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -23,7 +23,9 @@ A PC needs a new BIOS, a newer graphics or network driver, or a firmware update 
 
 Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
 
-**New in 1.1: Smart updates.** Turn it on and PatchVice keeps the PC current by itself, in rings, without a restart every day. Updates that need no restart go in when the user is not busy, and everything that needs a restart is collected into one restart window (daily, weekly or monthly), with a notice the user can answer, a deadline with a countdown, and a health check after the restart that holds an update that broke a device. Administrators roll it out with policies, see every PC in Fleet, and need no Intune to try it on one PC.
+**New in 1.2: no unintended restarts.** Smart updates now never restart a PC that the person at it does not expect. A forced restart happens only outside active hours, after proof that the user was told (two notices, 24 hours), never while someone is typing and never during a call or a presentation (the grace is 72 hours). The user can postpone it once by one hour, and with another user signed in nobody can choose Restart now. A countdown stops when the policy turns off. Vendor installers are kept from restarting the PC by themselves: HP, Dell, msiexec and Inno switches are taken out, script wrappers are read first, and a restart that slips through is stopped. PatchVice also finds **other update tools** on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update and Thin Installer) that would fight with it, and shows them on the PC, on Home and in Fleet. The page [When does PatchVice restart a PC?](docs/SMART-UPDATES.md#when-does-patchvice-restart-a-pc) lists every case and every safeguard, so you can show it to your boss.
+
+**Smart updates (1.1).** Turn it on and PatchVice keeps the PC current by itself, in rings, without a restart every day. Updates that need no restart go in when the user is not busy, and everything that needs a restart is collected into one restart window (daily, weekly or monthly), with a notice the user can answer, a deadline with a countdown, and a health check after the restart that holds an update that broke a device. Administrators roll it out with policies, see every PC in Fleet, and need no Intune to try it on one PC.
 
 It is one portable exe with an MSI for deployment, and a companion to [LogVice](https://github.com/Baldissera88/LogVice), [PolicyVice](https://github.com/Baldissera88/PolicyVice), [TrackVice](https://github.com/Baldissera88/TrackVice), [PxeVice](https://github.com/Baldissera88/PxeVice), [PackVice](https://github.com/Baldissera88/PackVice) and [NotifyVice](https://github.com/Baldissera88/NotifyVice): the same sidebar, themes, command palette, Help and Settings, and the install logs open in LogVice with one click. Free to use.
 
@@ -37,7 +39,9 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 
 - **Rings.** Pilot, Early and Broad wait a number of days after the vendor's release, separately for drivers, firmware, BIOS and software.
 - **One restart window.** Updates that need no restart install when the user is not disturbed. Those that need a restart wait for the window: daily, weekly or monthly, for example every Wednesday from 17:00 or the second Wednesday of the month. A restart that Windows needs anyway is used, so the PC is not restarted twice.
-- **Kind to the user.** A notice with **Restart now**, **Restart tonight** or **Remind me later**, a deadline with a 15-minute countdown, and never a restart in a call or a presentation. No installs during a call, a presentation or a full-screen app, on a low battery or a big download on a metered connection.
+- **Kind to the user.** A notice with **Restart now**, **Restart tonight** or **Remind me later**, a deadline with a 15-minute countdown, and never a restart in a call or a presentation. With another user signed in, Restart now is refused, so one person cannot restart the PC under another. No installs during a call, a presentation or a full-screen app, on a low battery or a big download on a metered connection.
+- **No unintended restarts (1.2).** Mode Off, Report only or On. Remind or Deadline. A forced restart only outside active hours, after two notices over 24 hours, not while typing, with a 72 hour grace for calls and one postpone of 1 hour. Vendor installers cannot restart the PC by themselves.
+- **Other update tools (1.2).** Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update and Thin Installer are found and reported, with what to change.
 - **Health check.** After the restart PatchVice compares the devices with a problem with the list from before. An update that broke a device is held on that PC.
 - **No Intune needed.** Turn it on from the page, or by policy, with the MSI property `SMARTUPDATES=1`, or with `PatchVice.exe /register`. For many PCs: rings with policies, a status remediation, **Fleet > Smart updates** and **Packages > Smart updates** with the scripts, `.reg` files, ADMX and ConfigMgr MOF.
 
@@ -180,8 +184,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {A3767909-DD60-4E92-AD3F-D0E621EC4A68} /qn` |
-| Detection | MSI product code `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` (version 1.1.0) |
+| Uninstall command | `msiexec /x {B2E87172-0ED7-4BDA-8376-08D186CD227A} /qn` |
+| Detection | MSI product code `{B2E87172-0ED7-4BDA-8376-08D186CD227A}` (version 1.2.0) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
@@ -229,13 +233,22 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `RestartWindowStart` | text, such as `17:00` | When the window opens, local time |
 | `RestartEveryDays` | DWORD 1 to 30 | The fewest days between two restarts by PatchVice (1 daily, 7 weekly, 28 monthly by default) |
 | `RestartDeadlineHours` | DWORD 4 to 336 | Hours from the install until Windows restarts after a countdown (48 by default) |
-| `DeadlineGraceHours` | DWORD 0 to 72 | How long past the deadline a restart waits for a call or a presentation to end (8 by default) |
+| `DeadlineGraceHours` | DWORD 0 to 72 | How long past the deadline a restart waits for a call or a presentation to end (72 by default, so a call is never cut off) |
 | `TonightTime` | text, such as `22:00` | The time that Restart tonight means |
 | `MinBatteryPercent` | DWORD 0 to 100 | The lowest battery level for installs (50 by default). BIOS and firmware never install on battery |
 | `MeteredMaxMB` | DWORD 0 to 100000 | The largest download on a metered connection (200 by default, 0 for none) |
 | `IdleMinutes` | DWORD 1 to 240 | Idle minutes before disruptive drivers (display, network, Bluetooth, audio, USB, docks) install (15 by default) |
 | `HealthCheck` | DWORD `1` | Check the PC after the restart and hold an update that broke a device. On by default |
 | `AllowBios` | DWORD `1` | Let Smart updates install a BIOS, in the restart window and not on battery. `0` never installs one |
+| `SmartMode` | text: `Off`, `ReportOnly` or `On` | `ReportOnly` scans, plans and writes the status but installs nothing and never restarts. A value that cannot be read counts as `ReportOnly`. When set it wins over `SmartUpdates`, except that `SmartUpdates` = `0` stays off |
+| `RestartEnforcement` | text: `Deadline` or `Remind` | `Deadline` (default) restarts the PC after the deadline, with the safeguards. `Remind` never forces a restart; the user gets an hourly notice |
+| `ForceOutsideActiveHoursOnly` | DWORD `1` | A forced restart only outside the user's active hours (Group Policy, MDM or the user's own, else 8:00 to 17:00). On by default |
+| `ForceAnyTimeAfterHours` | DWORD 0 to 336 | When the deadline passed more than this many hours ago, active hours no longer hold the restart (72 by default, 0 never) |
+| `MinNoticesBeforeForce` | DWORD 0 to 10 | Notices that the user must have seen before a forced restart (2 by default) |
+| `MinNoticeHoursBeforeForce` | DWORD 0 to 168 | Hours between the first notice and a forced restart (24 by default) |
+| `ActiveInputMinutes` | DWORD 0 to 60 | No forced restart within this many minutes of typing or mouse use (2 by default, 0 turns it off) |
+| `BlockVendorRestarts` | DWORD `1` | Take restart switches out of vendor install commands, read script wrappers first and stop a restart that an installer starts anyway. On by default |
+| `WarnUpdateSourceConflicts` | DWORD `1` | Look for other update tools on the PC and warn. Only `0` turns it off |
 
 The host of a mirror is trusted for catalogs and downloads, and downloads are still checked against the hash in the catalog. A mirror address that is not https is ignored. A setting that a policy fixes cannot be changed in Settings.
 

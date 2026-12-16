@@ -17,6 +17,7 @@ namespace PatchVice
         public const string LaterPrefix = "later:";
         public const string Close = "close";
         public const string StopRestart = "stop";
+        public const string Postpone = "postpone";
     }
 
     public sealed class SmartNoticeView : FluentControl, IMeasured
@@ -127,10 +128,14 @@ namespace PatchVice
             }
             else if (mode == "restarting") Add("Cancel the restart", Glyph.Stop, false, SmartNoticeKeys.StopRestart);
             else if (mode == "failed") Add("Close", Glyph.None, false, SmartNoticeKeys.Close);
-            else if (model.Level == NoticeLevel.Countdown) Add("Restart now", Glyph.Reload, true, SmartNoticeKeys.Restart);
+            else if (model.Level == NoticeLevel.Countdown)
+            {
+                if (!model.OthersSignedIn) Add("Restart now", Glyph.Reload, true, SmartNoticeKeys.Restart);
+                if (model.CanPostpone) Add("Postpone 1 hour", Glyph.None, false, SmartNoticeKeys.Postpone);
+            }
             else if (model.Level == NoticeLevel.RestartNeeded || model.Level == NoticeLevel.DeadlineSoon)
             {
-                Add("Restart now", Glyph.Reload, true, SmartNoticeKeys.Restart);
+                if (!model.OthersSignedIn) Add("Restart now", Glyph.Reload, true, SmartNoticeKeys.Restart);
                 if (model.TonightLabel != null) Add(model.TonightLabel, Glyph.None, false, SmartNoticeKeys.Tonight);
                 if (model.Later.Count > 0)
                 {

@@ -2,6 +2,8 @@
 
 What is planned for the next versions of PatchVice.
 
+Released in 1.2.0: no unintended restarts. A mode (Off, Report only, On) and a restart rule (Remind or Deadline), a forced restart only outside active hours, after proof that the user was told, not while typing and not in a call (grace 72 hours), one postpone of an hour, a stop for a countdown that is no longer allowed, no Restart now when another user is signed in, vendor restart switches taken out of install commands with script wrappers read first and a restart watch, a check for other update tools (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) shown on the PC, Home, status, the PV1 line and Fleet, and nine new policies. See CHANGELOG.md and docs/SMART-UPDATES.md.
+
 Released in 1.1.0: Smart updates, with rings, one restart window (daily, weekly or monthly), notices and a deadline for the user, a health check after the restart, its own scheduled tasks and local settings, the Fleet view of the status, the rollout files in Packages and 23 policies. See CHANGELOG.md.
 
 Released in 1.0.0: BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, verified downloads, a safe BIOS install, History, reports, the Fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager, remediation scripts, the command line, twelve policies and catalog mirrors. See CHANGELOG.md.
@@ -72,7 +74,3 @@ For PCs that cannot reach the vendors, even through a mirror.
 ## 13. Report to TrackVice
 
 - Send the Smart updates status of a PC to TrackVice, so a new PC shows what was installed and what waits.
-
-## 14. A check for two update sources
-
-- Warn on the Smart updates page and in Fleet when Windows Update drivers are on, or when the automatic updates of Lenovo Vantage, Dell Command Update or HP Support Assistant are on, on a PC that has Smart updates.

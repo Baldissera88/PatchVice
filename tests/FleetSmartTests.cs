@@ -87,7 +87,7 @@ namespace PatchVice.Tests
             T.Check(lines[1].Contains(",'+bob@example.com,"), "formula in the user is guarded");
             T.Check(lines[1].Contains("\"Latitude, 7440\""), "a comma is quoted");
             T.Check(lines[1].Contains(",'@oops,") && lines[1].EndsWith(",'-minus"), "formulas in the error and summary are guarded");
-            T.Check(lines[1].Contains(",Broad,Monthly,Yes,2,"), "ring, schedule and counts");
+            T.Check(lines[1].Contains(",Broad,Monthly,Yes,,2,"), "ring, schedule, on, no mode (older agent) and counts");
             T.Check(lines[1].Contains(",Yes,2026-12-15 17:00,Yes,1,"), "restart, deadline, overdue, health");
             T.Check(lines[2].Contains("No status line"), "a device without a line says so");
             T.Check(SmartFleet.Csv(l, ";", Now).Contains("Device;User;"), "separator");
@@ -145,7 +145,7 @@ namespace PatchVice.Tests
         public static void TestSortAndText()
         {
             List<SmartDevice> l = DemoFleetSmart.Devices();
-            for (int col = 0; col <= 7; col++)
+            for (int col = 0; col <= 8; col++)
             {
                 int c = col;
                 List<SmartDevice> copy = new List<SmartDevice>(l);
@@ -154,7 +154,7 @@ namespace PatchVice.Tests
             }
             T.Equal("No report", SmartFleet.RingText(new SmartDevice()), "no report");
             T.Equal("Early (off)", SmartFleet.RingText(new SmartDevice { Status = Pv1.Parse("PV1|ring=Early|on=0") }), "ring off");
-            T.Check(SmartFleet.Filters.Length == 6 && SmartFleet.RingFilters.Length == 5, "filter lists");
+            T.Check(SmartFleet.Filters.Length == 8 && SmartFleet.RingFilters.Length == 5, "filter lists");
         }
     }
 }

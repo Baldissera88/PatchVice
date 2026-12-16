@@ -23,7 +23,7 @@ namespace PatchVice
         TextBox txtSmartSearch;
         Button btnSmartScripts, btnSmartRead, btnSmartExport;
         Label lblSmartSummary, lblSmartNote, lblSmartCount;
-        StatChip chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent;
+        StatChip chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent, chipSmartTools, chipSmartReportOnly;
         ListView lvSmart;
         bool smartFilling;
 
@@ -39,7 +39,9 @@ namespace PatchVice
             chipSmartHealth = new StatChip("Health problems", 2);
             chipSmartErrors = new StatChip("Errors", 2);
             chipSmartSilent = new StatChip("Not reporting in 3 days", 1);
-            StatChip[] chips = { chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent };
+            chipSmartTools = new StatChip("Other update tools", 1);
+            chipSmartReportOnly = new StatChip("Report only", 0);
+            StatChip[] chips = { chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent, chipSmartTools, chipSmartReportOnly };
             foreach (StatChip c in chips)
             {
                 c.TabStop = false;
@@ -77,7 +79,7 @@ namespace PatchVice
             lblSmartCount = AdminUi.Note("", wraps);
             lblSmartCount.Margin = new Padding(8, 6, 0, 0);
             lvSmart = AdminUi.List("Smart updates status of the devices", 380, 0, false,
-                "Device|150", "Model|170", "Ring|105", "Schedule|85", "Waiting|70|r", "Restart|170", "Health|70|r", "Last run|110", "Error|220");
+                "Device|150", "Model|170", "Ring|105", "Schedule|85", "Waiting|70|r", "Restart|170", "Health|70|r", "Other update tools|190", "Last run|110", "Error|220");
             lvSmart.ColumnClick += delegate (object s, ColumnClickEventArgs e)
             {
                 if (smartSort == e.Column) smartDescending = !smartDescending; else { smartSort = e.Column; smartDescending = false; }
@@ -205,6 +207,8 @@ namespace PatchVice
             chipSmartHealth.SetCount(s.Health, s.Health > 0);
             chipSmartErrors.SetCount(s.Errors, s.Errors > 0);
             chipSmartSilent.SetCount(s.NotReporting, s.NotReporting > 0);
+            chipSmartTools.SetCount(s.Conflicts, s.Conflicts > 0);
+            chipSmartReportOnly.SetCount(s.ReportOnly, false);
             lblSmartNote.Visible = lblSmartNote.Text.Length > 0;
             FillSmart();
         }
@@ -227,9 +231,9 @@ namespace PatchVice
                     Pv1Status st = d.Status;
                     ListViewItem i = AdminUi.Row(d, d.Name, d.Model ?? "", SmartFleet.RingText(d), st == null ? "" : st.Schedule ?? "",
                         st == null ? "" : FleetView.N(st.Waiting.GetValueOrDefault()), SmartFleet.DeadlineText(d, now),
-                        st == null ? "" : FleetView.N(st.Health.GetValueOrDefault()), SmartFleet.LastRunText(d), st == null ? "No status line" : st.Error ?? "");
+                        st == null ? "" : FleetView.N(st.Health.GetValueOrDefault()), SmartFleet.ConflictsText(d), SmartFleet.LastRunText(d), st == null ? "No status line" : st.Error ?? "");
                     if (SmartFleet.IsOverdue(d, now) || SmartFleet.HasHealth(d) || SmartFleet.HasError(d)) i.ForeColor = Theme.ErrFg;
-                    else if (SmartFleet.IsStale(d, now.ToUniversalTime())) i.ForeColor = Theme.WarnFg;
+                    else if (SmartFleet.IsStale(d, now.ToUniversalTime()) || SmartFleet.HasConflicts(d)) i.ForeColor = Theme.WarnFg;
                     lvSmart.Items.Add(i);
                 }
             }

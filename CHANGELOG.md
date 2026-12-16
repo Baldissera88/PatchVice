@@ -6,10 +6,71 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.1.0** (latest) | Smart updates: drivers, firmware and BIOS installed in the background in rings, with one restart window instead of a restart every day, notices the user can answer, a health check after the restart, and a Fleet and Packages view for administrators | Run the MSI over 1.0.0 (same upgrade code). Smart updates stay off until you turn them on |
+| **1.2.0** (latest) | No unintended restarts. Smart updates get a Mode (Off, Report only, On) and a restart rule (Remind or Deadline). A forced restart happens only outside active hours, after proof that the user was told (2 notices, 24 hours), never while the user is typing, never during a call or a presentation (grace 72 hours), can be postponed once by 1 hour, and only when the status is fresh. With nobody signed in the restart takes 60 seconds, an unknown user or idle time holds it, and with another user signed in no one can choose Restart now. A countdown is stopped when the policy turns off. Vendor self-restarts are blocked: HP -r and its variants, Dell /r, Lenovo reboot type 1 and 4 only when nobody is signed in, msiexec /norestart REBOOT=ReallySuppress, Inno /NORESTART, script wrappers read before they run, and a restart watch. PatchVice also finds other update tools on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) and shows them on the PC, on Home, in the status, in the PV1 line (`conflicts=`) and in a Fleet column. The PV1 line also carries `mode=` | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| 1.1.0 | Smart updates: drivers, firmware and BIOS installed in the background in rings, with one restart window instead of a restart every day, notices the user can answer, a health check after the restart, and a Fleet and Packages view for administrators | |
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.0
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{B2E87172-0ED7-4BDA-8376-08D186CD227A}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+PatchVice 1.2.0 is about one thing: **no unintended restarts**. Smart updates in 1.1.0 already collected restarts into one window. 1.2.0 makes sure that nothing restarts a PC that the person at it did not expect: not PatchVice, and not a vendor installer. It also finds other update tools on the PC that would fight with Smart updates. The full list of every case in which a restart can happen, and what stops it, is in [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md#when-does-patchvice-restart-a-pc).
+
+### No unintended restarts
+
+- **Mode.** `SmartMode` is Off, Report only or On. Report only scans, plans and writes the status, but installs nothing and never restarts. A `SmartMode` value that cannot be read (a typo such as `Onn`) means Report only, not On. The old `SmartUpdates` switch still works: it maps to On and Off, and a "no" is never turned into a yes by `SmartMode`.
+- **Remind or Deadline.** `RestartEnforcement` = Deadline (the default) restarts the PC after the deadline, with the safeguards below. Remind never forces a restart: the user gets an hourly notice and the status says Overdue.
+- **A forced restart waits for the right moment.** After the deadline PatchVice restarts the PC only when all of these are true:
+  - it is outside the user's active hours (Group Policy, MDM or the user's own hours, followed automatically), unless the deadline passed more than 72 hours ago (`ForceAnyTimeAfterHours`);
+  - the user was told: at least 2 notices were seen (`MinNoticesBeforeForce`), the first at least 24 hours ago (`MinNoticeHoursBeforeForce`). A notice on an unlocked PC that nobody touched for 5 minutes is not counted as seen;
+  - the user is not typing or using the mouse (`ActiveInputMinutes`, 2 minutes). When PatchVice cannot tell whether someone is working, the restart waits;
+  - no call or presentation is going on. The grace is now **72 hours** (`DeadlineGraceHours`, was 8), so a call is never cut off unless an administrator lowers it;
+  - the user did not postpone it. The countdown has **Postpone 1 hour**, once for each pending restart, in the card and the tray menu. A damaged `postpone.json` never gives a second postpone;
+  - the status file is fresh (less than 10 minutes) and shows the countdown, so the notice program can show it. Otherwise the restart waits for the next run.
+  The card and the status say why a restart waits (`ForceHeldBecause`).
+- **Nobody signed in.** The restart takes 60 seconds, not 15 minutes. A user whose name Windows cannot give, a locked console, fast user switching and a disconnected remote session all count as signed in.
+- **Shared PCs.** A user's Restart now or Restart tonight is honoured only when that user is the only one signed in. With two users, or one that PatchVice cannot name, the agent ignores the choice and the card and tray say: "Another user is signed in on this PC, so PatchVice can't restart it now. It restarts at the deadline, outside active hours." The notice program does not call shutdown.exe in that case. The agent writes the fact to `status.json` as `OtherUsersSignedIn`.
+- **A countdown that is no longer allowed is stopped.** When the policy changes to Off, Report only or Remind while a PatchVice countdown runs, the next agent run stops it with `shutdown /a`, clears it from the status and logs it. A restart that the user asked for is left alone.
+- **Restart tonight** is dropped, not done, when another user signs in before the time.
+- **Active hours.** Read from Group Policy, then the MDM policy, then the user's own setting, then 8:00 to 17:00. Every value is checked.
+- **Unexpected restarts after an install.** A driver that returns 3010 outside the window gets its deadline from the next window. BIOS and firmware keep install time plus 48 hours, because BitLocker is suspended only for a short time.
+
+### Vendor restarts are blocked
+
+`BlockVendorRestarts` (default on) keeps installers from restarting the PC by themselves:
+
+- **Switches are taken out of the install command.** HP: `-r` and `/r`, also inside a flag group of HpFirmwareUpdRec and HPBIOSUPDREC (`-sr`, `-rb` and `-sbr` keep their other letters). Dell: `/r`, also glued as `/s/r`, and `/reboot`. All vendors: `-reboot`, `--reboot`, `/forcereboot`, `/forcerestart`. msiexec gets `/norestart` and `REBOOT=ReallySuppress`, Inno Setup gets `/NORESTART`.
+- **Packages that restart by themselves.** Lenovo reboot type 1 and 4 install only when nobody is signed in, and are asked again right before they run, so a person who signs in during the run stops them. Turning `BlockVendorRestarts` off does not change this.
+- **Script wrappers are read first.** A `.cmd` or `.bat` that an install command runs is read before it runs. When it has `shutdown` with `/r` or `/g`, or a restart switch on a HpFirmwareUpdRec or HPBIOSUPDREC line, the install is refused with "This package's script may restart the PC; install it in the restart window." It runs only in the restart window with nobody signed in, or after the only signed-in user chose Restart now.
+- **Restart watch.** While an installer runs, and a few seconds after, a restart that Windows reports and that nobody asked for is stopped with `shutdown /a` and counted (History, and the status). A restart that PatchVice or the user asked for is not touched. The watch is an extra layer; removing the switches is the real protection.
+
+### Other update tools
+
+Two update sources fight: one installs a driver and the other replaces it, or both ask for a restart. PatchVice now looks, read only and once per run, for Windows Update drivers that are not excluded, Dell Command | Update, HP Support Assistant, HP Image Assistant, Lenovo Commercial Vantage, Lenovo System Update and Lenovo Thin Installer. What it finds, with what to change, is shown:
+
+- on the **Smart updates** page (Other update tools on this PC) and as a line on **Home**;
+- in the status (`status.json` and the registry values `Conflicts` and `ConflictCount`);
+- in the PV1 line of the remediation (`conflicts=`), and as a column and a chip on the **Fleet** tab.
+
+The PV1 line also has `mode=` (Off, ReportOnly or On), and the Fleet tab shows "(report only)" for a PC in Report only. Policy `WarnUpdateSourceConflicts` = 0 (only 0) turns the check off.
+
+### New policies
+
+Nine new settings in the **Smart updates** category, 32 in all, under `HKLM\SOFTWARE\Policies\PatchVice\Smart`: `SmartMode`, `RestartEnforcement`, `ForceOutsideActiveHoursOnly`, `ForceAnyTimeAfterHours`, `MinNoticesBeforeForce`, `MinNoticeHoursBeforeForce`, `ActiveInputMinutes`, `BlockVendorRestarts` and `WarnUpdateSourceConflicts`. The ring `.reg` files and the CSV carry them. `DeadlineGraceHours` has a new default of 72 hours, and its explain text says so.
+
+### Also
+
+- `PatchVice.exe /smartstatus` and the Smart updates page show the mode, why a restart waits, how many vendor restarts were stopped in the last 30 days and the other update tools.
+- `postpone.json` is kept in the Smart folder, with the other files that only SYSTEM and administrators can write.
+- **Unchanged.** `/scan`, `/detect` and `/install`, the upgrade code, and Smart updates being off until you turn them on. Manual installs on the Updates page still never restart the PC by themselves.
 
 ## PatchVice 1.1.0
 
@@ -108,15 +169,16 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.1.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {A3767909-DD60-4E92-AD3F-D0E621EC4A68} /qn` |
+| Uninstall command | `msiexec /x {B2E87172-0ED7-4BDA-8376-08D186CD227A} /qn` |
+| Product code (1.2.0) | `{B2E87172-0ED7-4BDA-8376-08D186CD227A}` |
 | Product code (1.1.0) | `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` |
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.1.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

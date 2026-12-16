@@ -9,6 +9,24 @@ namespace PatchVice
 
     public enum RestartSchedule { Daily, Weekly, Monthly }
 
+    public enum SmartMode { Off, ReportOnly, On }
+
+    public enum RestartEnforcement { Deadline, Remind }
+
+    // Another tool that also updates drivers, BIOS or firmware on this PC.
+    public sealed class UpdateSourceConflict
+    {
+        // "WindowsUpdateDrivers", "DellCommandUpdate", "HpSupportAssistant", "HpImageAssistant", "LenovoVantage",
+        // "LenovoSystemUpdate", "LenovoThinInstaller", "WufbDriverPolicy".
+        public string Source;
+        // Plain words: "Windows Update also installs drivers on this PC."
+        public string Text;
+        // What to change, plain words: "Turn on 'Do not include drivers with Windows quality updates' (Intune: ...)."
+        public string Fix;
+        // How it was found: registry value, scheduled task, installed app.
+        public string Evidence;
+    }
+
     // The settings that steer Smart updates, from policy (HKLM\SOFTWARE\Policies\PatchVice\Smart) or the local setting.
     public sealed class SmartSettings
     {
@@ -40,6 +58,25 @@ namespace PatchVice
         public int IdleMinutes = 15;
         public bool HealthCheck = true;
         public bool AllowBios = true;
+
+        // 1.2: restart safety.
+        // Off: nothing runs. ReportOnly: scan and plan, write the status, install nothing, never restart. On: as designed.
+        public SmartMode Mode = SmartMode.On;
+        // Deadline: after the deadline a countdown restarts the PC (with the safeguards below). Remind: never force a
+        // restart; keep reminding, more often after the deadline.
+        public RestartEnforcement Enforcement = RestartEnforcement.Deadline;
+        // A forced restart happens only outside the user's Windows Update active hours (or ForceHoursStart/End when set),
+        // unless the deadline passed more than ForceAnyTimeAfterHours ago.
+        public bool ForceOutsideActiveHoursOnly = true;
+        public int ForceAnyTimeAfterHours = 72;
+        // A forced restart needs proof the user was told: at least this many notices seen, the first at least this many
+        // hours before the forced restart. Without a running notifier no forced restart happens while someone is signed in.
+        public int MinNoticesBeforeForce = 2;
+        public int MinNoticeHoursBeforeForce = 24;
+        // No forced restart while the user typed or moved the mouse in the last minutes; the countdown waits.
+        public int ActiveInputMinutes = 2;
+        // Stop vendor installers from restarting the PC by themselves outside a planned restart.
+        public bool BlockVendorRestarts = true;
 
         public static readonly int[] PilotDays = { 0, 0, 0, 0 };   // driver, firmware, bios, software
         public static readonly int[] EarlyDays = { 3, 7, 14, 3 };
@@ -182,6 +219,11 @@ namespace PatchVice
         // "now", "tonight", "later" or null.
         public string Restart;
         public DateTime? SnoozeUntil;
+        // 1.2: proof the user was told about the current pending restart. PendingSince is the status' RestartPendingSince the
+        // counts belong to; a new pending restart starts again at 0.
+        public DateTime? NoticePendingSince;
+        public int NoticesSeen;
+        public DateTime? FirstNoticeSeenAt;
     }
 
     // Read by /notify and the Smart updates page.
@@ -203,6 +245,14 @@ namespace PatchVice
         public List<PlannedUpdate> Items = new List<PlannedUpdate>();
         public List<HealthFinding> Health = new List<HealthFinding>();
         public string LastError;
+        public SmartMode Mode = SmartMode.On;
+        public List<UpdateSourceConflict> Conflicts = new List<UpdateSourceConflict>();
+        // Why a forced restart is held back right now, plain words (active hours, not told yet, user typing). Null if none.
+        public string ForceHeldBecause;
+        // The pending restart the notices are about (copied from the state), so notices seen are counted per restart.
+        public DateTime? RestartPendingSince;
+        // Vendor installer restarts that PatchVice stopped, last 30 days.
+        public int BlockedVendorRestarts;
     }
 
     public static class SmartKeys

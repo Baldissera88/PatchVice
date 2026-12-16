@@ -89,6 +89,8 @@ namespace PatchVice
     public static class SmartChoiceFile
     {
         public const int MaxBytes = 4096;
+        // The count of notices seen stops here; more says nothing more.
+        public const int MaxNotices = 1000;
         const string Stamp = "yyyy-MM-ddTHH:mm:ss";
 
         public static string FileFor(string folder, string sid)
@@ -141,6 +143,9 @@ namespace PatchVice
             if (c.Locked.HasValue) w.Bool("locked", c.Locked.Value); else w.Null("locked");
             w.Str("restart", KnownRestart(c.Restart));
             w.Str("snoozeUntil", c.SnoozeUntil.HasValue ? c.SnoozeUntil.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
+            w.Str("noticePendingSince", c.NoticePendingSince.HasValue ? c.NoticePendingSince.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
+            w.Num("noticesSeen", (long)Math.Max(0, Math.Min(MaxNotices, c.NoticesSeen)));
+            w.Str("firstNoticeSeenAt", c.FirstNoticeSeenAt.HasValue ? c.FirstNoticeSeenAt.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
             w.End();
             return w.ToString() + "\n";
         }
@@ -184,6 +189,10 @@ namespace PatchVice
             c.Locked = Flag(Json.Get(d, "locked"));
             c.Restart = KnownRestart(Json.Get(d, "restart") as string);
             c.SnoozeUntil = Time(Json.Get(d, "snoozeUntil"));
+            c.NoticePendingSince = Time(Json.Get(d, "noticePendingSince"));
+            long? seen = Json.Long(Json.Get(d, "noticesSeen"));
+            if (seen.HasValue && seen.Value >= 0 && seen.Value <= MaxNotices) c.NoticesSeen = (int)seen.Value;
+            c.FirstNoticeSeenAt = Time(Json.Get(d, "firstNoticeSeenAt"));
             return c;
         }
 
@@ -232,6 +241,13 @@ namespace PatchVice
                 choice.Restart = old.Restart;
                 choice.SnoozeUntil = old.SnoozeUntil;
             }
+            // The notices that were seen are kept after /notify starts again (they belong to the pending restart, not to the session).
+            if (old != null)
+            {
+                choice.NoticePendingSince = old.NoticePendingSince;
+                choice.NoticesSeen = old.NoticesSeen;
+                choice.FirstNoticeSeenAt = old.FirstNoticeSeenAt;
+            }
         }
 
         public string Path { get { return path; } }
@@ -249,6 +265,9 @@ namespace PatchVice
                 c.Locked = choice.Locked;
                 c.Restart = choice.Restart;
                 c.SnoozeUntil = choice.SnoozeUntil;
+                c.NoticePendingSince = choice.NoticePendingSince;
+                c.NoticesSeen = choice.NoticesSeen;
+                c.FirstNoticeSeenAt = choice.FirstNoticeSeenAt;
                 return c;
             }
         }
@@ -291,6 +310,25 @@ namespace PatchVice
                 choice.Restart = restart == SmartChoiceRules.RestartTonight ? SmartChoiceRules.RestartTonight : SmartChoiceRules.RestartLater;
                 choice.SnoozeUntil = until;
                 return Save();
+            }
+        }
+
+        // A notice about the pending restart (pendingSince = the status' RestartPendingSince) was on screen long enough to be read.
+        // A new pending restart starts the count again. Returns the number seen so far.
+        public int NoticeSeen(DateTime pendingSince, DateTime at)
+        {
+            lock (gate)
+            {
+                if (!SmartForce.SameInstant(choice.NoticePendingSince, pendingSince))
+                {
+                    choice.NoticePendingSince = pendingSince;
+                    choice.NoticesSeen = 0;
+                    choice.FirstNoticeSeenAt = at;
+                }
+                if (choice.NoticesSeen < SmartChoiceFile.MaxNotices) choice.NoticesSeen++;
+                if (!choice.FirstNoticeSeenAt.HasValue) choice.FirstNoticeSeenAt = at;
+                Save();
+                return choice.NoticesSeen;
             }
         }
 

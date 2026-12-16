@@ -234,8 +234,10 @@ namespace PatchVice.Tests
             public int NotificationState() { return State; }
             public List<ConsentEntry> Microphone() { return new List<ConsentEntry>(); }
             public List<ConsentEntry> Camera() { return new List<ConsentEntry>(); }
-            public long? IdleMilliseconds() { return 0; }
-            public bool SessionLocked() { return false; }
+            public long? Idle = 0;
+            public long? IdleMilliseconds() { return Idle; }
+            public bool Locked;
+            public bool SessionLocked() { return Locked; }
         }
 
         sealed class Rig
@@ -368,5 +370,285 @@ namespace PatchVice.Tests
             s.Enabled = false;
             T.Equal("Smart updates are off", SmartNotifyText.TrayLine(s, Now), "tray: off");
         }
-    }
+
+        // ---------- 1.2: proof that the user was told, postpone, words ----------
+
+        static SmartStatus PendingStatus(NoticeLevel level, DateTime since, DateTime deadline)
+        {
+            SmartStatus s = Status(level);
+            s.RestartPendingSince = since;
+            s.RestartDeadline = deadline;
+            return s;
+        }
+
+        public static void TestNoticeCountsAsSeenAfterFiveSeconds()
+        {
+            DateTime since = Now.AddDays(-1);
+            Rig r = new Rig(PendingStatus(NoticeLevel.RestartNeeded, since, Now.AddHours(20)));
+            try
+            {
+                r.Engine.Tick();
+                T.Check(r.Surface.Shown, "the notice is on screen");
+                T.Check(!r.Engine.Observe(), "not counted at once");
+                r.Clock = Now.AddSeconds(4);
+                T.Check(!r.Engine.Observe(), "not counted after 4 seconds");
+                r.Clock = Now.AddSeconds(5);
+                T.Check(r.Engine.Observe(), "counted after 5 seconds");
+                UserChoice c = SmartChoiceFile.Read(r.User.Path);
+                T.Equal(1, c.NoticesSeen, "one notice seen is in the file");
+                T.Check(SmartForce.SameInstant(c.NoticePendingSince, since), "for this pending restart");
+                T.Equal(Now.AddSeconds(5), c.FirstNoticeSeenAt, "the time of the first notice");
+                r.Clock = Now.AddSeconds(30);
+                T.Check(!r.Engine.Observe(), "the same notice counts once");
+                // The next notice, after the repeat time, is the second.
+                r.Clock = Now.AddMinutes(130);
+                r.Surface.Hide();
+                r.Engine.Tick();
+                r.Clock = Now.AddMinutes(130).AddSeconds(6);
+                T.Check(r.Engine.Observe(), "the second notice");
+                T.Equal(2, SmartChoiceFile.Read(r.User.Path).NoticesSeen, "two");
+                T.Equal(Now.AddSeconds(5), SmartChoiceFile.Read(r.User.Path).FirstNoticeSeenAt, "the first stays the first");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestLockedSessionDoesNotCount()
+        {
+            Rig r = new Rig(PendingStatus(NoticeLevel.RestartNeeded, Now.AddDays(-1), Now.AddHours(20)));
+            try
+            {
+                r.Engine.Tick();
+                r.Probe.Locked = true;
+                r.Engine.Tick();
+                r.Clock = Now.AddSeconds(10);
+                T.Check(!r.Engine.Observe(), "not while the session is locked");
+                T.Equal(0, SmartChoiceFile.Read(r.User.Path).NoticesSeen, "nothing counted");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestNoticeCountStartsAgainForANewPendingRestart()
+        {
+            DateTime since = Now.AddDays(-1);
+            Rig r = new Rig(PendingStatus(NoticeLevel.RestartNeeded, since, Now.AddHours(20)));
+            try
+            {
+                r.Engine.Tick();
+                r.Clock = Now.AddSeconds(6);
+                r.Engine.Observe();
+                T.Equal(1, SmartChoiceFile.Read(r.User.Path).NoticesSeen, "one");
+                // A new restart is pending, and the notifier is started again: the old count is read from the file.
+                SmartUserState again = new SmartUserState(r.Dir, Sid, delegate { return r.Clock; });
+                T.Equal(1, again.Snapshot().NoticesSeen, "the count survives a restart of the notifier");
+                T.Equal(2, again.NoticeSeen(since, r.Clock), "the same pending restart goes on");
+                T.Equal(2, again.Snapshot().NoticesSeen, "two");
+                T.Equal(1, again.NoticeSeen(Now.AddMinutes(-5), r.Clock), "a new pending restart starts again at 1");
+                T.Equal(r.Clock, again.Snapshot().FirstNoticeSeenAt.Value, "with a new first time");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestCountdownCanBePostponedOnce()
+        {
+            DateTime since = Now.AddDays(-3);
+            SmartStatus st = PendingStatus(NoticeLevel.Countdown, since, Now.AddHours(-2));
+            Rig r = new Rig(st);
+            try
+            {
+                r.Engine.Tick();
+                T.Check(r.Surface.Shown && r.Surface.Model.Level == NoticeLevel.Countdown, "the countdown is on screen");
+                T.Check(r.Surface.Model.CanPostpone, "the card offers Postpone 1 hour");
+                T.Check(r.Engine.CanPostpone, "and so does the tray");
+                DateTime? until = r.Engine.PostponeCountdown();
+                T.Equal(Now.AddHours(1), until.Value, "one hour");
+                T.Equal(1, r.Restarter.Cancels, "the countdown was stopped");
+                T.Check(!r.Surface.Shown, "the card goes away");
+                UserChoice c = SmartChoiceFile.Read(r.User.Path);
+                T.Check(c.Restart == "later" && c.SnoozeUntil == Now.AddHours(1), "the choice is later + an hour");
+                T.Check(!r.Engine.CanPostpone, "only once for this pending restart");
+                T.Check(r.Engine.PostponeCountdown() == null && r.Restarter.Cancels == 1, "a second one does nothing");
+                // A new pending restart can be postponed again.
+                r.Status = PendingStatus(NoticeLevel.Countdown, Now.AddHours(-1), Now.AddHours(-2));
+                r.Engine.Tick();
+                T.Check(r.Engine.CanPostpone, "a new pending restart");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestNoPostponeBeforeTheDeadline()
+        {
+            SmartStatus st = PendingStatus(NoticeLevel.Countdown, Now.AddDays(-1), Now.AddHours(5));
+            NoticeModel m = SmartNoticeRules.Decide(st, false, Now, new NoticeMemory(), null, null);
+            T.Check(m != null && !m.CanPostpone, "a countdown that the user chose (tonight) is not postponed");
+            st = PendingStatus(NoticeLevel.Countdown, Now.AddDays(-1), Now.AddHours(-1));
+            st.CountdownEnds = Now.AddSeconds(20);
+            m = SmartNoticeRules.Decide(st, false, Now, new NoticeMemory(), null, null);
+            T.Check(m != null && !m.CanPostpone, "with 20 seconds left there is nothing to postpone");
+        }
+
+        public static void TestOverdueAndReportOnlyWords()
+        {
+            SmartStatus st = PendingStatus(NoticeLevel.DeadlineSoon, Now.AddDays(-3), Now.AddHours(-2));
+            st.NoticeText = SmartForce.RemindText;
+            T.Equal("Restart overdue", SmartNotifyText.TrayLine(st, Now), "tray: overdue");
+            NoticeModel m = SmartNoticeRules.Decide(st, false, Now, new NoticeMemory(), null, null);
+            T.Check(m.Text.StartsWith("Your PC still needs a restart", StringComparison.Ordinal), "the notice text: " + m.Text);
+            T.Check(m.Text.IndexOf("Restart before", StringComparison.Ordinal) < 0, "no 'restart before' in the past");
+            NoticeMemory mem = new NoticeMemory();
+            SmartNoticeRules.MarkShown(m, mem, Now);
+            T.Check(SmartNoticeRules.Decide(st, false, Now.AddMinutes(59), mem, null, null) == null, "not again within the hour");
+            T.Check(SmartNoticeRules.Decide(st, false, Now.AddMinutes(61), mem, null, null) != null, "every hour after the deadline");
+            st.Mode = SmartMode.ReportOnly;
+            T.Equal("Smart updates: report only", SmartNotifyText.TrayLine(st, Now), "tray: report only");
+        }
+
+        public static void TestChoiceFileCarriesTheNoticeCounts()
+        {
+            UserChoice c = new UserChoice();
+            c.Sid = Sid; c.WrittenAt = Now;
+            c.NoticePendingSince = new DateTime(2026, 12, 14, 17, 5, 3);
+            c.NoticesSeen = 3;
+            c.FirstNoticeSeenAt = new DateTime(2026, 12, 14, 18, 0, 0);
+            UserChoice back = SmartChoiceFile.Parse(SmartChoiceFile.ToJson(c));
+            T.Equal(3, back.NoticesSeen, "notifier file: count");
+            T.Equal(c.NoticePendingSince, back.NoticePendingSince, "notifier file: pending since");
+            T.Equal(c.FirstNoticeSeenAt, back.FirstNoticeSeenAt, "notifier file: first");
+            string error;
+            UserChoice agent = SmartJson.ReadChoice(SmartChoiceFile.ToJson(c), Now.AddMinutes(1), Sid, out error);
+            T.Check(agent != null && agent.NoticesSeen == 3 && SmartForce.SameInstant(agent.NoticePendingSince, c.NoticePendingSince), "the agent reads it strictly: " + error);
+            agent = SmartJson.ReadChoice(SmartJson.WriteChoice(c), Now.AddMinutes(1), Sid, out error);
+            T.Check(agent != null && agent.NoticesSeen == 3 && agent.FirstNoticeSeenAt == c.FirstNoticeSeenAt, "the agent's own writer round trips");
+            T.Check(SmartJson.ReadChoice("{\"Sid\":\"" + Sid + "\",\"WrittenAt\":\"2026-12-16T10:59:00\",\"NoticesSeen\":-1}", Now, Sid, out error) == null, "a negative count is refused");
+            T.Check(SmartJson.ReadChoice("{\"Sid\":\"" + Sid + "\",\"WrittenAt\":\"2026-12-16T10:59:00\",\"NoticesSeen\":\"many\"}", Now, Sid, out error) == null, "a text count is refused");
+            T.Check(SmartJson.ReadChoice("{\"Sid\":\"" + Sid + "\",\"WrittenAt\":\"2026-12-16T10:59:00\",\"FirstNoticeSeenAt\":\"2030-01-01T00:00:00\"}", Now, Sid, out error) == null, "a first notice in the future is refused");
+            T.Check(SmartJson.ReadChoice("{\"Sid\":\"" + Sid + "\",\"WrittenAt\":\"2026-12-16T10:59:00\",\"NoticesSeen\":999999}", Now, Sid, out error) == null, "a huge count is refused");
+        }
+
+        public static void TestStatusFileCarriesTheNewFields()
+        {
+            SmartStatus s = new SmartStatus();
+            s.WrittenAt = Now; s.Enabled = true;
+            s.Mode = SmartMode.ReportOnly;
+            s.ForceHeldBecause = "You are working.";
+            s.RestartPendingSince = Now.AddDays(-1);
+            s.BlockedVendorRestarts = 4;
+            SmartStatus b = SmartJson.ReadStatus(SmartJson.WriteStatus(s));
+            T.Equal(SmartMode.ReportOnly, b.Mode, "status: mode");
+            T.Equal("You are working.", b.ForceHeldBecause, "status: held because");
+            T.Equal(Now.AddDays(-1), b.RestartPendingSince, "status: pending since");
+            T.Equal(4, b.BlockedVendorRestarts, "status: blocked");
+            T.Equal(SmartMode.On, SmartJson.ReadStatus("{\"WrittenAt\":\"2026-12-16T10:00:00\"}").Mode, "an older status is On");
+        }
+    
+        public static void TestNoticeOnAnUnattendedPcDoesNotCount()
+        {
+            Rig r = new Rig(PendingStatus(NoticeLevel.RestartNeeded, Now.AddDays(-1), Now.AddHours(20)));
+            try
+            {
+                r.Probe.Idle = 20L * 60 * 1000;
+                r.Engine.Tick();
+                T.Check(r.Surface.Shown, "the notice is on screen");
+                r.Clock = Now.AddSeconds(30);
+                T.Check(!r.Engine.Observe(), "nobody touched the PC for 20 minutes: not seen");
+                T.Equal(0, SmartChoiceFile.Read(r.User.Path).NoticesSeen, "nothing counted");
+                r.Probe.Idle = 1000;
+                r.Clock = Now.AddMinutes(1);
+                r.Engine.Tick();
+                T.Check(r.Engine.Observe(), "the user is back while it is on screen: seen");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestAnotherUserSignedInRefusesRestartNowAndTonight()
+        {
+            SmartStatus st = Status(NoticeLevel.RestartNeeded);
+            SmartStatusExtra.SetOtherUsers(st, true);
+            Rig r = new Rig(st);
+            try
+            {
+                r.Engine.Tick();
+                T.Check(r.Engine.OthersSignedIn, "others: the engine knows");
+                T.Check(r.Surface.Shown && r.Surface.Model.OthersSignedIn, "others: the card is shown");
+                T.Check(r.Surface.Model.Text.Contains(SmartStatusExtra.OthersMessage), "others: the card says why");
+                T.Equal(SmartStatusExtra.OthersMessage, "Another user is signed in on this PC, so PatchVice can't restart it now. It restarts at the deadline, outside active hours.", "others: the words");
+                T.Check(r.Surface.Model.TonightLabel == null, "others: no tonight button");
+                T.Check(r.Surface.Model.Later.Count > 0, "others: remind me later stays");
+                string err = r.Engine.RestartNow();
+                T.Equal(SmartStatusExtra.OthersMessage, err, "others: restart now is refused with the message");
+                T.Equal(0, r.Restarter.Restarts, "others: shutdown.exe is not called");
+                T.Equal(SmartStatusExtra.OthersMessage, r.Surface.Restarting, "others: the card shows the message");
+                T.Check(SmartChoiceFile.Read(r.User.Path) == null || SmartChoiceFile.Read(r.User.Path).Restart == null, "others: no choice is written");
+                T.Check(r.Engine.Tonight() == null, "others: tonight is refused");
+                T.Check(SmartChoiceFile.Read(r.User.Path) == null || SmartChoiceFile.Read(r.User.Path).Restart == null, "others: no tonight choice is written");
+                NoticeModel tray = SmartNoticeRules.TrayOffer(st, new SmartSettings(), Now);
+                T.Check(tray != null && tray.TonightLabel == null && tray.OthersSignedIn, "others: the tray offers no tonight");
+                T.Equal(SmartStatusExtra.OthersMessage, SmartStatusExtra.OthersText(st, Now), "others: the tray line");
+                st.RestartDeadline = Now.AddMinutes(-5);
+                T.Check(SmartStatusExtra.OthersText(st, Now).Contains("next quiet moment"), "others: after the deadline the words change");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+            // One user: as before.
+            r = new Rig(Status(NoticeLevel.RestartNeeded));
+            try
+            {
+                r.Engine.Tick();
+                T.Check(!r.Engine.OthersSignedIn && r.Surface.Model.TonightLabel != null, "one user: tonight is offered");
+                T.Check(r.Engine.RestartNow() == null && r.Restarter.Restarts == 1, "one user: restart now works");
+            }
+            finally { Directory.Delete(r.Dir, true); }
+        }
+
+        public static void TestOtherUsersFlagIsReadStrictly()
+        {
+            SmartStatus st = Status(NoticeLevel.RestartNeeded);
+            T.Check(!SmartStatusExtra.OtherUsers(SmartJson.ReadStatus(SmartJson.WriteStatus(st))), "flag: false is written and read");
+            SmartStatusExtra.SetOtherUsers(st, true);
+            string json = SmartJson.WriteStatus(st);
+            T.Check(json.Contains("\"OtherUsersSignedIn\""), "flag: the property is in status.json");
+            T.Check(SmartStatusExtra.OtherUsers(SmartJson.ReadStatus(json)), "flag: true is read back");
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            T.Check(!SmartStatusExtra.ReadOtherUsers(d), "flag: missing is false (an older agent)");
+            d["OtherUsersSignedIn"] = false;
+            T.Check(!SmartStatusExtra.ReadOtherUsers(d), "flag: false");
+            d["OtherUsersSignedIn"] = true;
+            T.Check(SmartStatusExtra.ReadOtherUsers(d), "flag: true");
+            d["OtherUsersSignedIn"] = "false";
+            T.Check(SmartStatusExtra.ReadOtherUsers(d), "flag: text is not a boolean, so it counts as true");
+            d["OtherUsersSignedIn"] = 0L;
+            T.Check(SmartStatusExtra.ReadOtherUsers(d), "flag: a number is not a boolean either");
+            T.Check(!SmartStatusExtra.ReadOtherUsers(null), "flag: no status");
+        }
+
+        public static void TestTheCardHidesRestartNowWhenAnotherUserIsSignedIn()
+        {
+            if (Type.GetType("Mono.Runtime") != null && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) { T.Skip("SmartNotifyTests card: no display"); return; }
+            SmartStatus st = Status(NoticeLevel.RestartNeeded);
+            SmartStatusExtra.SetOtherUsers(st, true);
+            NoticeModel m = SmartNoticeRules.Decide(st, false, Now, new NoticeMemory(), null, null);
+            SmartNoticeRules.Offer(m, new SmartSettings(), Now);
+            Fonts.Init();
+            SmartNoticeView v = new SmartNoticeView();
+            try
+            {
+                v.SetModel(m);
+                bool restart = false, tonight = false, later = false;
+                foreach (FlatButton b in v.Buttons)
+                {
+                    if (b.AccessibleName == "Restart now") restart = true;
+                    if (b.AccessibleName != null && b.AccessibleName.StartsWith("Tonight", StringComparison.Ordinal)) tonight = true;
+                    if (b.AccessibleName != null && b.AccessibleName.StartsWith("Remind me later", StringComparison.Ordinal)) later = true;
+                }
+                T.Check(!restart && !tonight && later, "card: no Restart now and no Tonight, Remind me later stays");
+                T.Check(v.Body.Contains(SmartStatusExtra.OthersMessage), "card: the text says why");
+                SmartStatusExtra.SetOtherUsers(st, false);
+                m = SmartNoticeRules.Decide(st, false, Now, new NoticeMemory(), null, null);
+                SmartNoticeRules.Offer(m, new SmartSettings(), Now);
+                v.SetModel(m);
+                restart = false;
+                foreach (FlatButton b in v.Buttons) if (b.AccessibleName == "Restart now") restart = true;
+                T.Check(restart, "card: with one user Restart now is there");
+            }
+            finally { v.Dispose(); }
+        }
+}
 }

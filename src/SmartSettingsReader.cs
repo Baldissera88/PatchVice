@@ -15,7 +15,9 @@ namespace PatchVice
         {
             "SmartUpdates", "Ring", "WaitDriverDays", "WaitFirmwareDays", "WaitBiosDays", "WaitSoftwareDays", "CriticalSkipsWait", "Hold",
             "Kinds", "IncludeOptional", "RestartDay", "RestartWindowStart", "RestartEveryDays", "RestartDeadlineHours", "DeadlineGraceHours",
-            "TonightTime", "RestartSchedule", "MonthlyWeek", "MinBatteryPercent", "MeteredMaxMB", "IdleMinutes", "HealthCheck", "AllowBios"
+            "TonightTime", "RestartSchedule", "MonthlyWeek", "MinBatteryPercent", "MeteredMaxMB", "IdleMinutes", "HealthCheck", "AllowBios",
+            "SmartMode", "RestartEnforcement", "ForceOutsideActiveHoursOnly", "ForceAnyTimeAfterHours", "MinNoticesBeforeForce", "MinNoticeHoursBeforeForce",
+            "ActiveInputMinutes", "BlockVendorRestarts", "WarnUpdateSourceConflicts"
         };
 
         // Where the local settings are read and written. Tests replace them. They are machine wide (HKLM, 64-bit view): the agent runs
@@ -67,6 +69,7 @@ namespace PatchVice
         // The local setting name of a policy name.
         public static string LocalName(string policyName)
         {
+            if (policyName == "SmartMode") return "SmartMode";
             return policyName == "SmartUpdates" ? "SmartEnabled" : "Smart" + policyName;
         }
 
@@ -99,11 +102,16 @@ namespace PatchVice
             return s;
         }
 
+        // A call or a presentation holds a forced restart for this long after the deadline, so a call is never cut off unless an
+        // administrator lowers it (policy DeadlineGraceHours).
+        public const int DefaultGraceHours = 72;
+
         // A settings object with the defaults of a ring and no policy.
         public static SmartSettings Defaults(Ring ring)
         {
             SmartSettings s = new SmartSettings();
             s.Ring = ring;
+            s.DeadlineGraceHours = DefaultGraceHours;
             FillWaits(s, ring);
             s.Kinds = DefaultKinds();
             return s;
@@ -148,7 +156,18 @@ namespace PatchVice
             bool b;
             long n;
             object v = get("SmartUpdates");
-            if (TryBool(v, out b)) s.Enabled = b;
+            bool haveEnabled = TryBool(v, out b);
+            bool enabled = haveEnabled && b;
+            SmartMode mode;
+            object rawMode = get("SmartMode");
+            bool haveMode = TryMode(rawMode, out mode);
+            // A SmartMode that is set but cannot be read (a typo) is not taken for On: Smart updates then only report.
+            bool badMode = !haveMode && rawMode != null && !(rawMode is string && ((string)rawMode).Trim().Length == 0);
+            // The old on/off switch maps to On and Off. SmartUpdates = 0 is a "no" that SmartMode cannot turn into a yes.
+            if (!haveMode) mode = enabled ? (badMode ? SmartMode.ReportOnly : SmartMode.On) : SmartMode.Off;
+            else if (haveEnabled && !enabled) mode = SmartMode.Off;
+            s.Mode = mode;
+            s.Enabled = mode != SmartMode.Off;
 
             Ring ring;
             if (TryRing(get("Ring"), out ring)) s.Ring = ring;
@@ -182,6 +201,15 @@ namespace PatchVice
             if (TryInt(get("IdleMinutes"), 0, 240, out n)) s.IdleMinutes = (int)n;
             if (TryBool(get("HealthCheck"), out b)) s.HealthCheck = b;
             if (TryBool(get("AllowBios"), out b)) s.AllowBios = b;
+
+            RestartEnforcement enf;
+            if (TryEnforcement(get("RestartEnforcement"), out enf)) s.Enforcement = enf;
+            if (TryBool(get("ForceOutsideActiveHoursOnly"), out b)) s.ForceOutsideActiveHoursOnly = b;
+            if (TryInt(get("ForceAnyTimeAfterHours"), 0, 336, out n)) s.ForceAnyTimeAfterHours = (int)n;
+            if (TryInt(get("MinNoticesBeforeForce"), 0, 10, out n)) s.MinNoticesBeforeForce = (int)n;
+            if (TryInt(get("MinNoticeHoursBeforeForce"), 0, 168, out n)) s.MinNoticeHoursBeforeForce = (int)n;
+            if (TryInt(get("ActiveInputMinutes"), 0, 60, out n)) s.ActiveInputMinutes = (int)n;
+            if (TryBool(get("BlockVendorRestarts"), out b)) s.BlockVendorRestarts = b;
         }
 
         // The global policies win over the Smart values.
@@ -207,7 +235,8 @@ namespace PatchVice
         {
             if (s == null || LocalSet == null) return;
             writeError = null;
-            Set("SmartUpdates", s.Enabled ? "1" : "0");
+            Set("SmartUpdates", s.Enabled && s.Mode != SmartMode.Off ? "1" : "0");
+            Set("SmartMode", (s.Enabled ? s.Mode : SmartMode.Off).ToString());
             Set("Ring", s.Ring.ToString());
             int[] d = RingDays(s.Ring);
             WriteWait("WaitDriverDays", s, UpdateKind.Driver, d[0]);
@@ -233,6 +262,13 @@ namespace PatchVice
             Set("IdleMinutes", s.IdleMinutes.ToString(CultureInfo.InvariantCulture));
             Set("HealthCheck", s.HealthCheck ? "1" : "0");
             Set("AllowBios", s.AllowBios ? "1" : "0");
+            Set("RestartEnforcement", s.Enforcement.ToString());
+            Set("ForceOutsideActiveHoursOnly", s.ForceOutsideActiveHoursOnly ? "1" : "0");
+            Set("ForceAnyTimeAfterHours", s.ForceAnyTimeAfterHours.ToString(CultureInfo.InvariantCulture));
+            Set("MinNoticesBeforeForce", s.MinNoticesBeforeForce.ToString(CultureInfo.InvariantCulture));
+            Set("MinNoticeHoursBeforeForce", s.MinNoticeHoursBeforeForce.ToString(CultureInfo.InvariantCulture));
+            Set("ActiveInputMinutes", s.ActiveInputMinutes.ToString(CultureInfo.InvariantCulture));
+            Set("BlockVendorRestarts", s.BlockVendorRestarts ? "1" : "0");
             string err = writeError;
             writeError = null;
             if (err != null) throw new InvalidOperationException("The Smart updates settings could not be saved for this PC: " + err);
@@ -292,6 +328,47 @@ namespace PatchVice
             long n;
             if (v == null || v is bool || !TryInt(v, int.MinValue, int.MaxValue, out n) || n < 0 || n > 2) return false;
             r = n == 0 ? RestartSchedule.Daily : n == 1 ? RestartSchedule.Weekly : RestartSchedule.Monthly;
+            return true;
+        }
+
+        // Off, ReportOnly (also "Report only") or On; or 0, 1, 2.
+        public static bool TryMode(object v, out SmartMode mode)
+        {
+            mode = SmartMode.Off;
+            if (v == null || v is bool) return false;
+            string s = v as string;
+            if (s != null)
+            {
+                s = s.Trim().Replace(" ", "").Replace("-", "").Replace("_", "");
+                if (string.Equals(s, "Off", StringComparison.OrdinalIgnoreCase)) { mode = SmartMode.Off; return true; }
+                if (string.Equals(s, "ReportOnly", StringComparison.OrdinalIgnoreCase) || string.Equals(s, "Report", StringComparison.OrdinalIgnoreCase)) { mode = SmartMode.ReportOnly; return true; }
+                if (string.Equals(s, "On", StringComparison.OrdinalIgnoreCase)) { mode = SmartMode.On; return true; }
+                long x;
+                if (!long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out x)) return false;
+            }
+            long n;
+            if (!TryInt(v, int.MinValue, int.MaxValue, out n) || n < 0 || n > 2) return false;
+            mode = n == 0 ? SmartMode.Off : n == 1 ? SmartMode.ReportOnly : SmartMode.On;
+            return true;
+        }
+
+        // Deadline or Remind; or 0, 1.
+        public static bool TryEnforcement(object v, out RestartEnforcement e)
+        {
+            e = RestartEnforcement.Deadline;
+            if (v == null || v is bool) return false;
+            string s = v as string;
+            if (s != null)
+            {
+                s = s.Trim();
+                if (string.Equals(s, "Deadline", StringComparison.OrdinalIgnoreCase)) { e = RestartEnforcement.Deadline; return true; }
+                if (string.Equals(s, "Remind", StringComparison.OrdinalIgnoreCase)) { e = RestartEnforcement.Remind; return true; }
+                long x;
+                if (!long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out x)) return false;
+            }
+            long n;
+            if (!TryInt(v, int.MinValue, int.MaxValue, out n) || n < 0 || n > 1) return false;
+            e = n == 0 ? RestartEnforcement.Deadline : RestartEnforcement.Remind;
             return true;
         }
 

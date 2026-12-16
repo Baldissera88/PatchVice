@@ -15,10 +15,13 @@ namespace PatchVice.Tests
             public SmartStatus Status;
             public TonightRequest Tonight;
             public int Saves;
+            // What the notice program would read back after the status was written (null: the status that was written).
+            public SmartStatus ReadBack;
+            public bool Written;
             public SmartState Load() { return State; }
             public void Save(SmartState s) { State = s; Saves++; }
-            public SmartStatus LoadStatus() { return Status; }
-            public void SaveStatus(SmartStatus s) { Status = s; }
+            public SmartStatus LoadStatus() { return Written && ReadBack != null ? ReadBack : Status; }
+            public void SaveStatus(SmartStatus s) { Status = s; Written = true; }
             public TonightRequest LoadTonight() { return Tonight; }
             public void SaveTonight(TonightRequest t) { Tonight = t; }
         }
@@ -61,10 +64,13 @@ namespace PatchVice.Tests
             public bool NeedsRestart(CatalogUpdate u) { return u.RebootRequired; }
         }
 
-        sealed class FakeSignals : ISmartSignalsSource
+        sealed class FakeSignals : ISmartSignalsSource, ISmartSignalsUsers
         {
             public SmartSignals S = new SmartSignals();
             public List<UserChoice> C = new List<UserChoice>();
+            // Null: the agent works from the choice files only.
+            public List<string> Sids;
+            public List<string> SignedInUsers { get { return Sids; } }
             public SmartSignals Read() { S.Now = Now; return S; }
             public List<UserChoice> Choices { get { return C; } }
         }
@@ -105,7 +111,10 @@ namespace PatchVice.Tests
             public List<string> History = new List<string>();
             public List<DateTime> Scheduled = new List<DateTime>();
             public int TonightRemoved;
+            public int Cancels;
+            public string CancelError = null;
             public DateTime Now { get { return SmartAgentTests.Now; } }
+            public string CancelRestart() { Cancels++; return CancelError; }
             public string StartRestart(int seconds, string comment) { Restarts.Add(seconds); return RestartError; }
             public void ClearRebootMarker() { MarkerCleared++; }
             public void AddHistory(string title, string message) { History.Add(title); }
@@ -118,6 +127,9 @@ namespace PatchVice.Tests
             public Dictionary<string, object> Values;
             public void Write(Dictionary<string, object> v) { Values = v; }
         }
+
+        sealed class NeverShutdown : IShutdownProbe { public bool ShutdownPending() { return false; } }
+        sealed class NeverAbort : IShutdownAbort { public bool Abort() { return false; } }
 
         sealed class FakeLock : ISmartLock
         {
@@ -145,11 +157,23 @@ namespace PatchVice.Tests
             // Use the planner's window test (as the real agent does) instead of the simple one.
             public bool PlannerWindow;
             public List<string> Log = new List<string>();
+            public ActiveHours Hours;
+            public int Blocked;
+            public bool UserAsked = false;
+            public bool WithWatch;
+            public Action<string> StoppedCallback;
+            public bool WatchMade;
+            public Func<bool> Asked;
+            public ISmartPostpone Postpone = new MemoryPostpone();
+            public Func<bool> NobodyNow;
 
             public Rig()
             {
                 Settings.Enabled = true;
                 Settings.Ring = Ring.Early;
+                // The old tests test the restart rules without the 1.2 safeguards; the safeguards have their own tests (Strict).
+                Settings.MinNoticesBeforeForce = 0; Settings.MinNoticeHoursBeforeForce = 0;
+                Settings.ForceOutsideActiveHoursOnly = false; Settings.ActiveInputMinutes = 0;
                 Scan.Device = new DeviceInfo();
                 Scan.Device.Vendor = Vendor.Dell;
             }
@@ -165,6 +189,12 @@ namespace PatchVice.Tests
                 d.System = System; d.Registry = Registry; d.Lock = Lock;
                 d.ReadOnly = delegate { return ReadOnly; };
                 d.Log = delegate (string s) { Log.Add(s); };
+                if (Hours != null) d.ActiveHours = delegate { return Hours; };
+                d.BlockedRestarts = delegate (DateTime t) { return Blocked; };
+                d.UserAskedRestart = delegate { return UserAsked; };
+                if (WithWatch) d.NewWatch = delegate (Func<bool> asked, Action<string> stopped) { WatchMade = true; Asked = asked; StoppedCallback = stopped; return new RestartWatch(new NeverShutdown(), new NeverAbort(), asked, stopped); };
+                d.Postpone = Postpone;
+                d.NobodySignedInNow = NobodyNow;
                 if (PlannerWindow) d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
                 return SmartAgent.RunCycle(d);
             }
@@ -954,5 +984,651 @@ namespace PatchVice.Tests
             st.LastCountdownAt = Now.AddHours(-12).AddMinutes(-1);
             T.Check(!SmartRestart.RecentlyAsked(st, Now), "more than 12 hours ago");
         }
-    }
+
+        // ---------- 1.2: no unintended restarts ----------
+
+        const string Sid = "S-1-5-21-1-2-3-1001";
+
+        // The safeguards on, as they are by default; the pending restart began 2 days ago.
+        static Rig Strict(DateTime deadline)
+        {
+            Rig r = PendingRig(deadline);
+            r.Settings.MinNoticesBeforeForce = 2; r.Settings.MinNoticeHoursBeforeForce = 24;
+            r.Settings.ForceOutsideActiveHoursOnly = true; r.Settings.ActiveInputMinutes = 2;
+            r.Hours = new ActiveHours();
+            r.Signals.S.IdleMinutes = 30;
+            return r;
+        }
+
+        // A notifier that has shown 2 notices, the first 30 hours ago, for the pending restart.
+        static UserChoice Told(Rig r, int seen, int firstHoursAgo)
+        {
+            UserChoice c = new UserChoice();
+            c.Sid = Sid; c.WrittenAt = Now.AddMinutes(-1); c.IdleMinutes = 30;
+            c.NoticePendingSince = r.Store.State.RestartPendingSince; c.NoticesSeen = seen; c.FirstNoticeSeenAt = Now.AddHours(-firstHoursAgo);
+            r.Signals.C.Add(c);
+            return c;
+        }
+
+        public static void TestModeOffDoesNothing()
+        {
+            Rig r = new Rig();
+            r.Settings.Mode = SmartMode.Off;
+            r.Add("A", UpdateKind.Driver, false);
+            T.Equal(0, r.Run(), "exit");
+            T.Equal(0, r.Scans, "no scan");
+            T.Equal(0, r.Installer.Runs, "no install");
+            T.Equal(SmartMode.Off, r.Store.Status.Mode, "status says off");
+            T.Equal("Off", r.Registry.Values["Mode"], "registry says off");
+        }
+
+        public static void TestReportOnlyScansPlansAndInstallsNothing()
+        {
+            Rig r = new Rig();
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Devices.Problems.Add(new ProblemDevice { DeviceId = "X", Name = "Old", Code = 10 });
+            r.Add("A", UpdateKind.Driver, false);
+            r.Add("B", UpdateKind.Bios, true);
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st)
+            {
+                SmartPlan p = new SmartPlan();
+                foreach (UpdateFinding f in l) p.Items.Add(new PlannedUpdate { Finding = f, Action = SmartAction.InstallNow, NeedsRestart = f.Update.RebootRequired, Text = "Installs now." });
+                p.Summary = "2 updates install now.";
+                return p;
+            };
+            T.Equal(0, r.Run(), "exit");
+            T.Equal(1, r.Scans, "it scans");
+            T.Equal(0, r.Installer.Runs, "nothing is installed");
+            T.Equal(0, r.System.Restarts.Count, "no restart");
+            T.Equal(SmartMode.ReportOnly, r.Store.Status.Mode, "status says report only");
+            T.Check(r.Store.Status.Enabled, "report only is on for the status");
+            T.Equal(2, r.Store.Status.Items.Count, "the plan is in the status");
+            T.Check(r.Store.Status.Summary.Contains("Report only"), "the summary says report only");
+            T.Check(r.Store.Status.Summary.Contains("would install"), "and what would be installed");
+            T.Equal("ReportOnly", r.Registry.Values["Mode"], "registry says report only");
+            T.Equal(1, r.Store.State.ProblemsBefore.Count, "the health baseline is saved");
+            T.Check(!r.Store.State.RestartPendingSince.HasValue && r.Store.Status.Notice == NoticeLevel.None, "no restart waits and no notice");
+            T.Equal(0, r.Store.State.AwaitingCheck.Count, "nothing awaits a check");
+        }
+
+        public static void TestReportOnlyNeverStartsACountdown()
+        {
+            Rig r = Strict(Now.AddHours(-100));
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Settings.MinNoticesBeforeForce = 0; r.Settings.MinNoticeHoursBeforeForce = 0; r.Settings.ForceOutsideActiveHoursOnly = false;
+            r.Signals.C.Add(Choice("now", 1));
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "no countdown, not even for Restart now");
+            r = PendingRig(Now.AddHours(30));
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Signals.S.UserSignedIn = false;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "none when nobody is signed in");
+        }
+
+        public static void TestRemindNeverForcesAndSaysOverdue()
+        {
+            Rig r = PendingRig(Now.AddHours(-30));
+            r.Settings.Enforcement = RestartEnforcement.Remind;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "a forced restart never starts");
+            SmartSettings s = SmartSettingsReader.Defaults(Ring.Pilot);
+            s.Enforcement = RestartEnforcement.Remind;
+            SmartState st = new SmartState();
+            st.RestartPendingSince = Now.AddDays(-3); st.RestartDeadline = Now.AddHours(-30);
+            SmartSignals g = new SmartSignals(); g.Now = Now; g.UserSignedIn = true;
+            SmartPlan plan = SmartPlanner.Plan(new List<UpdateFinding>(), s, st, g, new DeviceInfo());
+            T.Equal(NoticeLevel.DeadlineSoon, plan.Notice, "the notice comes back every hour (DeadlineSoon)");
+            T.Check(!plan.ForceRestart, "never forced");
+            T.Check(plan.NoticeText.StartsWith("Your PC still needs a restart", StringComparison.Ordinal), "the words");
+            // Deadline mode forces at the same moment.
+            s.Enforcement = RestartEnforcement.Deadline;
+            plan = SmartPlanner.Plan(new List<UpdateFinding>(), s, st, g, new DeviceInfo());
+            T.Check(plan.ForceRestart && plan.Notice == NoticeLevel.Countdown, "deadline mode forces");
+            // A user's own choice still works in Remind mode.
+            r = PendingRig(Now.AddHours(30));
+            r.Settings.Enforcement = RestartEnforcement.Remind;
+            r.Signals.C.Add(Choice("now", 2));
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "Restart now is still the user's choice");
+        }
+
+        public static void TestRemindStatusIsOverdue()
+        {
+            Rig r = PendingRig(Now.AddHours(-30));
+            r.Settings.Enforcement = RestartEnforcement.Remind;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st)
+            {
+                SmartPlan p = new SmartPlan();
+                p.Notice = NoticeLevel.DeadlineSoon; p.NoticeText = SmartForce.RemindText; p.RestartDeadline = Now.AddHours(-30);
+                return p;
+            };
+            r.Run();
+            T.Check(r.Store.Status.Summary.Contains("Overdue"), "the status says overdue");
+            T.Equal(NoticeLevel.DeadlineSoon, r.Store.Status.Notice, "hourly notice level");
+        }
+
+        public static void TestForcedRestartWaitsInsideActiveHours()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Hours = new ActiveHours { StartHour = 8, EndHour = 18 };
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "17:30 is inside 8-18");
+            T.Check(r.Store.Status.ForceHeldBecause != null && r.Store.Status.ForceHeldBecause.Contains("outside your active hours (8:00\u201318:00)"), "the status says why");
+            T.Equal(NoticeLevel.DeadlineSoon, r.Store.Status.Notice, "the user gets a notice, not a countdown");
+            T.Check(!r.Store.Status.CountdownStarted, "no countdown");
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "17:30 is outside 8-17: it restarts");
+            T.Check(r.Store.Status.ForceHeldBecause == null, "nothing holds it");
+        }
+
+        public static void TestForceAnyTimeAfterTheLimit()
+        {
+            Rig r = Strict(Now.AddHours(-80));
+            Told(r, 2, 30);
+            r.Hours = new ActiveHours { StartHour = 8, EndHour = 18 };
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "80 hours late, ForceAnyTimeAfterHours is 72: now it may");
+            r = Strict(Now.AddHours(-80));
+            Told(r, 2, 30);
+            r.Hours = new ActiveHours { StartHour = 8, EndHour = 18 };
+            r.Settings.ForceAnyTimeAfterHours = 0;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "0 means never inside the active hours");
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Hours = new ActiveHours { StartHour = 8, EndHour = 18 };
+            r.Settings.ForceOutsideActiveHoursOnly = false;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "the protection can be switched off");
+        }
+
+        public static void TestForcedRestartNeedsProofThatTheUserWasTold()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "no notifier: nobody could tell the user");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("could not tell the signed-in user"), "the words: " + r.Store.Status.ForceHeldBecause);
+
+            r = Strict(Now.AddHours(-1));
+            Told(r, 1, 30);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "one notice of two");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("1 of 2"), "says how many: " + r.Store.Status.ForceHeldBecause);
+
+            r = Strict(Now.AddHours(-1));
+            Told(r, 3, 10);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "the first notice was 10 hours ago, 24 are needed");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("24 hours"), "says the hours: " + r.Store.Status.ForceHeldBecause);
+
+            r = Strict(Now.AddHours(-1));
+            UserChoice c = Told(r, 5, 40);
+            c.NoticePendingSince = Now.AddDays(-9);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "the notices belong to an older pending restart");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("0 of 2"), "a new pending restart starts at 0");
+
+            r = Strict(Now.AddHours(-1));
+            c = Told(r, 2, 30);
+            c.WrittenAt = Now.AddMinutes(-20);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "a choice file that is 20 minutes old: the notifier is not running");
+
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "two notices, the first 30 hours ago: it restarts");
+        }
+
+        public static void TestEverySignedInUserMustHaveBeenTold()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Signals.Sids = new List<string> { Sid, "S-1-5-21-1-2-3-1002" };
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "the second user has no notifier");
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            UserChoice second = Told(r, 2, 30);
+            second.Sid = "S-1-5-21-1-2-3-1002";
+            r.Signals.Sids = new List<string> { Sid, "S-1-5-21-1-2-3-1002" };
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "both were told");
+        }
+
+        public static void TestNobodySignedInNeedsNoProof()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            r.Signals.S.UserSignedIn = false;
+            r.Hours = new ActiveHours { StartHour = 8, EndHour = 18 };
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "nobody to tell, nobody working");
+        }
+
+        public static void TestProofCanBeSwitchedOff()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            r.Settings.MinNoticesBeforeForce = 0; r.Settings.MinNoticeHoursBeforeForce = 0;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "0 and 0: no proof is needed");
+        }
+
+        public static void TestActiveInputHoldsTheCountdown()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Signals.S.IdleMinutes = 1;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "typed a minute ago");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("You are working"), "the words: " + r.Store.Status.ForceHeldBecause);
+            T.Check(r.Store.Status.NoticeText.Contains("next quiet moment"), "the notice says when: " + r.Store.Status.NoticeText);
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Signals.S.IdleMinutes = 2;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "two quiet minutes: it goes");
+            r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Signals.S.IdleMinutes = 0;
+            r.Signals.S.SessionLocked = true;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "a locked session is not typing");
+        }
+
+        public static void TestPostponeOnceForEachPendingRestart()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            UserChoice later = Told(r, 2, 30);
+            r.Store.State.LastCountdownAt = Now.AddMinutes(-10);
+            later.Restart = "later";
+            later.WrittenAt = Now;
+            later.SnoozeUntil = Now.AddMinutes(50);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "postponed: no new countdown");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("postponed"), "the words: " + r.Store.Status.ForceHeldBecause);
+            T.Check(!r.Store.State.LastCountdownAt.HasValue, "the stopped countdown does not hold the next one back for 12 hours");
+            T.Check(r.Postpone.Used(r.Store.State.RestartPendingSince.Value).HasValue, "the postpone is recorded in its own store");
+            T.Equal(0, r.Store.State.FirstSeen.Count, "and not in FirstSeen, where it could be taken for an update");
+
+            // The hour is over: the restart goes on, and a second postpone is not honoured.
+            Rig r2 = Strict(Now.AddHours(-1));
+            UserChoice again = Told(r2, 2, 30);
+            r2.Store.State = r.Store.State;
+            r2.Postpone.Use(r2.Store.State.RestartPendingSince.Value, Now.AddMinutes(-5));
+            r2.Store.State.LastCountdownAt = Now.AddHours(-13);
+            again.Restart = "later";
+            again.WrittenAt = Now;
+            again.SnoozeUntil = Now.AddMinutes(50);
+            r2.Run();
+            T.Equal(1, r2.System.Restarts.Count, "a second postpone of the same restart is not honoured");
+        }
+
+        public static void TestPostponeNeedsACountdownThatStarted()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            UserChoice later = Told(r, 2, 30);
+            later.Restart = "later";
+            later.SnoozeUntil = Now.AddMinutes(50);
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "a Remind me later before any countdown does not hold the deadline");
+        }
+
+        public static void TestStatusThatCannotBeReadBackHoldsTheRestart()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            SmartStatus old = new SmartStatus(); old.WrittenAt = Now.AddMinutes(-30);
+            r.Store.ReadBack = old;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "the notice program cannot see the countdown");
+            T.Check(r.Store.Status.ForceHeldBecause.Contains("could not be updated"), "the words: " + r.Store.Status.ForceHeldBecause);
+            T.Check(!r.Store.Status.CountdownStarted && r.Store.Status.Notice == NoticeLevel.DeadlineSoon, "no countdown in the status");
+            r = Strict(Now.AddHours(-1));
+            r.Signals.S.UserSignedIn = false;
+            r.Store.ReadBack = old;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "nobody signed in: nothing to show");
+        }
+
+        public static void TestStatusCarriesTheModeAndThePendingRestart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Blocked = 3;
+            r.Run();
+            T.Equal(SmartMode.On, r.Store.Status.Mode, "mode");
+            T.Equal(Now.AddDays(-2), r.Store.Status.RestartPendingSince, "the pending restart the notices are about");
+            T.Equal(3, r.Store.Status.BlockedVendorRestarts, "blocked restarts");
+            T.Equal(3, r.Registry.Values["BlockedVendorRestarts"], "and in the registry");
+            T.Equal("On", r.Registry.Values["Mode"], "mode in the registry");
+        }
+
+        public static void TestInstallOptionsBlockVendorRestarts()
+        {
+            Rig r = new Rig();
+            r.WithWatch = true;
+            r.Add("A", UpdateKind.Driver, false);
+            r.Signals.S.UserSignedIn = true;
+            r.Run();
+            T.Check(r.Installer.Options.BlockVendorRestarts, "the policy default is on");
+            T.Check(!r.Installer.Options.AllowPackageReboot, "a package that restarts the PC does not run with a user signed in");
+            T.Check(r.Installer.Options.Watch != null, "a watch is made for each install");
+            r = new Rig();
+            r.Add("A", UpdateKind.Driver, false);
+            r.Signals.S.UserSignedIn = false;
+            r.Run();
+            T.Check(r.Installer.Options.AllowPackageReboot, "nobody signed in: it may run");
+            r = new Rig();
+            r.Settings.BlockVendorRestarts = false;
+            r.WithWatch = true;
+            r.Add("A", UpdateKind.Driver, false);
+            r.Signals.S.UserSignedIn = true;
+            r.Run();
+            T.Check(!r.Installer.Options.BlockVendorRestarts && r.Installer.Options.Watch == null && !r.Installer.Options.AllowPackageReboot, "switched off by the administrator: no watch, and still no self-restarting package with a user signed in");
+        }
+    
+        // ---------- review 1.2 ----------
+
+        public static void TestUnknownUserIsNotNobody()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { SmartSignalRules.UnknownUser };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "the window path does not restart a PC where Windows could not say who is signed in");
+            r = Strict(Now.AddHours(-1));
+            r.Signals.Sids = new List<string> { SmartSignalRules.UnknownUser };
+            Told(r, 2, 30);
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "nor the deadline: that user could not be told");
+        }
+
+        public static void TestDeadlineWithNobodySignedInIsShort()
+        {
+            Rig r = PendingRig(Now.AddHours(-1));
+            r.Signals.S.UserSignedIn = false;
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "restart");
+            T.Equal(60, r.System.Restarts[0], "one minute, not 15: nobody signs in to a PC that restarts under them");
+            r = PendingRig(Now.AddHours(-1));
+            r.Run();
+            T.Equal(900, r.System.Restarts[0], "with a user signed in: 15 minutes");
+        }
+
+        public static void TestOldPostponeKeysAreNoUpdates()
+        {
+            Rig r = Strict(Now.AddHours(-1));
+            Told(r, 2, 30);
+            r.Store.State.FirstSeen["postpone:123"] = Now.AddMinutes(30);
+            r.Store.State.FirstSeen["Dell:A"] = Now.AddDays(-3);
+            r.Run();
+            T.Check(!r.Store.State.FirstSeen.ContainsKey("postpone:123") && r.Store.State.FirstSeen.ContainsKey("Dell:A"), "the pseudo key is removed, updates stay");
+            T.Equal(1, r.System.Restarts.Count, "an old pseudo key gives no postpone");
+        }
+
+        public static void TestSelfRestartingPackageIsAskedAgain()
+        {
+            Rig r = new Rig();
+            r.Add("A", UpdateKind.Driver, false);
+            r.Signals.S.UserSignedIn = false;
+            bool someone = false;
+            r.NobodyNow = delegate { return !someone; };
+            r.Run();
+            T.Check(r.Installer.Options.AllowPackageReboot && r.Installer.Options.PackageRebootOk != null, "the check is passed to the installer");
+            T.Check(r.Installer.Options.PackageRebootOk(), "nobody yet");
+            someone = true;
+            T.Check(!r.Installer.Options.PackageRebootOk(), "someone signed in during the run");
+            r.NobodyNow = delegate { throw new InvalidOperationException("WTS"); };
+            r.Run();
+            T.Check(!r.Installer.Options.PackageRebootOk(), "an error means someone");
+        }
+
+        public static void TestNoInstallWhileARestartIsOnItsWay()
+        {
+            Rig r = new Rig();
+            r.Add("A", UpdateKind.Driver, false);
+            SmartStatus old = new SmartStatus(); old.WrittenAt = Now.AddMinutes(-5); old.CountdownStarted = true; old.CountdownEnds = Now.AddMinutes(10);
+            r.Store.Status = old;
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "a countdown runs: no installer is started that the restart would cut off");
+            bool said = false;
+            foreach (PlannedUpdate p in r.Store.Status.Items) if (p.Text != null && p.Text.Contains("restart is on its way")) said = true;
+            T.Check(said, "the item says why");
+            r = new Rig();
+            r.Add("A", UpdateKind.Driver, false);
+            r.UserAsked = true;
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "the user chose Restart now");
+            r = new Rig();
+            r.Add("A", UpdateKind.Driver, false);
+            old = new SmartStatus(); old.WrittenAt = Now.AddHours(-1); old.CountdownStarted = true; old.CountdownEnds = Now.AddMinutes(-45);
+            r.Store.Status = old;
+            r.Run();
+            T.Equal(1, r.Installer.Runs, "a countdown that is over holds nothing");
+        }
+
+        const string Sid1 = "S-1-5-21-1-2-3-1001", Sid2 = "S-1-5-21-1-2-3-1002";
+
+        public static void TestSharedPcDoesNotHonourRestartNowOrTonight()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1, Sid2 };
+            r.Signals.C.Add(Choice("now", 2));
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "two users: a Restart now is ignored");
+            T.Check(SmartStatusExtra.OtherUsers(r.Store.Status), "two users: the status tells the notice program");
+            T.Check(SmartJson.WriteStatus(r.Store.Status).Contains("\"OtherUsersSignedIn\": true") || SmartJson.WriteStatus(r.Store.Status).Contains("\"OtherUsersSignedIn\":true"), "two users: it is in status.json");
+
+            r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1, Sid2 };
+            r.Signals.C.Add(Choice("tonight", 1));
+            r.Run();
+            T.Check(r.Store.Tonight == null && r.System.Scheduled.Count == 0, "two users: a Restart tonight is not kept");
+
+            // A tonight request made while the user was alone is dropped when a second user signs in.
+            r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1, Sid2 };
+            TonightRequest tr = new TonightRequest(); tr.At = Now.AddMinutes(-1); tr.ChoiceWrittenAt = Now.AddHours(-3);
+            r.Store.Tonight = tr;
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "two users: the evening restart is not done under the other user");
+            T.Check(r.Store.Tonight == null, "two users: and it is dropped");
+        }
+
+        public static void TestUnknownUserCountsAsAnotherUser()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1, SmartSignalRules.UnknownUser };
+            r.Signals.C.Add(Choice("now", 2));
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "an unknown user: Restart now is ignored");
+            T.Check(SmartStatusExtra.OtherUsers(r.Store.Status), "an unknown user: the flag is set");
+            r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { SmartSignalRules.UnknownUser };
+            r.Run();
+            T.Check(SmartStatusExtra.OtherUsers(r.Store.Status), "only an unknown user: the flag is set");
+        }
+
+        public static void TestTheOnlySignedInUserStillChoosesRestartNow()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1 };
+            r.Signals.C.Add(Choice("now", 2));
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "one user: Restart now is honoured");
+            T.Check(!SmartStatusExtra.OtherUsers(r.Store.Status), "one user: no flag");
+            r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string> { Sid1 };
+            r.Signals.C.Add(Choice("tonight", 1));
+            r.Run();
+            T.Check(r.Store.Tonight != null, "one user: Restart tonight is honoured");
+            r = PendingRig(Now.AddHours(30));
+            r.Signals.Sids = new List<string>();
+            r.Signals.S.UserSignedIn = false;
+            r.Run();
+            T.Check(!SmartStatusExtra.OtherUsers(r.Store.Status), "nobody signed in: no flag");
+        }
+
+        public static void TestSharedPcWatchDoesNotTreatARestartNowAsAsked()
+        {
+            Rig r = new Rig();
+            r.WithWatch = true;
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { Sid1, Sid2 };
+            r.Signals.S.LastBoot = Now.AddDays(-3);
+            Pending(r.Store.State, Now.AddDays(-2), Now.AddHours(30));
+            r.Signals.C.Add(Choice("now", 2));
+            r.Add("A", UpdateKind.Driver, false);
+            r.Run();
+            T.Check(r.Installer.Options.Watch != null, "the watch is given to the installer");
+            r.Installer.Options.Watch(delegate (string p) { });
+            T.Check(r.WatchMade && !r.Asked(), "two users: a Restart now that is not honoured does not protect a restart the installer starts");
+            r = new Rig();
+            r.WithWatch = true;
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { Sid1 };
+            r.Signals.S.LastBoot = Now.AddDays(-3);
+            Pending(r.Store.State, Now.AddDays(-2), Now.AddHours(30));
+            r.Signals.C.Add(Choice("now", 2));
+            r.Add("A", UpdateKind.Driver, false);
+            r.Run();
+            r.Installer.Options.Watch(delegate (string p) { });
+            T.Check(r.Asked(), "one user: the Restart now is the user's");
+        }
+
+        static SmartStatus Counting(int minutesLeft)
+        {
+            SmartStatus s = new SmartStatus();
+            s.WrittenAt = Now.AddMinutes(-3); s.Enabled = true; s.CountdownStarted = true; s.CountdownEnds = Now.AddMinutes(minutesLeft); s.Notice = NoticeLevel.Countdown;
+            return s;
+        }
+
+        public static void TestCountdownIsCancelledWhenThePolicyTurnsOff()
+        {
+            // Off.
+            Rig r = PendingRig(Now.AddHours(-1));
+            r.Settings.Enabled = false; r.Settings.Mode = SmartMode.Off;
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(1, r.System.Cancels, "off: shutdown /a is asked for");
+            T.Check(!r.Store.Status.CountdownStarted && !r.Store.Status.CountdownEnds.HasValue, "off: the status no longer says a countdown runs");
+            T.Equal(0, r.System.Restarts.Count, "off: no restart");
+            bool logged = false;
+            foreach (string l in r.Log) if (l.Contains("countdown was stopped")) logged = true;
+            T.Check(logged, "off: it is logged");
+
+            // Report only.
+            r = PendingRig(Now.AddHours(-1));
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(1, r.System.Cancels, "report only: cancelled");
+            T.Check(!r.Store.Status.CountdownStarted && !r.Store.Status.CountdownEnds.HasValue, "report only: cleared");
+            T.Equal(0, r.System.Restarts.Count, "report only: no new restart");
+
+            // Remind.
+            r = PendingRig(Now.AddHours(-1));
+            r.Settings.Enforcement = RestartEnforcement.Remind;
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(1, r.System.Cancels, "remind: cancelled");
+            T.Check(!r.Store.Status.CountdownStarted, "remind: the countdown is not carried over");
+            T.Equal(0, r.System.Restarts.Count, "remind: nothing new is started");
+
+            // On: a running countdown is kept and not cancelled.
+            r = PendingRig(Now.AddHours(-1));
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(0, r.System.Cancels, "on: left alone");
+            T.Check(r.Store.Status.CountdownStarted, "on: still counting");
+        }
+
+        public static void TestCountdownIsOnlyCancelledWhileItRuns()
+        {
+            Rig r = new Rig();
+            r.Settings.Enabled = false; r.Settings.Mode = SmartMode.Off;
+            r.Store.Status = Counting(-5);
+            r.Run();
+            T.Equal(0, r.System.Cancels, "a countdown that is over is not cancelled");
+            r = new Rig();
+            r.Settings.Enabled = false; r.Settings.Mode = SmartMode.Off;
+            SmartStatus s = Counting(10); s.CountdownStarted = false;
+            r.Store.Status = s;
+            r.Run();
+            T.Equal(0, r.System.Cancels, "the status says no countdown: nothing to cancel");
+            r = new Rig();
+            r.Settings.Enabled = false; r.Settings.Mode = SmartMode.Off;
+            r.Run();
+            T.Equal(0, r.System.Cancels, "no status: nothing to cancel");
+            // The user's own Restart now is not undone.
+            r = new Rig();
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.UserAsked = true;
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(0, r.System.Cancels, "a restart the user asked for stays");
+            // A cancel that fails is logged and the countdown stays in the status, so the next run tries again.
+            r = new Rig();
+            r.Settings.Enabled = false; r.Settings.Mode = SmartMode.Off;
+            r.System.CancelError = "access denied";
+            r.Store.Status = Counting(10);
+            r.Run();
+            T.Equal(1, r.System.Cancels, "a failing cancel is tried");
+            bool logged = false;
+            foreach (string l in r.Log) if (l.Contains("could not be stopped") && l.Contains("access denied")) logged = true;
+            T.Check(logged, "and logged");
+        }
+
+        static Func<bool> ScriptOk(Rig r)
+        {
+            r.Add("A", UpdateKind.Driver, false);
+            r.Run();
+            return r.Installer.Options.ScriptRestartOk;
+        }
+
+        public static void TestAScriptThatRestartsRunsOnlyInTheWindowWithNobodyOrOnRestartNow()
+        {
+            // Nobody signed in, in the restart window (Wednesday 17:30).
+            Rig r = new Rig();
+            r.Signals.Sids = new List<string>();
+            T.Check(ScriptOk(r)(), "nobody signed in in the window: the script may run");
+            // Nobody signed in, but not the restart window.
+            r = new Rig();
+            r.Settings.RestartDay = DayOfWeek.Thursday;
+            T.Check(!ScriptOk(r)(), "nobody signed in outside the window: no");
+            // A user is signed in, in the window.
+            r = new Rig();
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { Sid1 };
+            T.Check(!ScriptOk(r)(), "a user signed in: no");
+            // The only user chose Restart now.
+            r = new Rig();
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { Sid1 };
+            r.Signals.C.Add(Choice("now", 2));
+            r.Settings.RestartDay = DayOfWeek.Thursday;
+            Pending(r.Store.State, Now.AddDays(-2), Now.AddHours(30));
+            T.Check(ScriptOk(r)(), "the only user chose Restart now: yes, also outside the window");
+            // Two users, one chose Restart now.
+            r = new Rig();
+            r.Signals.S.UserSignedIn = true;
+            r.Signals.Sids = new List<string> { Sid1, Sid2 };
+            r.Signals.C.Add(Choice("now", 2));
+            Pending(r.Store.State, Now.AddDays(-2), Now.AddHours(30));
+            T.Check(!ScriptOk(r)(), "two users: no");
+            // Someone signs in during the run.
+            r = new Rig();
+            r.Signals.Sids = new List<string>();
+            bool nobody = true;
+            r.NobodyNow = delegate { return nobody; };
+            Func<bool> ok = ScriptOk(r);
+            T.Check(ok(), "nobody now: yes");
+            nobody = false;
+            T.Check(!ok(), "someone signed in during the run: no");
+        }
+}
 }

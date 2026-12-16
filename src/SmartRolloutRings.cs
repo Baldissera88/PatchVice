@@ -17,9 +17,19 @@ namespace PatchVice
         public string RestartWindowStart = "17:00";
         public int RestartEveryDays = 7;
         public int RestartDeadlineHours = 48;
-        public int DeadlineGraceHours = 8;
+        public int DeadlineGraceHours = SmartSettingsReader.DefaultGraceHours;
         public bool HealthCheck = true;
         public bool AllowBios = true;
+        // Restart safety (1.2): the same for every ring. Pilot starts On; ReportOnly is a pilot of the pilot.
+        public SmartMode Mode = SmartMode.On;
+        public RestartEnforcement Enforcement = RestartEnforcement.Deadline;
+        public bool ForceOutsideActiveHoursOnly = true;
+        public int ForceAnyTimeAfterHours = 72;
+        public int MinNoticesBeforeForce = 2;
+        public int MinNoticeHoursBeforeForce = 24;
+        public int ActiveInputMinutes = 2;
+        public bool BlockVendorRestarts = true;
+        public bool WarnUpdateSourceConflicts = true;
         public string Who;
     }
 
@@ -74,6 +84,15 @@ namespace PatchVice
             l.Add(new KeyValuePair<string, string>("DeadlineGraceHours", Dword(p.DeadlineGraceHours)));
             l.Add(new KeyValuePair<string, string>("HealthCheck", Dword(p.HealthCheck ? 1 : 0)));
             l.Add(new KeyValuePair<string, string>("AllowBios", Dword(p.AllowBios ? 1 : 0)));
+            l.Add(new KeyValuePair<string, string>("SmartMode", "\"" + p.Mode + "\""));
+            l.Add(new KeyValuePair<string, string>("RestartEnforcement", "\"" + p.Enforcement + "\""));
+            l.Add(new KeyValuePair<string, string>("ForceOutsideActiveHoursOnly", Dword(p.ForceOutsideActiveHoursOnly ? 1 : 0)));
+            l.Add(new KeyValuePair<string, string>("ForceAnyTimeAfterHours", Dword(p.ForceAnyTimeAfterHours)));
+            l.Add(new KeyValuePair<string, string>("MinNoticesBeforeForce", Dword(p.MinNoticesBeforeForce)));
+            l.Add(new KeyValuePair<string, string>("MinNoticeHoursBeforeForce", Dword(p.MinNoticeHoursBeforeForce)));
+            l.Add(new KeyValuePair<string, string>("ActiveInputMinutes", Dword(p.ActiveInputMinutes)));
+            l.Add(new KeyValuePair<string, string>("BlockVendorRestarts", Dword(p.BlockVendorRestarts ? 1 : 0)));
+            l.Add(new KeyValuePair<string, string>("WarnUpdateSourceConflicts", Dword(p.WarnUpdateSourceConflicts ? 1 : 0)));
             return l;
         }
 
@@ -89,6 +108,10 @@ namespace PatchVice
             foreach (KeyValuePair<string, string> v in RegValues(r)) b.Append("\"" + v.Key + "\"=" + v.Value + "\r\n");
             b.Append("\r\n; Monthly instead of weekly (the 2nd Wednesday, the day after Patch Tuesday): replace these three values.\r\n");
             b.Append("; \"RestartSchedule\"=\"Monthly\"\r\n; \"MonthlyWeek\"=dword:00000002\r\n; \"RestartEveryDays\"=dword:0000001c\r\n");
+            b.Append("\r\n; Report only (a pilot without risk): PatchVice checks and plans, installs nothing and never restarts the PC. Replace the value of SmartMode.\r\n");
+            b.Append("; \"SmartMode\"=\"ReportOnly\"\r\n");
+            b.Append("; Never restart by force, only remind (after the deadline the notice comes back every hour): replace the value of RestartEnforcement.\r\n");
+            b.Append("; \"RestartEnforcement\"=\"Remind\"\r\n");
             return b.ToString();
         }
 
@@ -107,6 +130,15 @@ namespace PatchVice
             b.Append("\r\n");
             SmartRingPlan[] p = { Plan(Ring.Pilot), Plan(Ring.Early), Plan(Ring.Broad) };
             Row(b, sep, "Smart updates", "SmartUpdates", "On", "On", "On", "Turns Smart updates on.");
+            Row(b, sep, "Mode", "SmartMode", p[0].Mode + "", p[1].Mode + "", p[2].Mode + "", "Off, ReportOnly (check and plan, install nothing, never restart) or On.");
+            Row(b, sep, "At the deadline", "RestartEnforcement", p[0].Enforcement + "", p[1].Enforcement + "", p[2].Enforcement + "", "Deadline restarts after a countdown. Remind never restarts by force.");
+            Row(b, sep, "Force only outside active hours", "ForceOutsideActiveHoursOnly", Off(p[0].ForceOutsideActiveHoursOnly), Off(p[1].ForceOutsideActiveHoursOnly), Off(p[2].ForceOutsideActiveHoursOnly), "Uses the Windows Update active hours (8 to 17 when none are set).");
+            Row(b, sep, "Force at any time after (hours)", "ForceAnyTimeAfterHours", p[0].ForceAnyTimeAfterHours + "", p[1].ForceAnyTimeAfterHours + "", p[2].ForceAnyTimeAfterHours + "", "Hours after the deadline. 0 means never inside active hours.");
+            Row(b, sep, "Notices before a forced restart", "MinNoticesBeforeForce", p[0].MinNoticesBeforeForce + "", p[1].MinNoticesBeforeForce + "", p[2].MinNoticesBeforeForce + "", "0 to 10 notices that the user must have seen.");
+            Row(b, sep, "Hours since the first notice", "MinNoticeHoursBeforeForce", p[0].MinNoticeHoursBeforeForce + "", p[1].MinNoticeHoursBeforeForce + "", p[2].MinNoticeHoursBeforeForce + "", "0 to 168 hours.");
+            Row(b, sep, "No restart while typing (minutes)", "ActiveInputMinutes", p[0].ActiveInputMinutes + "", p[1].ActiveInputMinutes + "", p[2].ActiveInputMinutes + "", "The countdown waits while the user typed or moved the mouse in this time.");
+            Row(b, sep, "Stop vendor installers from restarting", "BlockVendorRestarts", Off(p[0].BlockVendorRestarts), Off(p[1].BlockVendorRestarts), Off(p[2].BlockVendorRestarts), "Takes restart switches out and stops a restart that an installer starts.");
+            Row(b, sep, "Warn about other update tools", "WarnUpdateSourceConflicts", Off(p[0].WarnUpdateSourceConflicts), Off(p[1].WarnUpdateSourceConflicts), Off(p[2].WarnUpdateSourceConflicts), "Windows Update drivers, Dell Command Update, Vantage and others.");
             Row(b, sep, "Ring", "Ring", "Pilot", "Early", "Broad", "Which waits PatchVice uses when you set no wait of your own.");
             Row(b, sep, "Days to wait for drivers", "WaitDriverDays", p[0].DriverDays + "", p[1].DriverDays + "", p[2].DriverDays + "", "Days after the vendor's release date.");
             Row(b, sep, "Days to wait for firmware", "WaitFirmwareDays", p[0].FirmwareDays + "", p[1].FirmwareDays + "", p[2].FirmwareDays + "", "Days after the vendor's release date.");

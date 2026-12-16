@@ -60,6 +60,8 @@ namespace PatchVice
         // Save this tonight request (null with ChangeTonight: delete it).
         public bool ChangeTonight;
         public TonightRequest Tonight;
+        // The deadline has passed, but a safeguard holds the forced restart back: why, in plain words.
+        public string ForceHeld;
     }
 
     public sealed class RestartInput
@@ -75,6 +77,10 @@ namespace PatchVice
         public DateTime? PreviousCountdownEnds;
         // The planner's window test; when null the simple one in this class is used.
         public Func<DateTime, bool> InWindow;
+        // Why a forced restart may not start now (SmartForce); null when it may.
+        public string ForceHeld;
+        // Another user is signed in (or one that Windows cannot name): a user's "now" and "tonight" choices are not honoured.
+        public bool OthersSignedIn;
     }
 
     // When PatchVice asks Windows to restart. The rules are in docs/SMART-UPDATES.md; every restart goes through Decide.
@@ -89,6 +95,8 @@ namespace PatchVice
         public const int TonightLateMinutes = 60;
         // An automatic restart (deadline, nobody signed in) is not asked for again within this time after the last one.
         public const int AutoRestartGapHours = 12;
+        // The reason of a restart that the deadline forces; the agent checks it before the countdown.
+        public const string DeadlineReason = "The restart deadline has passed.";
 
         // True while an automatic restart must wait: PatchVice already asked Windows to restart for this pending restart, and the
         // PC has not (as far as the boot time shows) restarted since. Protects against a restart loop.
@@ -143,6 +151,12 @@ namespace PatchVice
             RestartDecision d = new RestartDecision();
             d.Kind = RestartKind.None;
             SmartState st = i.State;
+            // Report only: PatchVice never restarts the PC, whatever the user or the clock says.
+            if (i.Settings != null && i.Settings.Mode == SmartMode.ReportOnly)
+            {
+                d.Reason = "Report only: PatchVice does not restart the PC.";
+                return d;
+            }
             if (!st.RestartPendingSince.HasValue)
             {
                 if (i.Tonight != null) { d.ChangeTonight = true; d.Tonight = null; }
@@ -160,7 +174,7 @@ namespace PatchVice
             TonightRequest tonight = i.Tonight;
 
             // The user asked for it: now.
-            UserChoice now = PickChoice(i.Choices, st, i.Now, "now");
+            UserChoice now = i.OthersSignedIn ? null : PickChoice(i.Choices, st, i.Now, "now");
             if (now != null && !(i.PreviousCountdownEnds.HasValue && i.PreviousCountdownEnds.Value >= now.WrittenAt))
             {
                 d.Kind = RestartKind.Countdown;
@@ -171,7 +185,7 @@ namespace PatchVice
             }
 
             // The user asked for it: tonight.
-            UserChoice ton = PickChoice(i.Choices, st, i.Now, "tonight");
+            UserChoice ton = i.OthersSignedIn ? null : PickChoice(i.Choices, st, i.Now, "tonight");
             if (ton != null && (tonight == null || tonight.ChoiceWrittenAt < ton.WrittenAt))
             {
                 tonight = new TonightRequest();
@@ -185,6 +199,14 @@ namespace PatchVice
                 // Missed (asleep or off then): the user chose the evening, not the next morning.
                 d.ChangeTonight = true;
                 d.Tonight = null;
+                tonight = null;
+            }
+            if (tonight != null && i.OthersSignedIn)
+            {
+                // Someone else signed in since: the evening restart of one user is not done under them.
+                d.ChangeTonight = true;
+                d.Tonight = null;
+                d.Reason = "The restart you chose for tonight is dropped: another user is signed in.";
                 tonight = null;
             }
             if (tonight != null && tonight.At <= i.Now)
@@ -210,7 +232,7 @@ namespace PatchVice
             bool automaticWaits = RecentlyAsked(st, i.Now);
 
             // The deadline has passed.
-            if (i.Plan.ForceRestart && deadline.HasValue && i.Now >= deadline.Value)
+            if (i.Plan.ForceRestart && (i.Settings == null || i.Settings.Enforcement == RestartEnforcement.Deadline) && deadline.HasValue && i.Now >= deadline.Value)
             {
                 if (automaticWaits)
                 {
@@ -222,9 +244,16 @@ namespace PatchVice
                     d.Reason = "The restart waits: a call or presentation is going on.";
                     return d;
                 }
+                if (i.ForceHeld != null)
+                {
+                    d.ForceHeld = i.ForceHeld;
+                    d.Reason = i.ForceHeld;
+                    return d;
+                }
                 d.Kind = RestartKind.Countdown;
-                d.Seconds = Math.Max(60, Math.Min(3600, i.Plan.ForceRestartSeconds));
-                d.Reason = "The restart deadline has passed.";
+                // Nobody signed in: a short countdown, so nobody signs in to a PC that restarts under them minutes later.
+                d.Seconds = i.Signals.UserSignedIn ? Math.Max(60, Math.Min(3600, i.Plan.ForceRestartSeconds)) : NowSeconds;
+                d.Reason = DeadlineReason;
                 return d;
             }
 

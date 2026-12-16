@@ -1,6 +1,6 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.1.0.
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.2.0.
 
 ## Try it with the demo
 
@@ -161,6 +161,36 @@ Use a lab PC (a laptop for the battery checks), with PatchVice installed by the 
 - [ ] 13. **`schtasks /query /xml`** of both tasks matches what PatchVice made: the triggers, the account (SYSTEM for the agent, the log on user group for the notices), and the highest run level
 
 Then look at **Fleet > Smart updates** in a test tenant after the status remediation has run, and check that the PC shows with its ring and its restart deadline.
+
+### 11. No unintended restarts (1.2)
+
+Use a lab PC with PatchVice installed by the MSI, Smart updates on, and an update that needs a restart waiting (so a restart is pending). For the countdown checks lower `RestartDeadlineHours` or set the deadline in `state.json` to the past. These checks need a real PC.
+
+- [ ] 1. **Who counts as signed in.** Run `query session` in three situations: with the console locked, with fast user switching (a second user signed in and switched away) and with a disconnected remote session. In every one the user is listed, PatchVice counts the PC as signed in (the status page shows a user), and **no restart happens in the restart window**
+- [ ] 2. **An administrator with an Entra ID account.** Run the agent elevated (`PatchVice.exe /agent`) while a user with an Entra ID account is signed in. The user counts as signed in (also when Windows gives no name for the SID) and no restart happens in the window
+- [ ] 3. **The restart watch.** During an install of an update, run `shutdown /r /t 120` from another session. The watch stops it (`shutdown /a`), History shows "Stopped a restart started by ...", and `BlockedVendorRestarts` goes up. Then press **Restart now** in the app during an app install: it goes ahead and is not stopped
+- [ ] 4. **HP BIOS with `-s -r -b`** in the CVA: the install command in the log has no `-r`, the BIOS installs without restarting the PC, and the exit code is 3010. Try `-sbr` too
+- [ ] 5. **Dell DUP** with `/s`: exit code 2 (restart needed) and the PC does not restart. Try `/s/r` in the command too
+- [ ] 6. **Lenovo `winuptp -s`**: no restart by the package
+- [ ] 7. **Lenovo reboot type 1 or 4 package.** It installs only with nobody signed in. Sign in during the run (a second session): the next package of that kind is skipped with "someone is signed in now"
+- [ ] 8. **A ring in Report only.** The ring's policy has `SmartMode` = `ReportOnly`. Intune shows `mode=ReportOnly` in the PV1 line, Fleet shows "(report only)" next to the ring, nothing is installed and no restart happens
+- [ ] 9. **A typo.** Set `SmartMode` to `Onn`. The status says Report only
+- [ ] 10. **A notice on an untouched PC.** Leave an unlocked PC alone for more than 5 minutes while a restart notice shows: `NoticesSeen` in `%ProgramData%\PatchVice\Smart\Users\<SID>.json` stays 0. After you touch the PC and the notice stays for 5 seconds, it counts
+- [ ] 11. **Postpone.** Press **Postpone 1 hour** on a countdown after the deadline: the restart waits an hour. Damage `postpone.json` (make it text) and let the next deadline come: there is no second postpone
+- [ ] 12. **Active hours.** Set the active hours in Windows Update (Settings > Windows Update > Advanced options > Active hours, also the automatic setting). A forced restart waits until they end, and the card says so
+- [ ] 13. **A call during the forced restart window.** Start a call (microphone in use) after the deadline. The restart is held for up to 72 hours past the deadline (`DeadlineGraceHours`), and it goes on when the call ends
+- [ ] 14. **Two users signed in.** **Restart now** from one is refused with: "Another user is signed in on this PC, so PatchVice can't restart it now. It restarts at the deadline, outside active hours." Neither the card nor the tray offers Restart now or Restart tonight, and `shutdown.exe` is not called. Sign the second user out and the buttons come back at the next status
+- [ ] 15. **A policy change during a countdown.** Start a countdown (after the deadline), then switch the policy to Report only (or Off, or Remind). At the next agent run the countdown is stopped (`shutdown /a`), the status shows no countdown and the log says so
+
+**Other update tools** (the Smart updates page, Home, `PatchVice.exe /smartstatus` and the Fleet column must name each one, with what to change):
+
+- [ ] 16. **Windows Update drivers.** With `ExcludeWUDriversInQualityUpdate` not set: found. Set it to 1 in policy: gone at the next run
+- [ ] 17. **Dell Command | Update** installed with an automatic or scheduled setting: found. After `dcu-cli /configure -scheduleManual`: gone
+- [ ] 18. **HP Support Assistant** installed: found on an HP PC. Removed: gone
+- [ ] 19. **HP Image Assistant** with a scheduled task: found. Task removed: gone
+- [ ] 20. **Lenovo Commercial Vantage** with automatic updates: found. Turned off by its policy: gone
+- [ ] 21. **Lenovo System Update** with its scheduled tasks, and **Thin Installer** with a scheduled task: found, and gone when the task is removed
+- [ ] 22. **`WarnUpdateSourceConflicts` = 0**: nothing is found or shown. Any other value keeps the check on
 
 ### Reporting what you find
 

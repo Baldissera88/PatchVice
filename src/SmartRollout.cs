@@ -35,6 +35,7 @@ namespace PatchVice
             new SmartValue("Ring", false, "ring"),
             new SmartValue("Schedule", false, "sched"),
             new SmartValue("Enabled", true, "on"),
+            new SmartValue("Mode", false, "mode"),
             new SmartValue("Waiting", true, "waiting"),
             new SmartValue("Installed", true, "installed"),
             new SmartValue("Held", true, "held"),
@@ -43,6 +44,8 @@ namespace PatchVice
             new SmartValue("HealthProblems", true, "health"),
             new SmartValue("LastRun", false, "run"),
             new SmartValue("LastError", false, "err"),
+            new SmartValue("Conflicts", false, "conflicts"),
+            new SmartValue("ConflictCount", true, "conflicts"),
             new SmartValue("Summary", false, "sum")
         };
 
@@ -116,6 +119,8 @@ exit $code
 # Run it as the system account, with the 64-bit PowerShell host, no signature check, once a day.
 # It reads HKLM\SOFTWARE\PatchVice\Smart and writes ONE line (at most " + MaxLine + @" characters):
 # PV1|ring=Early|sched=Weekly|on=1|waiting=3|installed=2|held=1|restart=1|deadline=2026-12-18T17:00|health=0|run=2026-12-16T13:12|err=|sum=text
+# When other update tools are found on the PC, |conflicts=WindowsUpdateDrivers,DellCommandUpdate comes before |sum=.
+# |mode=Off, ReportOnly or On follows |on= (1.2 and later; ReportOnly installs nothing and never restarts the PC).
 # sched is the restart schedule: Daily, Weekly or Monthly (the Schedule value, else the policy RestartSchedule, else Weekly).
 # Exit 0: no restart pending and no health problem. Exit 1: a restart is pending or a device has a problem.
 Set-StrictMode -Version Latest
@@ -195,18 +200,25 @@ if ((Get-Number $key 'Enabled') -ne 0) { $on = 1 }
 $restart = 0
 if ((Get-Number $key 'RestartPending') -ne 0) { $restart = 1 }
 $health = Get-Number $key 'HealthProblems'
+$mode = Get-Text $key 'Mode' 12
+if ($mode -notin @('Off', 'ReportOnly', 'On')) { $mode = '' }
 $head = 'PV1|ring=' + $ring +
     '|sched=' + (Get-Schedule $key) +
-    '|on=' + $on +
-    '|waiting=' + (Get-Number $key 'Waiting') +
+    '|on=' + $on
+if ($mode) { $head += '|mode=' + $mode }
+$head += '|waiting=' + (Get-Number $key 'Waiting') +
     '|installed=' + (Get-Number $key 'Installed') +
     '|held=' + (Get-Number $key 'Held') +
     '|restart=' + $restart +
     '|deadline=' + (Get-When $key 'RestartDeadline') +
     '|health=' + $health +
     '|run=' + (Get-When $key 'LastRun') +
-    '|err=' + (Get-Text $key 'LastError' 160) +
-    '|sum='
+    '|err=' + (Get-Text $key 'LastError' 160)
+# Other update tools: source ids only (letters, digits, commas).
+$conf = [regex]::Replace((Get-Text $key 'Conflicts' 200), '[^A-Za-z0-9,]', '')
+if (-not $conf -and (Get-Number $key 'ConflictCount') -gt 0) { $conf = 'Other' }
+if ($conf) { $head += '|conflicts=' + $conf }
+$head += '|sum='
 ";
             s += @"$sum = Get-Text $key 'Summary' $MaxLine
 $key.Close()

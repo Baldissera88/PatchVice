@@ -665,7 +665,7 @@ namespace PatchVice.Tests
             DeviceInfo dev; CatalogResult r = LoadFixture(out dev);
             CatalogUpdate bios = Find(r, "sp160123");
             Ok(HpCatalog.PrepareInstall(bios, Fixture("sp160123.cva")), "prepared");
-            Eq("\"%DIR%\\HpFirmwareUpdRec64.exe\" -s -r -b", bios.InstallCommand, "install command");
+            Eq("\"%DIR%\\HpFirmwareUpdRec64.exe\" -s -b", bios.InstallCommand, "install command (-r is taken out: PatchVice decides when the PC restarts)");
             Eq("HpFirmwareUpdRec64.exe -s -r -b", bios.Extra["SilentInstall"], "silent line kept");
             Eq("00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF", bios.Sha256, "hash unchanged");
             Eq("8B41,8B42", bios.Extra["CvaSystemIds"], "systems noted");

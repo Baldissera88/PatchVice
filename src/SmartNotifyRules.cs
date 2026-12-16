@@ -39,6 +39,8 @@ namespace PatchVice
             if (st == null) return "Smart updates: no status yet";
             if (!st.Enabled) return "Smart updates are off";
             if (st.Notice == NoticeLevel.Countdown && st.CountdownEnds.HasValue && st.CountdownEnds.Value > now) return "Restarts at " + Clock(st.CountdownEnds.Value);
+            if (st.Mode == SmartMode.ReportOnly) return "Smart updates: report only";
+            if (st.Notice == NoticeLevel.DeadlineSoon && st.RestartDeadline.HasValue && st.RestartDeadline.Value <= now) return "Restart overdue";
             if (st.Notice == NoticeLevel.RestartNeeded || st.Notice == NoticeLevel.DeadlineSoon)
                 return st.RestartDeadline.HasValue ? "Restart needed before " + When(st.RestartDeadline.Value, now) : "Restart needed to finish updates";
             if (st.Waiting > 0) return st.Waiting == 1 ? "Smart updates are on. 1 update waits." : "Smart updates are on. " + st.Waiting.ToString(CultureInfo.InvariantCulture) + " updates wait.";
@@ -53,6 +55,8 @@ namespace PatchVice
         public DateTime? DeadlineShownAt;
         // The WrittenAt of the status whose Info notice was shown.
         public DateTime? InfoShownFor;
+        // The pending restart (the status' RestartPendingSince) whose countdown the user already postponed once.
+        public DateTime? PostponedFor;
     }
 
     // One notice to show.
@@ -67,8 +71,14 @@ namespace PatchVice
         // The label of the "tonight" button, or null when tonight is past the deadline.
         public string TonightLabel;
         public List<LaterOption> Later = new List<LaterOption>();
+        // Countdown after the deadline: the user may postpone it once, by one hour.
+        public bool CanPostpone;
+        // The pending restart that the notice is about.
+        public DateTime? PendingSince;
         // The status this notice comes from.
         public DateTime StatusWrittenAt;
+        // Another user is signed in: "Restart now" and "Tonight" are not offered, and the text says why.
+        public bool OthersSignedIn;
     }
 
     public static class SmartNoticeRules
@@ -101,6 +111,8 @@ namespace PatchVice
             m.Level = st.Notice;
             m.StatusWrittenAt = st.WrittenAt;
             m.Deadline = st.RestartDeadline;
+            m.PendingSince = st.RestartPendingSince;
+            m.OthersSignedIn = SmartStatusExtra.OtherUsers(st);
             switch (st.Notice)
             {
                 case NoticeLevel.Countdown:
@@ -108,6 +120,8 @@ namespace PatchVice
                         DateTime? ends = st.CountdownEnds;
                         if (!ends.HasValue || ends.Value < now.AddSeconds(-CountdownGraceSeconds)) return null;
                         m.Ends = ends;
+                        m.CanPostpone = st.RestartDeadline.HasValue && st.RestartDeadline.Value <= now && st.RestartPendingSince.HasValue &&
+                            !SmartForce.SameInstant(mem.PostponedFor, st.RestartPendingSince) && ends.Value > now.AddSeconds(30);
                         m.Title = "Your PC restarts at " + SmartNotifyText.Clock(ends.Value);
                         m.Text = Present(st.NoticeText) ?? "Save your work. Windows restarts to finish the updates.";
                         return m;
@@ -117,21 +131,21 @@ namespace PatchVice
                     if (snoozeUntil.HasValue && snoozeUntil.Value > now) return null;
                     if (mem.RestartShownAt.HasValue && now - mem.RestartShownAt.Value < TimeSpan.FromMinutes(RestartRepeatMinutes)) return null;
                     m.Title = RestartTitle;
-                    m.Text = Present(st.NoticeText) ?? DefaultRestartText;
+                    m.Text = WithOthers(Present(st.NoticeText) ?? DefaultRestartText, st, now);
                     return m;
                 case NoticeLevel.DeadlineSoon:
                     {
                         if (busy) return null;
                         if (mem.DeadlineShownAt.HasValue && now - mem.DeadlineShownAt.Value < TimeSpan.FromMinutes(DeadlineRepeatMinutes)) return null;
-                        m.Title = RestartTitle;
+                        m.Title = st.RestartDeadline.HasValue && st.RestartDeadline.Value <= now ? "Your PC still needs a restart" : RestartTitle;
                         string text = Present(st.NoticeText) ?? DefaultRestartText;
-                        if (st.RestartDeadline.HasValue)
+                        if (st.RestartDeadline.HasValue && st.RestartDeadline.Value > now)
                         {
                             string when = SmartNotifyText.When(st.RestartDeadline.Value, now);
                             if (text.IndexOf(SmartNotifyText.Clock(st.RestartDeadline.Value), StringComparison.Ordinal) < 0)
                                 text = text.TrimEnd() + " Restart before " + when + ".";
                         }
-                        m.Text = text;
+                        m.Text = WithOthers(text, st, now);
                         return m;
                     }
                 case NoticeLevel.Info:
@@ -147,6 +161,12 @@ namespace PatchVice
             return null;
         }
 
+        static string WithOthers(string text, SmartStatus st, DateTime now)
+        {
+            string others = SmartStatusExtra.OthersText(st, now);
+            return others == null ? text : text.TrimEnd() + " " + others;
+        }
+
         static string Present(string s)
         {
             return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -157,7 +177,7 @@ namespace PatchVice
         {
             if (m == null || (m.Level != NoticeLevel.RestartNeeded && m.Level != NoticeLevel.DeadlineSoon)) return;
             int minutes = settings != null ? settings.TonightMinutes : 22 * 60;
-            if (SmartChoiceRules.TonightFits(now, minutes, m.Deadline))
+            if (!m.OthersSignedIn && SmartChoiceRules.TonightFits(now, minutes, m.Deadline))
                 m.TonightLabel = "Tonight at " + SmartNotifyText.Clock(SmartChoiceRules.TonightTime(now, minutes));
             m.Later = SmartChoiceRules.LaterOptions(now, m.Deadline);
         }
@@ -172,6 +192,7 @@ namespace PatchVice
             m.Level = st.Notice;
             m.Deadline = st.RestartDeadline;
             m.StatusWrittenAt = st.WrittenAt;
+            m.OthersSignedIn = SmartStatusExtra.OtherUsers(st);
             Offer(m, settings, now);
             return m;
         }

@@ -17,6 +17,7 @@ namespace PatchVice
             s.MonthlyWeek = 2;
             s.RestartWindowStartMinutes = 17 * 60;
             s.RestartDeadlineHours = 48;
+            s.DeadlineGraceHours = SmartSettingsReader.DefaultGraceHours;
             s.IncludeOptional = false;
             s.AllowBios = true;
             s.HealthCheck = true;
@@ -80,6 +81,7 @@ namespace PatchVice
             st.Items.Add(Item("sp10", "Storage controller driver 19.5.1", UpdateKind.Driver, WaitReason.RestartAlreadyPending, window, "Waits for the restart that is already needed. It goes in the next restart window" + win + ".", true, false, now));
             st.Items.Add(Item("sp11", "SD card reader driver 10.0.22", UpdateKind.Driver, WaitReason.NotSure, null, "PatchVice is not sure this update fits this PC, so it waits for you to decide on the Updates page.", false, false, now));
             st.Items.Add(Item("sp12", "Chipset driver 10.1.19", UpdateKind.Driver, WaitReason.Failed, now.AddDays(1), "Failed 1 time. Tries again tomorrow.", false, false, now));
+            st.Conflicts = Conflicts();
             st.Waiting = st.Items.Count - 3;
             st.Held = 1;
             HealthFinding h = new HealthFinding();
@@ -95,6 +97,25 @@ namespace PatchVice
             h.Text = "After the restart, Intel(R) Ethernet Connection I219-LM has a problem (code 43). Intel Ethernet driver 12.19.2.45 was installed for it, so it is held on this PC.";
             st.Health.Add(h);
             return st;
+        }
+
+        // Other update tools on the demo PC: Windows Update drivers and the vendor's own tool.
+        public static List<UpdateSourceConflict> Conflicts()
+        {
+            List<UpdateSourceConflict> l = new List<UpdateSourceConflict>();
+            UpdateSourceConflict a = new UpdateSourceConflict();
+            a.Source = SmartConflicts.WindowsUpdateDrivers;
+            a.Text = "Windows Update also installs drivers on this PC.";
+            a.Fix = "Turn on 'Do not include drivers with Windows quality updates' (Intune: Settings catalog > Windows Update for Business; Group Policy: Windows Update > Manage updates offered from Windows Update), or use a driver update policy with manual approval and approve nothing.";
+            a.Evidence = "registry HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\ExcludeWUDriversInQualityUpdate is not set to 1";
+            l.Add(a);
+            UpdateSourceConflict b = new UpdateSourceConflict();
+            b.Source = SmartConflicts.DellCommandUpdate;
+            b.Text = "Dell Command | Update also installs updates on a schedule.";
+            b.Fix = "Set its update setting to 'Manual updates' (dcu-cli /configure -scheduleManual), or by its ADMX policy.";
+            b.Evidence = "registry HKLM\\SOFTWARE\\Dell\\UpdateService\\Clients\\CommandUpdate\\Preferences\\Settings\\Schedule\\ScheduleMode = Weekly; installed: Dell Command | Update 5.4";
+            l.Add(b);
+            return l;
         }
 
         public static List<HistoryEntry> History(DateTime now)

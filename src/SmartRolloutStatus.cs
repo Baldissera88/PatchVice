@@ -14,10 +14,14 @@ namespace PatchVice
         // "Daily", "Weekly" or "Monthly"
         public string Schedule;
         public bool? On;
+        // "Off", "ReportOnly" or "On" (1.2 and later). Null: the line has no mode (an older agent): On tells on or off.
+        public string Mode;
         public int? Waiting, Installed, Held, Health;
         public bool? RestartPending;
         public DateTime? Deadline, Run;
         public string Error, Summary;
+        // The other update tools on the PC (SmartConflicts source ids). Null: the line has no such key (none, or an older agent).
+        public List<string> Conflicts;
     }
 
     // The PV1 line of the status remediation: the mirror of the script (Line) and the strict reader (Parse).
@@ -27,6 +31,7 @@ namespace PatchVice
         const string DateFormat = "yyyy-MM-ddTHH:mm";
         static readonly string[] DateFormats = { "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss" };
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        public static readonly string[] Modes = { "Off", "ReportOnly", "On" };
 
         // Text for a field: no bar, no line break, no control character, cut at max (as Get-Text of the script does).
         public static string Clean(string s, int max)
@@ -45,14 +50,25 @@ namespace PatchVice
         {
             string ring = Canon(s.Ring, new string[] { "Pilot", "Early", "Broad" }) ?? "";
             string sched = Canon(s.Schedule, new string[] { "Daily", "Weekly", "Monthly" }) ?? "Weekly";
-            string head = "PV1|ring=" + ring + "|sched=" + sched + "|on=" + (s.On == true ? "1" : "0") +
+            string mode = Canon(s.Mode, Modes);
+            string head = "PV1|ring=" + ring + "|sched=" + sched + "|on=" + (s.On == true ? "1" : "0") + (mode != null ? "|mode=" + mode : "") +
                 "|waiting=" + Num(s.Waiting) + "|installed=" + Num(s.Installed) + "|held=" + Num(s.Held) +
                 "|restart=" + (s.RestartPending == true ? "1" : "0") + "|deadline=" + When(s.Deadline) +
-                "|health=" + Num(s.Health) + "|run=" + When(s.Run) + "|err=" + Clean(s.Error, 160) + "|sum=";
+                "|health=" + Num(s.Health) + "|run=" + When(s.Run) + "|err=" + Clean(s.Error, 160);
+            string conflicts = SmartConflicts.SourceList(ToSources(s.Conflicts));
+            if (conflicts.Length > 0) head += "|conflicts=" + conflicts;
+            head += "|sum=";
             int room = Math.Max(0, SmartRollout.MaxLine - head.Length);
             string sum = Clean(s.Summary, SmartRollout.MaxLine);
             if (sum.Length > room) sum = sum.Substring(0, room).Trim();
             return head + sum;
+        }
+
+        static List<UpdateSourceConflict> ToSources(List<string> l)
+        {
+            List<UpdateSourceConflict> r = new List<UpdateSourceConflict>();
+            if (l != null) foreach (string x in l) { UpdateSourceConflict c = new UpdateSourceConflict(); c.Source = x; r.Add(c); }
+            return r;
         }
 
         static string Canon(string v, string[] allowed)
@@ -121,6 +137,7 @@ namespace PatchVice
                     case "ring": s.Ring = Canon(v, new string[] { "Pilot", "Early", "Broad" }); break;
                     case "sched": s.Schedule = Canon(v, new string[] { "Daily", "Weekly", "Monthly" }); break;
                     case "on": s.On = Flag(v); break;
+                    case "mode": s.Mode = Canon(v, Modes); break;
                     case "waiting": s.Waiting = Int(v); break;
                     case "installed": s.Installed = Int(v); break;
                     case "held": s.Held = Int(v); break;
@@ -129,6 +146,7 @@ namespace PatchVice
                     case "health": s.Health = Int(v); break;
                     case "run": s.Run = Date(v); break;
                     case "err": s.Error = Clean(v, 300); break;
+                    case "conflicts": s.Conflicts = SmartConflicts.ParseList(v); break;
                     case "sum": s.Summary = Clean(v, SmartRollout.MaxLine); break;
                 }
             }
@@ -155,7 +173,7 @@ namespace PatchVice
 
     public sealed class SmartSummary
     {
-        public int Devices, Reporting, RestartPending, Overdue, Health, Errors, NotReporting;
+        public int Devices, Reporting, RestartPending, Overdue, Health, Errors, NotReporting, Conflicts, ReportOnly;
     }
 
     public static class SmartFleet
@@ -248,7 +266,10 @@ namespace PatchVice
 
         public static bool HasHealth(SmartDevice d) { return d.Status != null && d.Status.Health.GetValueOrDefault() > 0; }
         public static bool HasError(SmartDevice d) { return d.Status != null && !string.IsNullOrEmpty(d.Status.Error); }
+        public static bool HasConflicts(SmartDevice d) { return d.Status != null && d.Status.Conflicts != null && d.Status.Conflicts.Count > 0; }
         public static bool IsRestart(SmartDevice d) { return d.Status != null && d.Status.RestartPending == true; }
+        // The PC only reports (policy SmartMode = ReportOnly): it installs nothing and never restarts.
+        public static bool IsReportOnly(SmartDevice d) { return d.Status != null && d.Status.Mode == "ReportOnly" && d.Status.On != false; }
 
         public static SmartSummary Summarize(IList<SmartDevice> all, DateTime now)
         {
@@ -262,11 +283,13 @@ namespace PatchVice
                 if (IsOverdue(d, now)) r.Overdue++;
                 if (HasHealth(d)) r.Health++;
                 if (HasError(d)) r.Errors++;
+                if (HasConflicts(d)) r.Conflicts++;
+                if (IsReportOnly(d)) r.ReportOnly++;
             }
             return r;
         }
 
-        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days" };
+        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days", "Other update tools", "Report only" };
         public static readonly string[] RingFilters = { "All rings", "Pilot", "Early", "Broad", "No ring" };
 
         public static bool Matches(SmartDevice d, int filter, int ring, string search, DateTime now)
@@ -278,6 +301,8 @@ namespace PatchVice
                 case 3: if (!HasHealth(d)) return false; break;
                 case 4: if (!HasError(d)) return false; break;
                 case 5: if (!IsStale(d, now.ToUniversalTime())) return false; break;
+                case 6: if (!HasConflicts(d)) return false; break;
+                case 7: if (!IsReportOnly(d)) return false; break;
             }
             if (ring > 0)
             {
@@ -309,6 +334,15 @@ namespace PatchVice
             return IsOverdue(d, now) ? "Overdue since " + Dt(s.Deadline) : Dt(s.Deadline);
         }
 
+        // "Dell Command | Update, Windows Update" for a device with other update tools; empty for none.
+        public static string ConflictsText(SmartDevice d)
+        {
+            if (!HasConflicts(d)) return "";
+            List<string> l = new List<string>();
+            foreach (string c in d.Status.Conflicts) l.Add(SmartConflicts.Label(c));
+            return string.Join(", ", l.ToArray());
+        }
+
         public static string LastRunText(SmartDevice d) { return d.Status == null ? "" : Dt(d.Status.Run); }
 
         public static string LastReportText(SmartDevice d)
@@ -319,7 +353,17 @@ namespace PatchVice
         public static string RingText(SmartDevice d)
         {
             if (d.Status == null) return "No report";
-            return (d.Status.Ring ?? "None") + (d.Status.On == false ? " (off)" : "");
+            return (d.Status.Ring ?? "None") + (d.Status.On == false || d.Status.Mode == "Off" ? " (off)" : IsReportOnly(d) ? " (report only)" : "");
+        }
+
+        // "Report only", "On", "Off"; empty for an older agent that does not say.
+        public static string ModeText(Pv1Status s)
+        {
+            if (s == null) return "";
+            if (s.On == false || s.Mode == "Off") return "Off";
+            if (s.Mode == "ReportOnly") return "Report only";
+            if (s.Mode == "On") return "On";
+            return "";
         }
 
         static string N(int? n) { return n.HasValue ? n.Value.ToString(CultureInfo.InvariantCulture) : ""; }
@@ -328,17 +372,17 @@ namespace PatchVice
         {
             char c = string.IsNullOrEmpty(sep) ? ',' : sep[0];
             StringBuilder b = new StringBuilder();
-            AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Waiting", "Installed", "Held", "Restart pending",
-                "Restart deadline", "Overdue", "Health problems", "Last run", "Last report (UTC)", "Error", "Summary");
+            AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Mode", "Waiting", "Installed", "Held", "Restart pending",
+                "Restart deadline", "Overdue", "Health problems", "Other update tools", "Last run", "Last report (UTC)", "Error", "Summary");
             foreach (SmartDevice d in list)
             {
                 Pv1Status s = d.Status;
                 string iso = "yyyy-MM-dd HH:mm";
                 AddRow(b, c, d.Name, d.User, d.Manufacturer, d.Model, s == null ? "" : s.Ring, s == null ? "" : s.Schedule,
-                    s == null || !s.On.HasValue ? "" : (s.On.Value ? "Yes" : "No"), s == null ? "" : N(s.Waiting), s == null ? "" : N(s.Installed), s == null ? "" : N(s.Held),
+                    s == null || !s.On.HasValue ? "" : (s.On.Value ? "Yes" : "No"), s == null ? "" : ModeText(s), s == null ? "" : N(s.Waiting), s == null ? "" : N(s.Installed), s == null ? "" : N(s.Held),
                     s == null || !s.RestartPending.HasValue ? "" : (s.RestartPending.Value ? "Yes" : "No"),
                     s == null || !s.Deadline.HasValue ? "" : s.Deadline.Value.ToString(iso, CultureInfo.InvariantCulture),
-                    IsOverdue(d, now) ? "Yes" : "No", s == null ? "" : N(s.Health),
+                    IsOverdue(d, now) ? "Yes" : "No", s == null ? "" : N(s.Health), ConflictsText(d),
                     s == null || !s.Run.HasValue ? "" : s.Run.Value.ToString(iso, CultureInfo.InvariantCulture),
                     d.LastReport.HasValue ? d.LastReport.Value.ToUniversalTime().ToString(iso, CultureInfo.InvariantCulture) : "",
                     s == null ? "No status line" : s.Error, s == null ? "" : s.Summary);
@@ -368,7 +412,8 @@ namespace PatchVice
                 case 4: r = (x == null ? -1 : x.Waiting.GetValueOrDefault()).CompareTo(y == null ? -1 : y.Waiting.GetValueOrDefault()); break;
                 case 5: r = Dl(a).CompareTo(Dl(b)); break;
                 case 6: r = (x == null ? -1 : x.Health.GetValueOrDefault()).CompareTo(y == null ? -1 : y.Health.GetValueOrDefault()); break;
-                case 7: r = (x == null || !x.Run.HasValue ? DateTime.MinValue : x.Run.Value).CompareTo(y == null || !y.Run.HasValue ? DateTime.MinValue : y.Run.Value); break;
+                case 7: r = (x == null || x.Conflicts == null ? 0 : x.Conflicts.Count).CompareTo(y == null || y.Conflicts == null ? 0 : y.Conflicts.Count); break;
+                case 8: r = (x == null || !x.Run.HasValue ? DateTime.MinValue : x.Run.Value).CompareTo(y == null || !y.Run.HasValue ? DateTime.MinValue : y.Run.Value); break;
                 default: r = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); break;
             }
             if (r == 0 && col != 0) r = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);

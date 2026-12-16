@@ -8,7 +8,7 @@ namespace PatchVice
     public sealed class HomePage : PcPage
     {
         readonly PcColumn col = new PcColumn();
-        readonly NoticeBar readOnly, admin, restart;
+        readonly NoticeBar readOnly, admin, restart, tools;
         readonly StatusCard status = new StatusCard();
         readonly DeviceCard device = new DeviceCard();
         readonly ScanNotesCard notes = new ScanNotesCard();
@@ -26,6 +26,9 @@ namespace PatchVice
             readOnly = ReadOnlyBar();
             admin = AdminBar();
             restart = new NoticeBar("A restart is waiting on this PC. Restart it before you install more updates.", Chips.Warn, Glyph.Reload, "Restart now", delegate { AskRestart(); });
+
+            tools = new NoticeBar("", Chips.Warn, Glyph.Warning, "Open Smart updates", delegate { Go(PageIds.Smart, null); });
+            tools.Visible = false;
 
             scan = LocalUi.Head("Scan now", Glyph.Reload, true, delegate { ScanNow(false, scan); });
             scan.AccessibleName = "Scan this PC for updates";
@@ -59,6 +62,7 @@ namespace PatchVice
             col.Add(readOnly);
             col.Add(admin);
             col.Add(restart);
+            col.Add(tools);
             col.Add(status);
             col.Add(device);
             col.Add(notes);
@@ -120,6 +124,9 @@ namespace PatchVice
             bool pending = d != null && (d.RebootPending == true) || ScanState.RestartNeeded;
             device.Set(d, ScanState.At, CatalogNote(r), pending);
             restart.Visible = pending;
+            string toolLine = ToolsLine();
+            tools.Message = toolLine;
+            tools.Visible = toolLine.Length > 0;
             admin.Visible = !Wiring.IsAdmin && !Policy.ReadOnly;
             notes.SetNotes(r != null ? r.Warnings : null);
             notes.Visible = r != null && notes.Count > 0;
@@ -134,6 +141,23 @@ namespace PatchVice
             refresh.Enabled = !ScanState.Scanning;
             recent.Set(PcService.ReadHistory(5), 5);
             col.Place();
+        }
+
+        // The warning about other update tools, from the status of Smart updates (the demo has its own). Empty for none.
+        string ToolsLine()
+        {
+            try
+            {
+                if (!SmartConflicts.WarningsOn(Policy.SmartValue)) return "";
+                List<UpdateSourceConflict> l = Demo ? DemoSmart.Conflicts() : null;
+                if (!Demo)
+                {
+                    SmartStatus s = SmartNotifyIo.LoadStatus(SmartPaths.StatusFile);
+                    if (s != null && s.Enabled) l = s.Conflicts;
+                }
+                return SmartConflicts.HomeLine(l);
+            }
+            catch (Exception) { return ""; }
         }
 
         void AskRestart()

@@ -52,6 +52,7 @@ namespace PatchVice
                 s.CountdownEnds = Time(Json.Get(d, "countdownEnds"));
                 string n = Json.Get(d, "notice") as string;
                 try { if (n != null) s.Notice = (NoticeLevel)Enum.Parse(typeof(NoticeLevel), n, true); } catch (ArgumentException) { }
+                SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
                 return s;
             }
             catch (Exception) { return null; }
@@ -128,12 +129,16 @@ namespace PatchVice
             statusLine.Enabled = false;
             // Every choice of the card is here too: the card never takes focus, the tray menu can be reached with the keyboard
             // (Windows+B, then the menu key or Shift+F10).
+            ToolStripMenuItem othersLine = new ToolStripMenuItem("");
+            othersLine.Enabled = false;
             ToolStripMenuItem restart = new ToolStripMenuItem("Restart now");
             ToolStripMenuItem restartYes = new ToolStripMenuItem("Yes, restart now (save your work first)");
             restartYes.Click += delegate { Safe(delegate { engine.RestartNow(); }); };
             restart.DropDownItems.Add(restartYes);
             ToolStripMenuItem cancelRestart = new ToolStripMenuItem("Cancel the restart");
             cancelRestart.Click += delegate { Safe(delegate { engine.CancelRestart(); }); };
+            ToolStripMenuItem postpone = new ToolStripMenuItem("Postpone the restart 1 hour");
+            postpone.Click += delegate { Safe(delegate { engine.PostponeCountdown(); }); };
             ToolStripMenuItem tonight = new ToolStripMenuItem("Restart tonight");
             tonight.Click += delegate { Safe(delegate { engine.Tonight(); }); };
             ToolStripMenuItem later = new ToolStripMenuItem("Remind me later");
@@ -143,8 +148,10 @@ namespace PatchVice
             exit.Click += delegate { Application.ExitThread(); };
             menu.Items.Add(open);
             menu.Items.Add(statusLine);
+            menu.Items.Add(othersLine);
             menu.Items.Add(restart);
             menu.Items.Add(cancelRestart);
+            menu.Items.Add(postpone);
             menu.Items.Add(tonight);
             menu.Items.Add(later);
             menu.Items.Add(new ToolStripSeparator());
@@ -153,8 +160,12 @@ namespace PatchVice
             {
                 DateTime now = DateTime.Now;
                 statusLine.Text = SmartNotifyText.TrayLine(engine.Status, now);
-                restart.Visible = engine.RestartPending && !engine.Restarting;
+                string others = engine.RestartPending ? SmartStatusExtra.OthersText(engine.Status, now) : null;
+                othersLine.Visible = others != null;
+                if (others != null) othersLine.Text = others;
+                restart.Visible = engine.RestartPending && !engine.Restarting && !engine.OthersSignedIn;
                 cancelRestart.Visible = engine.Restarting;
+                postpone.Visible = !engine.Restarting && engine.CanPostpone;
                 NoticeModel offer = null;
                 try { offer = SmartNoticeRules.TrayOffer(engine.Status, SmartSettingsReader.Read(), now); }
                 catch (Exception) { offer = null; }
@@ -186,10 +197,16 @@ namespace PatchVice
                 tray.Text = Shorten("PatchVice: " + SmartNotifyText.TrayLine(engine.Status, DateTime.Now));
             };
             minute.Start();
+            // Once a second: a notice that was on screen for 5 seconds counts as seen.
+            System.Windows.Forms.Timer second = new System.Windows.Forms.Timer();
+            second.Interval = 1000;
+            second.Tick += delegate { try { engine.Observe(); } catch (Exception) { } };
+            second.Start();
             try { engine.Tick(); } catch (Exception) { }
             tray.Text = Shorten("PatchVice: " + SmartNotifyText.TrayLine(engine.Status, DateTime.Now));
             Application.Run();
             minute.Stop();
+            second.Stop();
             tray.Visible = false;
             tray.Dispose();
             host.Dispose();
@@ -217,6 +234,7 @@ namespace PatchVice
             else if (key == SmartNoticeKeys.Confirm) engine.RestartNow();
             else if (key == SmartNoticeKeys.Back) host.Back();
             else if (key == SmartNoticeKeys.StopRestart) engine.CancelRestart();
+            else if (key == SmartNoticeKeys.Postpone) engine.PostponeCountdown();
             else if (key == SmartNoticeKeys.Tonight) engine.Tonight();
             else if (key.StartsWith(SmartNoticeKeys.LaterPrefix, StringComparison.Ordinal)) engine.Later(key.Substring(SmartNoticeKeys.LaterPrefix.Length));
             else if (key == SmartNoticeKeys.Close) engine.Dismissed();

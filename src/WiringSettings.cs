@@ -13,6 +13,7 @@ namespace PatchVice
         public const string CacheHoursKey = "PcCacheHours";
         public const string ScanOnStartKey = "PcScanOnStart";
         public const string SuspendBitLockerKey = "PcSuspendBitLocker";
+        public const string BlockVendorRestartsKey = "PcBlockVendorRestarts";
         public const string BiosOnBatteryKey = "PcBiosOnBattery";
         public const string ProxyKey = "PcProxyUrl";
 
@@ -74,6 +75,9 @@ namespace PatchVice
         public static bool ScanOnStart { get { return Settings.GetBool(ScanOnStartKey, false); } }
 
         public static bool SuspendBitLocker { get { return Settings.GetBool(SuspendBitLockerKey, true); } }
+
+        // Stop installers from restarting the PC by themselves (switches taken out, a restart that starts anyway is stopped). On by default.
+        public static bool BlockVendorRestarts { get { return Settings.GetBool(BlockVendorRestartsKey, true); } }
 
         // A BIOS update on battery: off unless the person turns it on, and never when the policy asks for mains power.
         public static bool AllowBiosOnBattery { get { return !Policy.RequireAcPower && Settings.GetBool(BiosOnBatteryKey, false); } }
@@ -175,6 +179,12 @@ namespace PatchVice
             g.Note(Policy.RequireAcPower
                 ? "Locked: your administrator requires mains power for installs."
                 : "A BIOS update normally waits for mains power and at least 30 % battery. Turn this on only to allow it on battery.");
+
+            FluentToggle noRestart = new FluentToggle();
+            noRestart.SetSilently(PcSettings.BlockVendorRestarts);
+            noRestart.Changed += delegate { Settings.SetBool(PcSettings.BlockVendorRestartsKey, noRestart.On); };
+            g.Add("Stop installers from restarting the PC", Ui.Row(noRestart));
+            g.Note("Some vendor installers restart the PC when they end. PatchVice takes the restart switch out of their command and stops a restart that starts anyway, so you restart when it suits you.");
 
             g.Heading("Network");
             TextBox proxy = g.Add("Proxy address", Ui.Text(Settings.Get(PcSettings.ProxyKey) ?? ""));

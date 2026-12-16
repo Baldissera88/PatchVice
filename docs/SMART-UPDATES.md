@@ -1,6 +1,8 @@
-# Smart updates (PatchVice 1.1)
+# Smart updates (PatchVice 1.2)
 
 Smart updates keep Dell, HP and Lenovo PCs current on their own, without the restart-every-day problem of automatic driver approval. PatchVice installs what needs no restart whenever the user is not disturbed, and collects everything that needs a restart into one restart a week. It paces the rollout with rings, checks the PC after the restart, and holds an update that broke something.
+
+Version 1.2 is about **no unintended restarts**: a PC is restarted only in the cases listed under [When does PatchVice restart a PC?](#when-does-patchvice-restart-a-pc), and every one of them has safeguards. Version 1.2 also finds other update tools on the PC, see [Avoid two update sources](#avoid-two-update-sources).
 
 ## The rules
 
@@ -17,12 +19,12 @@ Smart updates keep Dell, HP and Lenovo PCs current on their own, without the res
 3. **No-restart updates** (a driver or software that the vendor says needs no restart) install at the daily run, when the user is not disturbed. **Disruptive drivers** (display, network, Bluetooth, audio, USB controllers, docks) can blank the screen or drop a call, so they install only when no one is signed in, the session is locked or idle for 15 minutes, or in the restart window.
 4. **Restart updates** (BIOS, firmware, and anything the vendor marks as needing a restart) are downloaded in advance and installed together in the **restart window**: `RestartDay` (default Wednesday) from `RestartWindowStart` (default 17:00). `RestartSchedule` sets how often: `Daily` (every day at the start time), `Weekly` (every `RestartDay`, the default) or `Monthly` (the `MonthlyWeek`'th `RestartDay` of the month, 1-4 or 5 for the last, e.g. the 2nd Wednesday, the day after Patch Tuesday). `RestartEveryDays` (default 1 daily, 7 weekly, 28 monthly) is the minimum gap between two PatchVice restarts.
 5. **Riding along.** When Windows already needs a restart (Windows Update, an installer), restart updates are installed at once and finish with that restart, so no extra restart is needed. This does not count against the weekly limit.
-6. **Restart, kindly.** After restart updates are installed, the user gets a notice: Restart now, Restart tonight (22:00, `TonightTime`), or Remind me later (1 h, 4 h, tomorrow). The deadline is `RestartDeadlineHours` (default 48) after the install. Before the deadline the user gets a 15-minute countdown with a final "Restart now", then Windows restarts. Never during a call or presentation, unless the deadline has passed for more than `DeadlineGraceHours` (default 8).
+6. **Restart, kindly.** After restart updates are installed, the user gets a notice: Restart now, Restart tonight (22:00, `TonightTime`), or Remind me later (1 h, 4 h, tomorrow). The deadline is `RestartDeadlineHours` (default 48) after the install. Before the deadline the user gets a 15-minute countdown with a final "Restart now", then Windows restarts. Never during a call or presentation, unless the deadline has passed for more than `DeadlineGraceHours` (default 72, so a call is never cut off unless an administrator lowers it). The restart then also needs the safeguards of [When does PatchVice restart a PC?](#when-does-patchvice-restart-a-pc).
 
    - **An unexpected restart.** A driver that was expected to need no restart can return 3010 (restart needed) outside the window. Its deadline is then the start of the next allowed window plus `RestartDeadlineHours`, so no restart is forced before the window. BIOS and firmware keep install time plus 48 hours, because BitLocker is suspended only for a short time and must not wait for the next window.
    - **At least 12 hours apart.** PatchVice asks Windows for an automatic restart (deadline, or nobody signed in) at most once in 12 hours for the same pending restart, so a PC whose boot time cannot be read is not restarted in a loop.
    - **A missed "tonight".** If the PC was asleep or off at the time and PatchVice comes back more than 60 minutes late, the choice is dropped. The user is asked again, and the PC is not restarted the next morning.
-   - **Shared PCs.** When several people are signed in, anyone's choice applies to the PC, and each one has a tray icon. A choice of Restart now is valid for 15 minutes, a Restart tonight for 24 hours, and a choice file that another user made in someone's name is removed.
+   - **Shared PCs.** Each signed-in user has a tray icon. A **Restart now** or **Restart tonight** is honoured only when that user is the only one signed in (a user that Windows cannot name counts as another user). With two users the agent ignores the choice, the notifier does not call shutdown.exe, and the card and the tray say: "Another user is signed in on this PC, so PatchVice can't restart it now. It restarts at the deadline, outside active hours." A choice of Restart now is valid for 15 minutes, a Restart tonight for 24 hours, and a choice file that another user made in someone's name is removed. Remind me later works for any user and never goes past the deadline.
 7. **Don't disturb.** Nothing installs while the user is in a call (microphone or camera in use), presenting, or running a full-screen app, and no notice pops up then. Nothing installs on battery under 50 %, BIOS and firmware never on battery, nothing big (> 200 MB) downloads on a metered connection.
 8. **Health check.** Before restart updates are installed, PatchVice saves the list of devices with a problem (Device Manager code ≠ 0) and the driver versions. After the restart it compares them. A device that now has a problem and that an update touched is reported, and the update is held on this PC (and listed in the status so an administrator can hold it for everyone). The same check runs after no-restart driver installs.
 
@@ -30,6 +32,60 @@ Smart updates keep Dell, HP and Lenovo PCs current on their own, without the res
    - **No list before, no compare.** When the devices could not be read before the install, nothing is compared afterwards, and the log says so. A device that already had a problem before the install is never blamed on the update.
    - **The status counts what is still held.** `HealthProblems` is the number of findings from the last 7 days whose update is still held on this PC, not the history of 20 findings. It goes back to 0 when the hold is released or the findings are older than 7 days.
 9. **Releasing holds.** A hold from the health check stays until an administrator clears it: `PatchVice.exe /smartreset holds` (administrator, exit code 0) or **Release holds on this PC** under Health check on the Smart updates page, which names the held updates and asks first. Both clear `LocalHolds` and the health list in `state.json`, keep everything else, and bring `status.json` and the status values in the registry in line at once. A hold set by policy (`Hold`) is not touched.
+
+## When does PatchVice restart a PC?
+
+This is the whole list. PatchVice restarts a PC in these cases and no others. (Windows Update, other software and the user can still restart the PC; PatchVice does not control them. Manual installs on the Updates page never restart the PC.) Every case is shown first as a notice or a countdown, and the PC is restarted with `shutdown.exe /r` and a comment on the screen, never silently.
+
+### Every case
+
+| # | Case | Who decides | Countdown | Needs |
+|---|---|---|---|---|
+| 1 | **The user chose Restart now** in the card or the tray menu, and confirmed | The user | 60 seconds, with Cancel the restart | The user is the **only** one signed in. With two users, or one that Windows cannot name, the choice is refused |
+| 2 | **The user chose Restart tonight** (22:00, `TonightTime`) | The user | 5 minutes, at that time | The user is the only one signed in. It waits in 15 minute steps during a call or a presentation, and it is dropped when the PC was off for more than an hour at that time, or when another user signs in first |
+| 3 | **Nobody is signed in and it is the restart window** | The schedule | 60 seconds | Updates wait for a restart. Not in Report only or Off. Not when PatchVice already asked less than 12 hours ago |
+| 4 | **The deadline passed** (`RestartEnforcement` = Deadline) | The deadline, 48 hours after the install (`RestartDeadlineHours`) | 15 minutes with someone signed in, 60 seconds with nobody signed in | All the safeguards below. Not in Report only, Off or Remind |
+| 5 | **A vendor package that restarts by itself** (Lenovo reboot type 1 or 4, or a `.cmd` or `.bat` wrapper that runs `shutdown /r` or HP `-r`) | The package | The package's own | Nobody is signed in and it is the restart window (checked again right before it runs), or, for a wrapper, the only signed-in user chose Restart now. Never with `BlockVendorRestarts` off and a user signed in: that option does not allow it |
+
+Cases 3 and 4 are for a PC that waits for a restart after PatchVice installed something that needs one. A PC with nothing waiting is never restarted by PatchVice.
+
+With `RestartEnforcement` = Remind, cases 1, 2 and 3 still work (a choice of the user, and a PC that nobody uses), and case 4 never happens: the user gets an hourly notice and the status says Overdue. With Mode = Report only or Off nothing is installed and nothing is restarted.
+
+### Every safeguard
+
+**Before the deadline**
+
+- **Mode.** Off and Report only never restart. A `SmartMode` that is set but cannot be read counts as Report only, not as On, so a typo (`Onn`) never turns Smart updates on.
+- **Only a waiting restart.** There is a restart to do only when PatchVice installed something that needs one.
+- **At most one restart in 12 hours** for the same waiting restart, so a PC whose boot time cannot be read is not restarted in a loop. At most one restart window a week by default (`RestartEveryDays`).
+- **A call or a presentation holds every restart** of PatchVice that is not the user's own choice of Restart now (cases 2 and 4), and nothing installs then. With nobody signed in there is no call.
+- **Riding along.** When Windows already needs a restart, restart updates are installed at once and finish with that restart. PatchVice does not add a restart of its own.
+
+**After the deadline, with someone signed in (case 4)**
+
+A forced restart starts only when all of these are true. The Restart card and the status say which one holds it (`ForceHeldBecause`).
+
+1. **Outside active hours.** The hours come from Group Policy, then the MDM policy, then the user's own Windows Update setting, else 8:00 to 17:00. Turn it off with `ForceOutsideActiveHoursOnly` = 0. When the deadline passed more than `ForceAnyTimeAfterHours` ago (72), active hours no longer hold it.
+2. **The user was told.** At least `MinNoticesBeforeForce` (2) restart notices were seen, the first at least `MinNoticeHoursBeforeForce` (24) hours ago. A notice counts when it was on screen for 5 seconds with the session unlocked and the PC touched in the last 5 minutes. Notices count for each waiting restart, so a new one starts again at 0. Every signed-in user must have been told. Without a running notice program for a signed-in user, the restart waits.
+3. **Not while the user is working.** No typing or mouse use in the last `ActiveInputMinutes` (2). A locked session does not count as working. When PatchVice cannot tell (the notice program does not answer), it counts as working: **unknown or idle time holds the restart**.
+4. **No call or presentation** (microphone or camera in use, presenting, a full-screen app). The grace is `DeadlineGraceHours`, 72 hours by default, so a call is never cut off unless an administrator lowers it.
+5. **Not postponed.** The countdown has **Postpone 1 hour**, once for each waiting restart. The postpone is kept in `postpone.json`. A file that cannot be read counts as used, so a damaged file never gives a second postpone.
+6. **The status is fresh.** PatchVice writes the countdown to `status.json` and reads it back. When the file is older than 10 minutes or does not show the countdown, the notice program cannot show it, and the restart waits for the next run.
+
+Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour and the tray menu. A countdown with less than 5 minutes left cannot be closed.
+
+**With nobody signed in**, there is nobody to surprise, so a restart in the window or after the deadline takes 60 seconds. A locked console, fast user switching, a disconnected remote session and a user whose account Windows cannot resolve (for example an administrator with an Entra ID account) all count as **signed in**. An error while asking Windows counts as signed in too.
+
+**Shared PCs.** With another user signed in, Restart now and Restart tonight are not honoured (see cases 1 and 2), the card and the tray say why, and the notice program does not call shutdown.exe either.
+
+**When the policy changes.** When the mode changes to Off or Report only, or the rule to Remind, while a PatchVice countdown runs, the next agent run (within 2 hours) stops it with `shutdown /a`, clears it from the status and logs it. A restart that the user asked for is left alone.
+
+### Vendor installers
+
+- **The real protection is that the switches are taken out** (`BlockVendorRestarts`, default on): HP `-r` and `/r`, also inside a flag group of HpFirmwareUpdRec and HPBIOSUPDREC (`-sr`, `-rb`, `-sbr` lose only the `r`), Dell `/r` also glued as `/s/r`, `/reboot`, `-reboot`, `--reboot`, `/forcereboot`, `/forcerestart`, `msiexec` gets `/norestart` and `REBOOT=ReallySuppress`, Inno Setup gets `/NORESTART`.
+- **Script wrappers are read before they run.** A `.cmd` or `.bat` with `shutdown` and `/r` or `/g`, or a restart switch on a HpFirmwareUpdRec or HPBIOSUPDREC line, is refused with "This package's script may restart the PC; install it in the restart window." It runs in the restart window with nobody signed in, or after the only signed-in user's Restart now.
+- **Packages that restart by themselves** (Lenovo reboot type 1 and 4) run only when nobody is signed in, also right before they run. `BlockVendorRestarts` = 0 does not change this: it only stops the switch removal, the script check and the watch.
+- **The restart watch is an extra layer.** While an installer runs, and for 10 seconds after, a restart that Windows reports, that was not there before and that nobody asked for is stopped with `shutdown /a`, written to History and counted in the status. A restart that PatchVice or the user asked for is left alone. Removing the switches is the real protection; the watch is for what slips through.
 
 ## Parts
 
@@ -47,14 +103,15 @@ The tray menu (Windows+B, then the menu key or Shift+F10, so it works with the k
 
 ## Settings
 
-- **Policy:** `HKLM\SOFTWARE\Policies\PatchVice\Smart`, from the ADMX category Smart updates (23 settings). When any value is set there, the policy is used and the page is read only.
+- **Policy:** `HKLM\SOFTWARE\Policies\PatchVice\Smart`, from the ADMX category Smart updates (32 settings, 9 of them new in 1.2). When any value is set there, the policy is used and the page is read only.
 - **Local, without Intune:** `HKLM\SOFTWARE\PatchVice\SmartSettings`, written by the Smart updates page (administrator). It holds the same value names as the policy. A policy always wins.
-- Defaults: ring Broad, weekly on Wednesday from 17:00, `RestartEveryDays` 7, deadline 48 h, grace 8 h, tonight 22:00, battery 50 %, metered 200 MB, idle 15 minutes, health check on, BIOS allowed.
+- Defaults: ring Broad, weekly on Wednesday from 17:00, `RestartEveryDays` 7, deadline 48 h, grace 72 h, tonight 22:00, battery 50 %, metered 200 MB, idle 15 minutes, health check on, BIOS allowed. Restart safety (1.2): mode On, Deadline, forced restart outside active hours only, after 2 notices over 24 hours, not within 2 minutes of typing, vendor restarts blocked, other update tools warned about.
 
 ## Files
 
 - State: `%ProgramData%\PatchVice\Smart\state.json` (SYSTEM and Administrators only). Fields: `FirstSeen` (when an update was first seen), `LastRun`, `LastRestartRequested`, `RestartPendingSince`, `RestartDeadline`, `BootAtInstall`, `LastCountdownAt`, `BaselineMissing`, `AwaitingCheck` (installed, not yet checked), `ProblemsBefore`, `LocalHolds`, `Health` (the last 20 findings), `Failures` and `LastFailure` (retry after 1, 2, 4 days, at most 3 tries).
-- Status for users and reports: `%ProgramData%\PatchVice\Smart\status.json` (read for users) and `HKLM\SOFTWARE\PatchVice\Smart` values (for ConfigMgr hardware inventory and Intune remediation output).
+- The one postpone of each pending restart: `%ProgramData%\PatchVice\Smart\postpone.json` (`pendingSince`, `until`), written by the agent only. A file that cannot be read counts as "already postponed", so a damaged file never gives a second postpone.
+- Status for users and reports: `%ProgramData%\PatchVice\Smart\status.json` (read for users; it also carries `Mode`, `ForceHeldBecause`, `RestartPendingSince`, `BlockedVendorRestarts` and `OtherUsersSignedIn`) and `HKLM\SOFTWARE\PatchVice\Smart` values (for ConfigMgr hardware inventory and Intune remediation output).
 - User choices and presence: `%ProgramData%\PatchVice\Smart\Users\<SID>.json`, written by `/notify`, read by the agent with strict parsing. A user can only delay their own notices; the deadline still applies. The agent removes a folder link or a file that a user planted in the Smart folder, and a choice file that another user made.
 
 ## Roll out with Intune
@@ -81,7 +138,24 @@ Smart updates take drivers, firmware, BIOS and vendor software from the vendors'
 
 - **Drivers from Windows Update.** Turn them off for the PCs that have Smart updates: in Intune, a Windows quality update policy with Do not include drivers with Windows quality updates (or the Settings catalog item), and no Windows Driver Updates profile for them. In Group Policy: Do not include drivers with Windows Updates.
 - **Vendor tools.** Turn off automatic updates in Lenovo Commercial Vantage, Dell Command Update and HP Support Assistant or HP Image Assistant, when they are deployed. They can stay for support use.
+- **PatchVice finds them for you** (read only, once per run, never an error when one cannot be read):
+
+  | Found | What PatchVice looks at |
+  |---|---|
+  | Windows Update drivers | drivers are not excluded (`ExcludeWUDriversInQualityUpdate` is not 1 in policy or MDM), Windows Update is not turned off, and the PC does not get its updates only from a WSUS server |
+  | Dell Command \| Update | installed, with a schedule or automatic installs in its settings (not when set to manual updates) |
+  | HP Support Assistant | installed on an HP PC |
+  | HP Image Assistant | a scheduled task (HPIA) |
+  | Lenovo Commercial Vantage | automatic updates on in its policy, or installed on a Lenovo PC with no policy that turns them off |
+  | Lenovo System Update | its scheduled tasks |
+  | Lenovo Thin Installer | a scheduled task |
+
+  Each finding says in plain words what it is and what to change. They show on the Smart updates page (Other update tools on this PC), as a line on Home, in the status (registry values `Conflicts` and `ConflictCount`, and `Conflicts` in `status.json`), in the PV1 line (`conflicts=`) and as a column and a chip on the Fleet tab. Policy `WarnUpdateSourceConflicts` = 0 turns all of this off. Only 0 does: no value, 1, or text keeps the check on.
 - **PatchVice itself.** Do not run the remediation scripts of 1.0.0 (`/install`) on the same PCs, and do not approve drivers for the same devices in Driver approvals.
+
+## The PV1 line
+
+The status remediation writes one line, `PV1|ring=...|sched=...|on=...|mode=...|...`. From 1.2 it has `mode=` (Off, ReportOnly or On) after `on=`, and `conflicts=` (the names of the other update tools found, comma separated) before `sum=`. A PC in Report only shows "(report only)" next to its ring in Fleet. A line from 1.1 has neither and still reads as before.
 
 ## Contract
 

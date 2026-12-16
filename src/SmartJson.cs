@@ -311,9 +311,39 @@ namespace PatchVice
             w.BeginArray("Health");
             foreach (HealthFinding h in s.Health) if (h != null) WriteHealth(w, null, h);
             w.End();
+            w.BeginArray("Conflicts");
+            foreach (UpdateSourceConflict c in s.Conflicts) if (c != null) WriteConflict(w, c);
+            w.End();
             w.Str("LastError", s.LastError);
+            w.Str("Mode", s.Mode.ToString());
+            w.Str("ForceHeldBecause", s.ForceHeldBecause);
+            NDate(w, "RestartPendingSince", s.RestartPendingSince);
+            w.Num("BlockedVendorRestarts", s.BlockedVendorRestarts);
+            w.Bool(SmartStatusExtra.OtherUsersKey, SmartStatusExtra.OtherUsers(s));
             w.End();
             return w.ToString();
+        }
+
+        static void WriteConflict(JsonWriter w, UpdateSourceConflict c)
+        {
+            w.Begin(null);
+            w.Str("Source", c.Source);
+            w.Str("Text", c.Text);
+            w.Str("Fix", c.Fix);
+            w.Str("Evidence", c.Evidence);
+            w.End();
+        }
+
+        static UpdateSourceConflict ReadConflict(object v)
+        {
+            Dictionary<string, object> d = Obj(v);
+            if (d == null) return null;
+            UpdateSourceConflict c = new UpdateSourceConflict();
+            c.Source = SmartConflicts.Clean(Str(d, "Source"));
+            c.Text = Str(d, "Text");
+            c.Fix = Str(d, "Fix");
+            c.Evidence = Str(d, "Evidence");
+            return c.Source.Length == 0 ? null : c;
         }
 
         public static SmartStatus ReadStatus(string text)
@@ -341,7 +371,15 @@ namespace PatchVice
             a = Arr(Json.Get(d, "Health"));
             if (a != null)
                 foreach (object o in a) { HealthFinding h = ReadHealth(o); if (h != null && s.Health.Count < MaxEntries) s.Health.Add(h); }
+            a = Arr(Json.Get(d, "Conflicts"));
+            if (a != null)
+                foreach (object o in a) { UpdateSourceConflict c = ReadConflict(o); if (c != null && s.Conflicts.Count < 10) s.Conflicts.Add(c); }
             s.LastError = Str(d, "LastError");
+            s.Mode = Enum<SmartMode>(d, "Mode", SmartMode.On);
+            s.ForceHeldBecause = Str(d, "ForceHeldBecause");
+            s.RestartPendingSince = Date(d, "RestartPendingSince");
+            s.BlockedVendorRestarts = Math.Max(0, Int(d, "BlockedVendorRestarts", 0));
+            SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
             return s;
         }
 
@@ -359,6 +397,9 @@ namespace PatchVice
             if (c.Locked.HasValue) w.Bool("Locked", c.Locked.Value); else w.Null("Locked");
             w.Str("Restart", c.Restart);
             NDate(w, "SnoozeUntil", c.SnoozeUntil);
+            NDate(w, "NoticePendingSince", c.NoticePendingSince);
+            w.Num("NoticesSeen", c.NoticesSeen);
+            NDate(w, "FirstNoticeSeenAt", c.FirstNoticeSeenAt);
             w.End();
             return w.ToString();
         }
@@ -423,6 +464,27 @@ namespace PatchVice
                 DateTime? t = ParseDate(v);
                 if (!t.HasValue || t.Value > now.AddDays(7)) { error = "Bad SnoozeUntil."; return null; }
                 c.SnoozeUntil = t;
+            }
+            v = Json.Get(d, "NoticePendingSince");
+            if (v != null)
+            {
+                DateTime? t = ParseDate(v);
+                if (!t.HasValue || t.Value > now.AddMinutes(5)) { error = "Bad NoticePendingSince."; return null; }
+                c.NoticePendingSince = t;
+            }
+            v = Json.Get(d, "NoticesSeen");
+            if (v != null)
+            {
+                long? n = v is string ? null : Json.Long(v);
+                if (!n.HasValue || n.Value < 0 || n.Value > 1000) { error = "Bad NoticesSeen."; return null; }
+                c.NoticesSeen = (int)n.Value;
+            }
+            v = Json.Get(d, "FirstNoticeSeenAt");
+            if (v != null)
+            {
+                DateTime? t = ParseDate(v);
+                if (!t.HasValue || t.Value > now.AddMinutes(5)) { error = "Bad FirstNoticeSeenAt."; return null; }
+                c.FirstNoticeSeenAt = t;
             }
             return c;
         }

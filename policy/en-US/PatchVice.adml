@@ -81,6 +81,7 @@ Only an https address without a user name is used.
 
 If you disable or do not configure this policy, PatchVice uses download.lenovo.com.</string>
       <string id="SUPPORTED_PatchVice_1_1">PatchVice 1.1.0 or later</string>
+      <string id="SUPPORTED_PatchVice_1_2">PatchVice 1.2.0 or later</string>
       <string id="PatchViceSmart">Smart updates</string>
       <string id="SmartUpdates">Turn on Smart updates</string>
       <string id="SmartUpdates_Help">Smart updates keep Dell, HP and Lenovo PCs current on their own, without a restart every day. PatchVice installs what needs no restart when the user is not disturbed, collects everything that needs a restart into one restart window a week, installs in rings with a wait after the vendor's release date, and checks the PC after the restart.
@@ -199,9 +200,9 @@ Before the deadline the user sees a countdown of 15 minutes with a last "Restart
 
 If you do not configure this policy, the deadline is 48 hours.</string>
       <string id="DeadlineGraceHours">Grace hours after the deadline</string>
-      <string id="DeadlineGraceHours_Help">How many extra hours PatchVice waits after the deadline when the user is in a call, presenting or running a full-screen app. After that the PC restarts even then. A value from 0 to 72 is valid. 0 means no grace.
+      <string id="DeadlineGraceHours_Help">How many extra hours PatchVice waits after the deadline when the user is in a call, presenting or running a full-screen app. After that the PC can restart even then (still only with the other safeguards). A value from 0 to 72 is valid. 0 means no grace.
 
-If you do not configure this policy, the grace is 8 hours.</string>
+If you do not configure this policy, the grace is 72 hours, so a call or a presentation is never cut off by a forced restart. Lower it only if you accept that a restart can cut off a call.</string>
       <string id="TonightTime">Time for "Restart tonight"</string>
       <string id="TonightTime_Help">The time of day that the answer "Restart tonight" means, in the local time of the PC, written as hours and minutes with a colon, for example 22:00. The PC must be on and signed in or locked for the restart to happen then. A value that is not a time of day is ignored.
 
@@ -230,6 +231,67 @@ If you enable this policy or do not configure it, the check is on. This is the d
 If you disable this policy, Smart updates never install a BIOS. Firmware, drivers and software are not affected.
 
 If you enable this policy or do not configure it, BIOS updates are installed by the rules above. This is the default.</string>
+      <string id="SmartMode">Mode</string>
+      <string id="SmartMode_Help">Sets what Smart updates do on the PC. This is the safe way to start: begin with Report only on a pilot group, read the status in Fleet, and switch to On when the plan looks right.
+
+Off: Smart updates do nothing.
+Report only: PatchVice scans the PC, plans the updates, writes the status and keeps a list of the devices with a problem as a baseline. It installs nothing, never restarts the PC and never starts a countdown. The Smart updates page, the tray menu and Fleet say "Report only".
+On: PatchVice installs and restarts by the rules of the other settings.
+
+If you do not configure this policy, the older setting Turn on Smart updates decides: Enabled means On, Disabled means Off. When it is not configured either, the local setting on the Smart updates page is used, and it is off by default. Turn on Smart updates set to Disabled always means Off. A value that PatchVice cannot read (written by hand or by a script) counts as Report only, never as On.</string>
+      <string id="SmartMode_Off">Off</string>
+      <string id="SmartMode_ReportOnly">Report only</string>
+      <string id="SmartMode_On">On</string>
+      <string id="RestartEnforcement">At the restart deadline</string>
+      <string id="RestartEnforcement_Help">What happens when the restart deadline has passed and the user has not restarted.
+
+Deadline: PatchVice starts a 15 minute countdown and Windows restarts the PC, but only when the safeguards allow it: outside the active hours, after the user has seen enough notices, when the user is not typing, and never during a call or presentation. When a safeguard holds the restart back, the Smart updates page says why in plain words.
+Remind: PatchVice never forces a restart. After the deadline the notice comes back every hour, and the status says the restart is overdue.
+
+If you do not configure this policy, the value is Deadline.</string>
+      <string id="RestartEnforcement_Deadline">Deadline: restart after a countdown</string>
+      <string id="RestartEnforcement_Remind">Remind: never force a restart</string>
+      <string id="ForceOutsideActiveHoursOnly">Force a restart only outside active hours</string>
+      <string id="ForceOutsideActiveHoursOnly_Help">When the deadline has passed, PatchVice restarts the PC only outside the active hours of Windows Update, so a user is not restarted in the middle of the working day. The active hours are read from the Windows Update policy, then from the MDM policy, then from the user's own setting, and are 8:00 to 17:00 when none is set. Hours that cross midnight, such as 22:00 to 6:00, work too.
+
+The setting Force a restart at any time after limits how long this protection lasts.
+
+If you disable this policy, a forced restart can start at any time of day. If you enable this policy or do not configure it, the protection is on. This is the default.</string>
+      <string id="ForceAnyTimeAfterHours">Force a restart at any time after (hours)</string>
+      <string id="ForceAnyTimeAfterHours_Help">Hours after the restart deadline when PatchVice may force the restart also inside the active hours. A PC that was never restarted outside the active hours (always on, or used round the clock) would otherwise wait for ever.
+
+0 means never: the restart is forced outside the active hours only. The highest value is 336 hours (14 days).
+
+If you do not configure this policy, the value is 72 hours. It counts only when Force a restart only outside active hours is on.</string>
+      <string id="MinNoticesBeforeForce">Notices to show before a forced restart</string>
+      <string id="MinNoticesBeforeForce_Help">PatchVice forces a restart only after it knows the user was told. The notice program of the signed-in user counts the notices that were on the screen for at least 5 seconds while the session was not locked, for the restart that is waiting. A forced restart needs at least this many.
+
+When a user is signed in and the notice program does not answer, PatchVice cannot tell the user and does not force the restart. When nobody is signed in, no notice is needed.
+
+0 to 10. If you set both this and Hours since the first notice to 0, no proof is needed. If you do not configure this policy, the value is 2.</string>
+      <string id="MinNoticeHoursBeforeForce">Hours since the first notice before a forced restart</string>
+      <string id="MinNoticeHoursBeforeForce_Help">The first notice about the waiting restart must have been seen at least this many hours before PatchVice forces the restart, so the user has time to choose a moment.
+
+0 to 168 hours. If you do not configure this policy, the value is 24 hours. It works together with Notices to show before a forced restart.</string>
+      <string id="ActiveInputMinutes">No forced restart while the user is working (minutes)</string>
+      <string id="ActiveInputMinutes_Help">A countdown does not start while the signed-in user typed or moved the mouse in the last minutes. The notice says that the PC restarts at the next quiet moment. A countdown that has started is not stopped by this.
+
+During the countdown the user can press Postpone 1 hour once for each waiting restart.
+
+0 to 60 minutes. 0 turns the check off. If you do not configure this policy, the value is 2 minutes.</string>
+      <string id="BlockVendorRestarts">Stop vendor installers from restarting the PC</string>
+      <string id="BlockVendorRestarts_Help">Some vendor installers restart the PC by themselves when they end (HP firmware tools with -r, a Dell package that returns 6, Lenovo packages that restart or shut down, MSI packages with REBOOT=Force). With this policy PatchVice:
+- takes the restart switch out of the install command, and adds /norestart or REBOOT=ReallySuppress to MSI packages and /NORESTART to Inno Setup packages,
+- installs a package that restarts or shuts down the PC by itself (Lenovo reboot type 1 or 4) only when nobody is signed in,
+- stops a restart that an installer starts anyway (shutdown.exe /a), counts it, and writes it to the history.
+
+A restart that the user or PatchVice asked for is never stopped.
+
+If you disable this policy, vendor installers keep their own restart behavior. If you enable this policy or do not configure it, the protection is on. This is the default.</string>
+      <string id="WarnUpdateSourceConflicts">Warn about other update tools</string>
+      <string id="WarnUpdateSourceConflicts_Help">Smart updates take drivers, BIOS and firmware from the vendor catalogs. Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, Lenovo System Update and Lenovo Thin Installer can do the same, and two sources fight: one replaces what the other installed, and both can ask for a restart. PatchVice looks for them and shows a warning with what to change on the Smart updates page and in Fleet.
+
+If you disable this policy, PatchVice does not look for other update tools and shows no warning. If you enable this policy or do not configure it, it warns. This is the default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="GraphClientId">
@@ -308,7 +370,7 @@ If you enable this policy or do not configure it, BIOS updates are installed by 
         <decimalTextBox refId="RestartDeadlineHours" defaultValue="48" spinStep="1">Hours</decimalTextBox>
       </presentation>
       <presentation id="DeadlineGraceHours">
-        <decimalTextBox refId="DeadlineGraceHours" defaultValue="8" spinStep="1">Hours</decimalTextBox>
+        <decimalTextBox refId="DeadlineGraceHours" defaultValue="72" spinStep="1">Hours</decimalTextBox>
       </presentation>
       <presentation id="TonightTime">
         <textBox refId="TonightTime">
@@ -324,6 +386,24 @@ If you enable this policy or do not configure it, BIOS updates are installed by 
       </presentation>
       <presentation id="IdleMinutes">
         <decimalTextBox refId="IdleMinutes" defaultValue="15" spinStep="1">Minutes</decimalTextBox>
+      </presentation>
+      <presentation id="SmartMode">
+        <dropdownList refId="SmartMode" noSort="true" defaultItem="2">Mode</dropdownList>
+      </presentation>
+      <presentation id="RestartEnforcement">
+        <dropdownList refId="RestartEnforcement" noSort="true" defaultItem="0">At the deadline</dropdownList>
+      </presentation>
+      <presentation id="ForceAnyTimeAfterHours">
+        <decimalTextBox refId="ForceAnyTimeAfterHours" defaultValue="72" spinStep="1">Hours</decimalTextBox>
+      </presentation>
+      <presentation id="MinNoticesBeforeForce">
+        <decimalTextBox refId="MinNoticesBeforeForce" defaultValue="2" spinStep="1">Notices</decimalTextBox>
+      </presentation>
+      <presentation id="MinNoticeHoursBeforeForce">
+        <decimalTextBox refId="MinNoticeHoursBeforeForce" defaultValue="24" spinStep="1">Hours</decimalTextBox>
+      </presentation>
+      <presentation id="ActiveInputMinutes">
+        <decimalTextBox refId="ActiveInputMinutes" defaultValue="2" spinStep="1">Minutes</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

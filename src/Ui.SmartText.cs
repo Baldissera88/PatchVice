@@ -116,18 +116,44 @@ namespace PatchVice
 
         public static string Headline(SmartSettings s, SmartStatus st)
         {
-            if (s == null || !s.Enabled) return "Smart updates are off.";
+            if (s == null || !s.Enabled || s.Mode == SmartMode.Off) return "Smart updates are off.";
+            if (s.Mode == SmartMode.ReportOnly) return "Smart updates are in report only mode. Ring: " + s.Ring + ".";
             return "Smart updates are on. Ring: " + s.Ring + ".";
+        }
+
+        // What the Restart card promises about the restart at the deadline.
+        public static string RestartPromise(SmartSettings s, ActiveHours hours)
+        {
+            if (s == null) return "";
+            if (s.Mode == SmartMode.ReportOnly) return "Report only: PatchVice does not restart this PC.";
+            if (s.Enforcement == RestartEnforcement.Remind)
+                return "PatchVice never restarts this PC by itself. After the deadline the reminder comes back every hour.";
+            string text = "At the deadline PatchVice restarts the PC after a 15 minute countdown, never during a call or a presentation";
+            if (s.ForceOutsideActiveHoursOnly && hours != null) text += ", and outside your active hours (" + hours.Text() + ")";
+            return text + ".";
         }
 
         public static string Detail(SmartSettings s, SmartStatus st, DateTime now)
         {
+            if (s != null && s.Enabled && s.Mode == SmartMode.ReportOnly)
+            {
+                string r = "PatchVice checks and plans, but installs nothing and never restarts the PC. Switch to On when the report looks right.";
+                if (st != null && !string.IsNullOrEmpty(st.Summary)) r = st.Summary + " " + r;
+                if (st != null && st.BlockedVendorRestarts > 0) r += " " + BlockedLine(st.BlockedVendorRestarts);
+                return r + (st != null ? " Last run " + SmartText.Day(st.WrittenAt, now) + " at " + SmartText.Clock(st.WrittenAt) + "." : "");
+            }
             if (s == null || !s.Enabled)
                 return "PatchVice installs nothing by itself. Turn Smart updates on to install drivers and BIOS updates in the background, with one restart window.";
             if (st == null) return "No run yet. The first run is at the next daily time, or use Run now.";
             string line = !string.IsNullOrEmpty(st.Summary) ? st.Summary : "Nothing to do.";
             if (!string.IsNullOrEmpty(st.LastError)) line += " Last problem: " + st.LastError;
+            if (st.BlockedVendorRestarts > 0) line += " " + BlockedLine(st.BlockedVendorRestarts);
             return line + " Last run " + SmartText.Day(st.WrittenAt, now) + " at " + SmartText.Clock(st.WrittenAt) + ".";
+        }
+
+        public static string BlockedLine(int n)
+        {
+            return "PatchVice stopped " + SmartText.Count(n, "restart") + " that vendor installers started (last 30 days).";
         }
 
         // A text for a support ticket.

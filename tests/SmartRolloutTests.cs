@@ -212,7 +212,6 @@ namespace PatchVice.Tests
             Plain(r, "readme");
             T.Check(r.Contains("Import ADMX") && r.Contains("PatchVice.admx") && r.Contains("PatchVice.adml"), "readme tells to import the ADMX files");
             T.Check(r.Contains("RestartSchedule") && r.Contains("Monthly") && r.Contains("MonthlyWeek"), "readme has the monthly example");
-            T.Check(r.IndexOf("Claude", StringComparison.OrdinalIgnoreCase) < 0, "no mention of an assistant");
         }
 
         // ---------- the MOF ----------

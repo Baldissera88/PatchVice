@@ -22,9 +22,44 @@ namespace PatchVice
         public bool OwnMarker;
     }
 
+    // One session of WTSEnumerateSessions, with its user as far as Windows could tell.
+    public sealed class SessionRow
+    {
+        // WTS_CONNECTSTATE_CLASS: 0 active, 1 connected, 4 disconnected, 6 listen, ...
+        public const int Listen = 6;
+        public int Id;
+        public int State;
+        // WTSUserName; empty or null for a session without a user.
+        public string User;
+        // The SID of the user, or null when it could not be found.
+        public string Sid;
+    }
+
     // The decisions behind the signals, without Windows calls, so every rule has a test.
     public static class SmartSignalRules
     {
+        // Stands for a signed-in user whose SID Windows did not give (or for "could not ask Windows"). It is never a SID, so it has
+        // no choice file and no notice program: the PC counts as signed in, and a forced restart waits.
+        public const string UnknownUser = "unknown-user";
+
+        // The signed-in users of the sessions. Session 0 (services) and listeners do not count. Every other session with a user counts,
+        // whatever its state (active, locked, disconnected, switched away), and a user without a SID counts as UnknownUser. Null
+        // (Windows could not list the sessions): UnknownUser, never "nobody".
+        public static List<string> SignedInUsers(List<SessionRow> rows)
+        {
+            List<string> l = new List<string>();
+            if (rows == null) { l.Add(UnknownUser); return l; }
+            foreach (SessionRow r in rows)
+            {
+                if (r == null || r.Id == 0 || r.State == SessionRow.Listen) continue;
+                bool hasUser = !string.IsNullOrEmpty(r.User) && r.User.Trim().Length > 0;
+                string sid = SmartPaths.IsSid(r.Sid) ? r.Sid : null;
+                if (sid != null) { if (!l.Contains(sid)) l.Add(sid); }
+                else if (hasUser && !l.Contains(UnknownUser)) l.Add(UnknownUser);
+            }
+            return l;
+        }
+
         // A choice file older than this says nothing about now.
         public const int ChoiceMaxAgeMinutes = 10;
 
@@ -131,8 +166,15 @@ namespace PatchVice
         List<UserChoice> Choices { get; }
     }
 
-    public sealed class SmartSignalsReader : ISmartSignalsSource
+    // Optional: the signed-in users, so a forced restart can tell a user without a notice program from no user at all.
+    public interface ISmartSignalsUsers
     {
+        List<string> SignedInUsers { get; }
+    }
+
+    public sealed class SmartSignalsReader : ISmartSignalsSource, ISmartSignalsUsers
+    {
+        List<string> signedIn;
         readonly Func<string, string, DateTime, UserChoice> loadChoice;
         readonly List<UserChoice> choices = new List<UserChoice>();
 
@@ -143,6 +185,7 @@ namespace PatchVice
         }
 
         public List<UserChoice> Choices { get { return choices; } }
+        public List<string> SignedInUsers { get { return signedIn; } }
 
         public SmartSignals Read()
         {
@@ -155,6 +198,7 @@ namespace PatchVice
             s.WindowsRestartPending = SmartSignalRules.WindowsPending(ReadPending());
             s.LastBoot = ReadLastBoot();
             List<string> sids = SignedInSids();
+            signedIn = new List<string>(sids);
             Dictionary<string, UserChoice> byUser = new Dictionary<string, UserChoice>();
             bool inCall = false;
             foreach (string sid in sids)
@@ -170,6 +214,13 @@ namespace PatchVice
             }
             SmartSignalRules.ApplyUsers(s, sids, byUser, inCall, s.Now);
             return s;
+        }
+
+        // The signed-in users right now (UnknownUser when Windows cannot tell), for a check in the middle of a run.
+        public static List<string> CurrentSignedIn()
+        {
+            try { return SignedInSids(); }
+            catch (Exception) { return SmartSignalRules.SignedInUsers(null); }
         }
 
         // ---------- Windows only ----------
@@ -334,29 +385,35 @@ namespace PatchVice
         [DllImport("kernel32.dll")]
         static extern bool CloseHandle(IntPtr h);
 
-        // The SIDs of people with a session: active or disconnected, with a user name.
+        // The SIDs of people with a session (active, disconnected, locked, switched away). When Windows cannot say who is signed
+        // in, the answer holds a placeholder (SmartSignalRules.UnknownUser), so nobody is taken for "nobody signed in".
         static List<string> SignedInSids()
         {
-            List<string> l = new List<string>();
-            if (Path.DirectorySeparatorChar != '\\') return l;
+            if (Path.DirectorySeparatorChar != '\\') return new List<string>();
+            List<SessionRow> rows = new List<SessionRow>();
             IntPtr info = IntPtr.Zero;
             try
             {
                 int count;
-                if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, out info, out count)) return l;
+                if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, out info, out count)) return SmartSignalRules.SignedInUsers(null);
                 int size = Marshal.SizeOf(typeof(WtsSessionInfo));
                 for (int i = 0; i < count; i++)
                 {
                     WtsSessionInfo w = (WtsSessionInfo)Marshal.PtrToStructure(new IntPtr(info.ToInt64() + (long)i * size), typeof(WtsSessionInfo));
-                    // 0 active, 4 disconnected. Session 0 is for services.
-                    if (w.SessionId == 0 || (w.State != 0 && w.State != 4)) continue;
-                    string sid = SidOfSession(w.SessionId);
-                    if (sid != null && !l.Contains(sid)) l.Add(sid);
+                    SessionRow r = new SessionRow();
+                    r.Id = w.SessionId;
+                    r.State = w.State;
+                    if (w.SessionId != 0 && w.State != SessionRow.Listen)
+                    {
+                        r.User = Query(w.SessionId, 5);
+                        r.Sid = SidOfSession(w.SessionId);
+                    }
+                    rows.Add(r);
                 }
             }
-            catch (Exception) { }
+            catch (Exception) { return SmartSignalRules.SignedInUsers(null); }
             finally { if (info != IntPtr.Zero) WTSFreeMemory(info); }
-            return l;
+            return SmartSignalRules.SignedInUsers(rows);
         }
 
         static string SidOfSession(int session)

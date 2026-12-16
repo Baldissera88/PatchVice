@@ -605,6 +605,11 @@ namespace PatchVice
             if (string.IsNullOrEmpty(cva.SilentInstall)) return false;
             string cmd = BuildInstallCommand(cva.SilentInstall);
             if (cmd == null) return false;
+            // PatchVice decides when the PC restarts: -r (HpFirmwareUpdRec, HPBIOSUPDREC: restart after the update) and any other
+            // restart switch are taken out.
+            List<string> changes = new List<string>();
+            cmd = VendorRestartRules.Neutralize(cmd, Vendor.HP, changes);
+            if (changes.Count > 0) u.Extra["RestartSwitchRemoved"] = string.Join(", ", changes.ToArray());
             u.Extra["SilentInstall"] = cva.SilentInstall;
             u.InstallCommand = cmd;
             // HpFirmwareUpdRec suspends BitLocker only with -b. Without it PatchVice suspends BitLocker itself.

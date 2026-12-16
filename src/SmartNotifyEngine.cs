@@ -51,6 +51,11 @@ namespace PatchVice
     public sealed class SmartNotifyEngine
     {
         public const int RestartSeconds = 60;
+        // A notice counts as seen when it was on screen this long with the session not locked.
+        public const int SeenSeconds = 5;
+        public const int PostponeMinutes = 60;
+        // A notice on an unlocked PC that nobody touched for this long is not counted as seen: nobody may be in front of it.
+        public const int AwayMinutes = 5;
 
         readonly SmartPresence presence;
         readonly SmartUserState user;
@@ -65,6 +70,11 @@ namespace PatchVice
         SmartStatus status;
         bool busy;
         bool restarting;
+        bool locked;
+        int? idleMinutes;
+        // The notice that is on screen: since when, and whether it was counted as seen.
+        DateTime? shownAt;
+        bool counted;
 
         public SmartNotifyEngine(SmartPresence presence, SmartUserState user, Func<SmartStatus> loadStatus, Func<SmartSettings> loadSettings,
             INoticeSurface surface, IRestarter restarter, Func<DateTime> clock, Func<DateTime?> lastBoot, NoticeMemory memory)
@@ -86,6 +96,9 @@ namespace PatchVice
         public bool Busy { get { return busy; } }
         public NoticeMemory Memory { get { return memory; } }
 
+        // Another user is signed in on this PC (from the status): Restart now and Tonight are refused.
+        public bool OthersSignedIn { get { return SmartStatusExtra.OtherUsers(status); } }
+
         // True while a restart is pending (the tray menu shows Restart now).
         public bool RestartPending
         {
@@ -97,8 +110,8 @@ namespace PatchVice
 
         SmartSettings Settings()
         {
-            try { return loadSettings() ?? new SmartSettings(); }
-            catch (Exception) { return new SmartSettings(); }
+            try { return loadSettings() ?? SmartSettingsReader.Defaults(Ring.Broad); }
+            catch (Exception) { return SmartSettingsReader.Defaults(Ring.Broad); }
         }
 
         public void Tick()
@@ -107,6 +120,8 @@ namespace PatchVice
             {
                 PresenceReading r = presence.Sample();
                 busy = r.Busy;
+                locked = r.Locked;
+                idleMinutes = r.IdleMinutes;
                 if (user != null) user.Presence(r);
             }
             try { status = loadStatus(); }
@@ -130,6 +145,7 @@ namespace PatchVice
                     SmartNoticeRules.Offer(m, Settings(), now);
                     SmartNoticeRules.MarkShown(m, memory, now);
                     surface.Show(m);
+                    Shown(m, now);
                     return;
                 }
                 // A notice on screen goes away when the PC gets busy, and comes back when it is free again.
@@ -147,6 +163,58 @@ namespace PatchVice
             SmartNoticeRules.Offer(m, Settings(), now);
             SmartNoticeRules.MarkShown(m, memory, now);
             surface.Show(m);
+            Shown(m, now);
+        }
+
+        void Shown(NoticeModel m, DateTime now)
+        {
+            shownAt = now;
+            counted = m == null || (m.Level != NoticeLevel.RestartNeeded && m.Level != NoticeLevel.DeadlineSoon && m.Level != NoticeLevel.Countdown);
+        }
+
+        // Called every second (and by tests): a restart notice that has been on screen for 5 seconds, with the session not locked, is
+        // counted as seen for the pending restart. The agent forces a restart only when enough notices were seen.
+        public bool Observe()
+        {
+            if (counted || !shownAt.HasValue || !surface.Visible || user == null || status == null) return false;
+            if (locked) return false;
+            if (idleMinutes.HasValue && idleMinutes.Value >= AwayMinutes) return false;
+            DateTime now = clock();
+            if (now - shownAt.Value < TimeSpan.FromSeconds(SeenSeconds)) return false;
+            if (!status.RestartPendingSince.HasValue) return false;
+            counted = true;
+            user.NoticeSeen(status.RestartPendingSince.Value, now);
+            return true;
+        }
+
+        // True while the countdown on screen may be postponed (once for each pending restart, only after the deadline).
+        public bool CanPostpone
+        {
+            get
+            {
+                if (status == null || !status.Enabled || status.Notice != NoticeLevel.Countdown || !status.CountdownEnds.HasValue) return false;
+                DateTime now = clock();
+                if (status.CountdownEnds.Value <= now.AddSeconds(30)) return false;
+                if (!status.RestartDeadline.HasValue || status.RestartDeadline.Value > now || !status.RestartPendingSince.HasValue) return false;
+                return !SmartForce.SameInstant(memory.PostponedFor, status.RestartPendingSince);
+            }
+        }
+
+        // "Postpone 1 hour": stops the countdown and asks the agent to wait an hour. Once for each pending restart.
+        public DateTime? PostponeCountdown()
+        {
+            if (!CanPostpone) return null;
+            DateTime now = clock();
+            string err = restarter.Cancel();
+            if (err != null) return null;
+            DateTime until = now.AddMinutes(PostponeMinutes);
+            memory.PostponedFor = status.RestartPendingSince;
+            restarting = false;
+            if (user != null) user.ChooseUntil(SmartChoiceRules.RestartLater, until);
+            surface.Hide();
+            memory.DeadlineShownAt = now;
+            memory.RestartShownAt = now;
+            return until;
         }
 
         // ---------- what the card does ----------
@@ -154,6 +222,12 @@ namespace PatchVice
         // The user confirmed "Restart now" on the card, or chose it in the tray menu.
         public string RestartNow()
         {
+            // Not a choice that restarts the PC under another user: nothing is written and shutdown.exe is not called.
+            if (OthersSignedIn)
+            {
+                surface.ShowRestarting(RestartSeconds, SmartStatusExtra.OthersMessage);
+                return SmartStatusExtra.OthersMessage;
+            }
             if (user != null) user.ChooseNow();
             string err = restarter.Restart(RestartSeconds);
             restarting = err == null;
@@ -178,6 +252,11 @@ namespace PatchVice
 
         public DateTime? Tonight()
         {
+            if (OthersSignedIn)
+            {
+                surface.ShowRestarting(0, SmartStatusExtra.OthersMessage);
+                return null;
+            }
             DateTime now = clock();
             SmartSettings s = Settings();
             DateTime? until = SmartChoiceRules.Tonight(now, s.TonightMinutes, Deadline());

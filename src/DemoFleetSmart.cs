@@ -24,6 +24,21 @@ namespace PatchVice
             return s;
         }
 
+        // A few PCs have other update tools: Windows Update drivers on some, the vendor's own tool on some.
+        static List<string> Conflicts(int i, string maker)
+        {
+            List<string> l = new List<string>();
+            if (i % 6 == 1) l.Add(SmartConflicts.WindowsUpdateDrivers);
+            string m = (maker ?? "").ToLowerInvariant();
+            if (i % 5 == 2)
+            {
+                if (m.Contains("dell")) l.Add(SmartConflicts.DellCommandUpdate);
+                else if (m.Contains("lenovo")) l.Add(i % 2 == 0 ? SmartConflicts.LenovoVantage : SmartConflicts.LenovoSystemUpdate);
+                else if (m.Contains("hp") || m.Contains("hewlett")) l.Add(i % 2 == 0 ? SmartConflicts.HpSupportAssistant : SmartConflicts.HpImageAssistant);
+            }
+            return l;
+        }
+
         public static List<SmartDevice> Devices()
         {
             DateTime now = DemoFleet.Now;
@@ -48,6 +63,7 @@ namespace PatchVice
                     s.Ring = i % 10 == 0 ? "Pilot" : i % 10 <= 3 ? "Early" : "Broad";
                     s.Schedule = s.Ring == "Pilot" && i % 20 == 0 ? "Daily" : s.Ring == "Broad" && i % 9 == 0 ? "Monthly" : "Weekly";
                     s.On = i % 31 != 4;
+                    s.Mode = !s.On.Value ? "Off" : i % 19 == 11 ? "ReportOnly" : "On";
                     s.Waiting = (i * 7) % 6;
                     s.Installed = (i * 5) % 4;
                     s.Held = i % 13 == 0 ? 1 : 0;
@@ -55,6 +71,7 @@ namespace PatchVice
                     s.RestartPending = i % 4 == 0;
                     if (s.RestartPending == true)
                         s.Deadline = i % 17 == 0 ? now.AddHours(-6 - i % 5) : now.AddHours(12 + (i % 5) * 9);
+                    s.Conflicts = Conflicts(i, f.Manufacturer);
                     s.Run = d.LastReport.Value.ToLocalTime().AddMinutes(-3);
                     if (i % 41 == 6) s.Error = "The Thunderbolt firmware could not be downloaded (0x80072EE7).";
                     s.Summary = s.Waiting + (s.Waiting == 1 ? " update waits" : " updates wait") + ", " + s.Installed + " installed." +

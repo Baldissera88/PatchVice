@@ -19,12 +19,16 @@ namespace PatchVice
         readonly SmartListCard waits = new SmartListCard("What waits and why");
         readonly SmartListCard recent = new SmartListCard("Installed recently");
         readonly SmartListCard health = new SmartListCard("Health check");
+        readonly SmartListCard tools = new SmartListCard("Other update tools on this PC");
         readonly SectionTitle settingsTitle = new SectionTitle("Settings");
         readonly SmartNoticePreview preview = new SmartNoticePreview();
         readonly ActionCard actions = new ActionCard("Actions");
         readonly FlatButton turnOn, runNow, logFolder, ticket, restartNow, releaseHolds;
 
-        readonly FluentToggle enabledToggle = new FluentToggle();
+        readonly Segmented modeSeg = new Segmented("Off", "Report only", "On");
+        readonly Segmented enforceSeg = new Segmented("Restart at the deadline", "Only remind");
+        readonly FluentToggle activeHoursToggle = new FluentToggle();
+        readonly FluentToggle blockToggle = new FluentToggle();
         readonly FluentToggle optionalToggle = new FluentToggle();
         readonly FluentToggle biosToggle = new FluentToggle();
         readonly Segmented ring = new Segmented("Pilot", "Early", "Broad");
@@ -33,9 +37,9 @@ namespace PatchVice
         readonly ComboBox weekBox = new ComboBox();
         readonly ComboBox timeBox = new ComboBox();
         readonly NumericUpDown deadlineBox = LocalUi.Number(4, 336, 48, 80);
-        readonly SettingRow rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios;
+        readonly SettingRow rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock;
 
-        SmartSettings settings = new SmartSettings();
+        SmartSettings settings = SmartSettingsReader.Defaults(Ring.Broad);
         SmartStatus smart;
         List<HistoryEntry> history = new List<HistoryEntry>();
         bool loading;
@@ -58,7 +62,7 @@ namespace PatchVice
             policyBar.Visible = false;
             adminBar.Visible = false;
 
-            turnOn = LocalUi.Head("Turn on", Glyph.Live, true, delegate { enabledToggle.On = true; });
+            turnOn = LocalUi.Head("Turn on", Glyph.Live, true, delegate { modeSeg.Selected = (int)SmartMode.On; });
             turnOn.AccessibleName = "Turn Smart updates on";
             runNow = LocalUi.Head("Run now", Glyph.Reload, false, delegate { RunNow(); });
             runNow.AccessibleName = "Run Smart updates now";
@@ -82,8 +86,10 @@ namespace PatchVice
             waits.Empty = "Nothing waits. Everything that fits this PC is installed.";
             recent.Empty = "Nothing was installed in the last 7 days.";
             health.Empty = "No problems found after the last updates.";
+            tools.Empty = "No other update tools found.";
+            tools.Visible = false;
 
-            rowEnabled = Row(Glyph.Live, "Smart updates", "Install drivers, firmware and BIOS in the background, with one restart window.", enabledToggle);
+            rowEnabled = Row(Glyph.Live, "Smart updates", "On installs drivers, firmware and BIOS in the background. Report only checks and plans but installs nothing and never restarts the PC.", modeSeg);
             rowRing = Row(Glyph.Pin, "Ring", "How long to wait after the vendor's release. Pilot: no wait. Early: days to weeks. Broad: the longest.", ring);
             rowSchedule = Row(Glyph.Watch, "Restart window", "How often updates that need a restart are installed.", schedule);
             Fill(dayBox, new string[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 150);
@@ -97,8 +103,14 @@ namespace PatchVice
             rowDeadline = Row(Glyph.Warning, "Restart deadline", "Hours after the install until Windows restarts by itself, after a countdown.", deadlineBox);
             rowOptional = Row(Glyph.Plus, "Include optional updates", "Optional updates are left out by default.", optionalToggle);
             rowBios = Row(Glyph.Server, "BIOS updates", "Install BIOS updates in the restart window, on AC power only.", biosToggle);
+            rowEnforce = Row(Glyph.Warning, "At the deadline", "Restart after a countdown, or only keep reminding and never restart the PC by itself.", enforceSeg);
+            rowActive = Row(Glyph.Watch, "Only outside active hours", "A restart at the deadline waits for a time outside your Windows Update active hours.", activeHoursToggle);
+            rowBlock = Row(Glyph.Shield, "Stop installers from restarting the PC", "A vendor installer that starts a restart by itself is stopped. The PC restarts in the window or at the deadline.", blockToggle);
 
-            enabledToggle.Changed += delegate { Apply(true); };
+            modeSeg.Changed += delegate { Apply(true); };
+            enforceSeg.Changed += delegate { Apply(false); };
+            activeHoursToggle.Changed += delegate { Apply(false); };
+            blockToggle.Changed += delegate { Apply(false); };
             optionalToggle.Changed += delegate { Apply(false); };
             biosToggle.Changed += delegate { Apply(false); };
             ring.Changed += delegate { Apply(false); };
@@ -116,6 +128,7 @@ namespace PatchVice
             col.Add(window);
             col.Add(waits);
             col.Add(recent);
+            col.Add(tools);
             col.Add(health);
             col.Add(settingsTitle);
             col.Add(rowEnabled);
@@ -127,6 +140,9 @@ namespace PatchVice
             col.Add(rowDeadline);
             col.Add(rowOptional);
             col.Add(rowBios);
+            col.Add(rowEnforce);
+            col.Add(rowActive);
+            col.Add(rowBlock);
             col.Add(actions);
             preview.Visible = false;
             Body.Controls.Add(col);
@@ -177,8 +193,8 @@ namespace PatchVice
             }
             else
             {
-                try { settings = SmartSettingsReader.Read() ?? new SmartSettings(); }
-                catch (Exception) { settings = new SmartSettings(); }
+                try { settings = SmartSettingsReader.Read() ?? SmartSettingsReader.Defaults(Ring.Broad); }
+                catch (Exception) { settings = SmartSettingsReader.Defaults(Ring.Broad); }
                 smart = SmartNotifyIo.LoadStatus(SmartPaths.StatusFile);
                 history = PcService.ReadHistory(200);
             }
@@ -196,6 +212,7 @@ namespace PatchVice
         public SmartListCard WaitCard { get { return waits; } }
         public SmartListCard RecentCard { get { return recent; } }
         public SmartListCard HealthCard { get { return health; } }
+        public SmartListCard ToolsCard { get { return tools; } }
         public StatusCard HeaderCard { get { return status; } }
         public FlatButton ReleaseHoldsButton { get { return releaseHolds; } }
         public List<string> HeldUpdates { get { return heldNames; } }
@@ -205,7 +222,7 @@ namespace PatchVice
             loading = true;
             try
             {
-                bool on = settings.Enabled;
+                bool on = settings.Enabled && settings.Mode != SmartMode.Off;
                 status.Set(new StatusLine
                 {
                     Tone = on ? StatusTone.Good : StatusTone.Info,
@@ -223,9 +240,11 @@ namespace PatchVice
                 if (restart)
                 {
                     List<SmartLine> lines = new List<SmartLine>();
-                    if (smart.RestartDeadline.HasValue) lines.Add(new SmartLine("Restart before " + SmartText.At(smart.RestartDeadline.Value, now), SmartLineStyle.Strong));
-                    if (!string.IsNullOrEmpty(smart.NoticeText)) lines.Add(new SmartLine(smart.NoticeText, SmartLineStyle.Normal));
-                    lines.Add(new SmartLine("Windows restarts by itself at the deadline, after a countdown, but never during a call or a presentation.", SmartLineStyle.Muted));
+                    bool overdue = smart.RestartDeadline.HasValue && smart.RestartDeadline.Value <= now;
+                    if (smart.RestartDeadline.HasValue) lines.Add(new SmartLine((overdue ? "Overdue since " : "Restart before ") + SmartText.At(smart.RestartDeadline.Value, now), SmartLineStyle.Strong));
+                    if (!string.IsNullOrEmpty(smart.ForceHeldBecause)) lines.Add(new SmartLine(smart.ForceHeldBecause, SmartLineStyle.Strong));
+                    if (!string.IsNullOrEmpty(smart.NoticeText) && smart.NoticeText != smart.ForceHeldBecause) lines.Add(new SmartLine(smart.NoticeText, SmartLineStyle.Normal));
+                    lines.Add(new SmartLine(SmartPageText.RestartPromise(settings, ActiveHoursNow()), SmartLineStyle.Muted));
                     pending.SetLines(lines.ToArray());
                 }
 
@@ -241,12 +260,18 @@ namespace PatchVice
                 waits.SetRows(WaitRows(now));
                 recent.SetRows(RecentRows());
                 health.SetRows(HealthRows());
+                List<SmartRow> toolRows = ToolRows();
+                tools.SetRows(toolRows);
+                tools.Visible = toolRows.Count > 0;
                 heldNames = HeldNow();
                 releaseHolds.Visible = Wiring.IsAdmin && heldNames.Count > 0;
                 if (smart == null) health.Empty = "No check yet.";
                 else health.Empty = settings.HealthCheck ? "No problems found after the last updates." : "The health check is off.";
 
-                enabledToggle.SetSilently(settings.Enabled);
+                modeSeg.SetSilently(settings.Enabled ? (int)settings.Mode : (int)SmartMode.Off);
+                enforceSeg.SetSilently((int)settings.Enforcement);
+                activeHoursToggle.SetSilently(settings.ForceOutsideActiveHoursOnly);
+                blockToggle.SetSilently(settings.BlockVendorRestarts);
                 optionalToggle.SetSilently(settings.IncludeOptional);
                 biosToggle.SetSilently(settings.AllowBios);
                 ring.SetSilently((int)settings.Ring);
@@ -260,8 +285,8 @@ namespace PatchVice
                 rowDay.Visible = settings.Schedule != RestartSchedule.Daily;
                 rowWeek.Visible = settings.Schedule == RestartSchedule.Monthly;
                 bool edit = Editable;
-                foreach (Control c in new Control[] { enabledToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
-                foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios }) r.Dim = !edit;
+                foreach (Control c in new Control[] { modeSeg, enforceSeg, activeHoursToggle, blockToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
+                foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock }) r.Dim = !edit;
                 ticket.Enabled = true;
             }
             finally { loading = false; }
@@ -317,6 +342,24 @@ namespace PatchVice
             return rows;
         }
 
+        // Each other tool: what it does, what to change and how it was found. Hidden when the policy turns the warning off.
+        List<SmartRow> ToolRows()
+        {
+            List<SmartRow> rows = new List<SmartRow>();
+            if (smart == null || smart.Conflicts == null || !SmartConflicts.WarningsOn(Policy.SmartValue)) return rows;
+            foreach (UpdateSourceConflict c in smart.Conflicts)
+            {
+                if (c == null) continue;
+                SmartRow r = new SmartRow();
+                r.Primary = c.Text ?? "";
+                r.Chip = SmartConflicts.Label(c.Source);
+                r.ChipTone = Chips.Warn;
+                r.Secondary = "What to change: " + (c.Fix ?? "") + "  Found: " + (c.Evidence ?? "");
+                rows.Add(r);
+            }
+            return rows;
+        }
+
         List<SmartRow> HealthRows()
         {
             List<SmartRow> rows = new List<SmartRow>();
@@ -339,8 +382,12 @@ namespace PatchVice
         void Apply(bool enabledChanged)
         {
             if (loading || !loaded || !Editable) return;
-            bool was = settings.Enabled;
-            settings.Enabled = enabledToggle.On;
+            bool was = settings.Enabled && settings.Mode != SmartMode.Off;
+            settings.Mode = (SmartMode)modeSeg.Selected;
+            settings.Enabled = settings.Mode != SmartMode.Off;
+            settings.Enforcement = (RestartEnforcement)enforceSeg.Selected;
+            settings.ForceOutsideActiveHoursOnly = activeHoursToggle.On;
+            settings.BlockVendorRestarts = blockToggle.On;
             settings.IncludeOptional = optionalToggle.On;
             settings.AllowBios = biosToggle.On;
             Ring r = (Ring)ring.Selected;
@@ -437,6 +484,14 @@ namespace PatchVice
             });
         }
 
+        // The user's active hours, for the words on the Restart card (the demo shows 8:00-17:00).
+        ActiveHours ActiveHoursNow()
+        {
+            if (Demo) return new ActiveHours();
+            try { return ActiveHoursReader.Read(); }
+            catch (Exception) { return new ActiveHours(); }
+        }
+
         // The updates held on this PC: from the state file (administrators can read it), or from the findings in the demo.
         List<string> HeldNow()
         {
@@ -513,7 +568,7 @@ namespace PatchVice
             bool confirm = kind == "confirm";
             if (confirm) kind = "restart";
             DateTime now = DateTime.Now;
-            foreach (Control c in new Control[] { policyBar, adminBar, status, pending, window, waits, recent, health, settingsTitle, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, actions })
+            foreach (Control c in new Control[] { policyBar, adminBar, status, pending, window, waits, recent, health, settingsTitle, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock, actions })
                 c.Visible = false;
             preview.View.Clock = delegate { return now; };
             preview.View.SetModel(DemoSmart.Notice(kind, now));

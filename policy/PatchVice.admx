@@ -9,6 +9,7 @@
     <definitions>
       <definition name="SUPPORTED_PatchVice_1_0" displayName="$(string.SUPPORTED_PatchVice_1_0)" />
       <definition name="SUPPORTED_PatchVice_1_1" displayName="$(string.SUPPORTED_PatchVice_1_1)" />
+      <definition name="SUPPORTED_PatchVice_1_2" displayName="$(string.SUPPORTED_PatchVice_1_2)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -383,6 +384,105 @@
     <policy name="AllowBios" class="Machine" displayName="$(string.AllowBios)" explainText="$(string.AllowBios_Help)" key="Software\Policies\PatchVice\Smart" valueName="AllowBios">
       <parentCategory ref="PatchViceSmart" />
       <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="SmartMode" class="Machine" displayName="$(string.SmartMode)" explainText="$(string.SmartMode_Help)" presentation="$(presentation.SmartMode)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <enum id="SmartMode" valueName="SmartMode" required="true">
+          <item displayName="$(string.SmartMode_Off)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+          <item displayName="$(string.SmartMode_ReportOnly)">
+            <value>
+              <string>ReportOnly</string>
+            </value>
+          </item>
+          <item displayName="$(string.SmartMode_On)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="RestartEnforcement" class="Machine" displayName="$(string.RestartEnforcement)" explainText="$(string.RestartEnforcement_Help)" presentation="$(presentation.RestartEnforcement)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <enum id="RestartEnforcement" valueName="RestartEnforcement" required="true">
+          <item displayName="$(string.RestartEnforcement_Deadline)">
+            <value>
+              <string>Deadline</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartEnforcement_Remind)">
+            <value>
+              <string>Remind</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ForceOutsideActiveHoursOnly" class="Machine" displayName="$(string.ForceOutsideActiveHoursOnly)" explainText="$(string.ForceOutsideActiveHoursOnly_Help)" key="Software\Policies\PatchVice\Smart" valueName="ForceOutsideActiveHoursOnly">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ForceAnyTimeAfterHours" class="Machine" displayName="$(string.ForceAnyTimeAfterHours)" explainText="$(string.ForceAnyTimeAfterHours_Help)" presentation="$(presentation.ForceAnyTimeAfterHours)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <decimal id="ForceAnyTimeAfterHours" valueName="ForceAnyTimeAfterHours" required="true" minValue="0" maxValue="336" />
+      </elements>
+    </policy>
+    <policy name="MinNoticesBeforeForce" class="Machine" displayName="$(string.MinNoticesBeforeForce)" explainText="$(string.MinNoticesBeforeForce_Help)" presentation="$(presentation.MinNoticesBeforeForce)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <decimal id="MinNoticesBeforeForce" valueName="MinNoticesBeforeForce" required="true" minValue="0" maxValue="10" />
+      </elements>
+    </policy>
+    <policy name="MinNoticeHoursBeforeForce" class="Machine" displayName="$(string.MinNoticeHoursBeforeForce)" explainText="$(string.MinNoticeHoursBeforeForce_Help)" presentation="$(presentation.MinNoticeHoursBeforeForce)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <decimal id="MinNoticeHoursBeforeForce" valueName="MinNoticeHoursBeforeForce" required="true" minValue="0" maxValue="168" />
+      </elements>
+    </policy>
+    <policy name="ActiveInputMinutes" class="Machine" displayName="$(string.ActiveInputMinutes)" explainText="$(string.ActiveInputMinutes_Help)" presentation="$(presentation.ActiveInputMinutes)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <elements>
+        <decimal id="ActiveInputMinutes" valueName="ActiveInputMinutes" required="true" minValue="0" maxValue="60" />
+      </elements>
+    </policy>
+    <policy name="BlockVendorRestarts" class="Machine" displayName="$(string.BlockVendorRestarts)" explainText="$(string.BlockVendorRestarts_Help)" key="Software\Policies\PatchVice\Smart" valueName="BlockVendorRestarts">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="WarnUpdateSourceConflicts" class="Machine" displayName="$(string.WarnUpdateSourceConflicts)" explainText="$(string.WarnUpdateSourceConflicts_Help)" key="Software\Policies\PatchVice\Smart" valueName="WarnUpdateSourceConflicts">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_2" />
       <enabledValue>
         <decimal value="1" />
       </enabledValue>

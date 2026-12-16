@@ -26,6 +26,19 @@ namespace PatchVice
         public int MinBatteryPercent = 30;
         // PatchVice never restarts the PC itself. With NoReboot an update that restarts the PC by itself is skipped.
         public bool NoReboot;
+        // A package that restarts or shuts down the PC by itself (Lenovo reboot type 1 or 4) may run although NoReboot is on.
+        // Smart updates set it only when nobody is signed in.
+        public bool AllowPackageReboot;
+        // Asked right before such a package runs (with AllowPackageReboot): false skips it. Null: AllowPackageReboot alone decides.
+        public Func<bool> PackageRebootOk;
+        // Stop vendor installers from restarting the PC: restart switches are taken out of the install command, and a restart that
+        // an installer starts anyway is stopped (see RestartWatch).
+        public bool BlockVendorRestarts;
+        // Makes the watch for one install; the Installer gives it what to do when a restart was stopped. Null: no watch.
+        public Func<Action<string>, RestartWatch> Watch;
+        // Asked right before a package whose script (.cmd or .bat) may restart the PC runs (BlockVendorRestarts on): true only in the
+        // restart window with nobody signed in, or when the only signed-in user chose "Restart now". Null: such a script is refused.
+        public Func<bool> ScriptRestartOk;
         // Policy DisableBiosUpdates.
         public bool DisableBiosUpdates;
         public bool IgnorePendingReboot;
@@ -218,8 +231,15 @@ namespace PatchVice
                     if (r.Failed.Contains(req))
                         return Finish(r, f, oc, InstallResult.Skipped, 0, "Not run: it needs " + req + ", which did not install.", false);
 
-            if (o.NoReboot && (u.Reboot == RebootBehavior.PackageReboots || u.Reboot == RebootBehavior.Shutdown))
+            if (o.NoReboot && !o.AllowPackageReboot && (u.Reboot == RebootBehavior.PackageReboots || u.Reboot == RebootBehavior.Shutdown))
                 return Finish(r, f, oc, InstallResult.Skipped, 0, "Not run: this package restarts the PC by itself and restarts are switched off.", false);
+            if (o.NoReboot && o.AllowPackageReboot && o.PackageRebootOk != null && (u.Reboot == RebootBehavior.PackageReboots || u.Reboot == RebootBehavior.Shutdown))
+            {
+                bool ok = false;
+                try { ok = o.PackageRebootOk(); }
+                catch (Exception) { ok = false; }
+                if (!ok) return Finish(r, f, oc, InstallResult.Skipped, 0, "Not run: this package restarts the PC by itself, and someone is signed in now.", false);
+            }
 
             bool bios = u.Kind == UpdateKind.Bios;
             // BIOS and firmware (TPM, ME, Thunderbolt) flash the hardware: both need power and a BitLocker suspend.
@@ -326,6 +346,12 @@ namespace PatchVice
                 }
 
                 string template = u.InstallCommand;
+                if (o.BlockVendorRestarts)
+                {
+                    List<string> changes = new List<string>();
+                    template = VendorRestartRules.Neutralize(template, u.Vendor, changes);
+                    if (changes.Count > 0) r.Log.Info("The install command was changed so the installer does not restart the PC: " + string.Join(", ", changes.ToArray()) + ".");
+                }
                 string pwdText = null;
                 string binText = null;
                 if (!string.IsNullOrEmpty(u.PasswordArgument))
@@ -341,10 +367,27 @@ namespace PatchVice
                     r.Log.Warn("A BIOS password was given, but this package cannot take one; it was not used.");
 
                 string cmd = InstallerRules.Substitute(template, file, dir, logPath, pwdText, binText);
+                // A script that restarts the PC (a .cmd or .bat wrapper with shutdown /r, or HpFirmwareUpdRec -r) is read before it runs.
+                bool packageRestarts = o.AllowPackageReboot && (u.Reboot == RebootBehavior.PackageReboots || u.Reboot == RebootBehavior.Shutdown);
+                bool scriptRestartAllowed = false;
+                if (o.BlockVendorRestarts && !packageRestarts)
+                {
+                    string refused = CheckScript(r, cmd, dir, o, out scriptRestartAllowed);
+                    if (refused != null) return Finish(r, f, oc, InstallResult.Failed, 0, refused, true);
+                }
                 string shown = InstallerRules.Substitute(template, file, dir, logPath, pwdText == null ? null : "****", binText);
                 Report(r, f, "Installing", 100, null);
                 // A running installer is never stopped by Cancel: a BIOS or firmware flash must not be cut off. The run stops after it.
-                ProcessResult pr = Execute(r, cmd, shown, dir, timeoutMs, CancellationToken.None);
+                ProcessResult pr;
+                // A package that restarts the PC by itself and was allowed to (nobody signed in) is not watched: its restart is the plan.
+                bool ownRestart = packageRestarts || scriptRestartAllowed;
+                RestartWatch watch = o.BlockVendorRestarts && o.Watch != null && !ownRestart ? o.Watch(delegate (string package) { RestartStopped(r, package); }) : null;
+                if (watch != null)
+                {
+                    string label = (u.Title ?? u.Id) + (string.IsNullOrEmpty(u.Version) ? "" : " " + u.Version);
+                    pr = watch.Around(label, delegate { return Execute(r, cmd, shown, dir, timeoutMs, CancellationToken.None); });
+                }
+                else pr = Execute(r, cmd, shown, dir, timeoutMs, CancellationToken.None);
                 if (pr.Cancelled) throw new OperationCanceledException();
                 if (!pr.Started) return Finish(r, f, oc, InstallResult.Failed, 0, "The installer could not start: " + pr.Error, true);
                 if (pr.TimedOut) return Finish(r, f, oc, InstallResult.Failed, 0, "The installer took longer than " + (timeoutMs / 60000) + " minutes and was stopped.", true);
@@ -374,6 +417,55 @@ namespace PatchVice
                 if (held != null) held.Dispose();
                 if (suspendedNow && !staged) ResumeBitLocker(r);
             }
+        }
+
+        // Null when the script of the command (if any) may run; else the reason it does not. allowed: the script restarts the PC and may.
+        string CheckScript(Run_ r, string cmd, string dir, InstallOptions o, out bool allowed)
+        {
+            allowed = false;
+            string script = VendorRestartRules.ScriptOf(cmd);
+            if (script == null) return null;
+            string path = Path.IsPathRooted(script) ? script : Path.Combine(dir, script);
+            string text;
+            try
+            {
+                if (!File.Exists(path)) return null;
+                FileInfo fi = new FileInfo(path);
+                if (fi.Length > 1024 * 1024) return VendorRestartRules.ScriptRestartMessage;
+                text = File.ReadAllText(path);
+            }
+            catch (Exception) { return VendorRestartRules.ScriptRestartMessage; }
+            if (!VendorRestartRules.ScriptMayRestart(text)) return null;
+            bool ok = false;
+            try { ok = o.ScriptRestartOk != null && o.ScriptRestartOk(); }
+            catch (Exception) { ok = false; }
+            if (!ok)
+            {
+                r.Log.Warn("The script " + Path.GetFileName(path) + " restarts the PC and is not run now.");
+                return VendorRestartRules.ScriptRestartMessage;
+            }
+            r.Log.Info("The script " + Path.GetFileName(path) + " may restart the PC. It runs now: nobody else is affected.");
+            allowed = true;
+            return null;
+        }
+
+        // The watch stopped a restart that an installer started: the log and the history say so.
+        void RestartStopped(Run_ r, string package)
+        {
+            string text = VendorRestartRules.StoppedText(package);
+            r.Log.Warn(text + ".");
+            if (history == null) return;
+            HistoryEntry e = new HistoryEntry();
+            e.Time = env.Now;
+            e.Computer = env.ComputerName;
+            e.Vendor = "";
+            e.Id = VendorRestartRules.HistoryId;
+            e.Title = text;
+            e.Kind = "smart";
+            e.Result = "Blocked";
+            e.Message = text + ". The PC restarts when the restart window or the deadline comes.";
+            e.LogFile = r.Log.FilePath;
+            history.Append(e);
         }
 
         void Plan(Run_ r, CatalogUpdate u, bool bios, string file, string dir)

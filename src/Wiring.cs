@@ -123,6 +123,9 @@ namespace PatchVice
             o.DisableBiosUpdates = Policy.DisableBiosUpdates;
             o.LogFolder = ProgramDataAcl.Logs;
             o.Prep = Prep(device);
+            o.BlockVendorRestarts = PcSettings.BlockVendorRestarts;
+            // A restart that the user asked for in this app (Restart now) is theirs: the watch does not stop it.
+            o.Watch = delegate (Action<string> stopped) { return RestartWatch.ForThisPc(delegate { return PcService.UserRestartAsked(DateTime.Now); }, stopped); };
             return o;
         }
 

@@ -330,11 +330,16 @@ namespace PatchVice.Tests
 
             DateTime now = D(2026, 12, 16, 17, 0);
             plan = SmartTestKit.Plan(s, new SmartState(), SmartTestKit.Sig(now), bios, rr, rb);
-            foreach (PlannedUpdate p in plan.Items) Is(p, SmartAction.InstallNow, WaitReason.None, "in the window " + p.Finding.Update.Id);
+            foreach (PlannedUpdate p in plan.Items)
+            {
+                // A package that restarts the PC itself waits while someone is signed in (see TestPackageThatRestartsItself).
+                if (p.Finding.Update.Id == "p") Is(p, SmartAction.Wait, WaitReason.RestartWindow, "in the window, signed in: " + p.Finding.Update.Id);
+                else Is(p, SmartAction.InstallNow, WaitReason.None, "in the window " + p.Finding.Update.Id);
+            }
             T.Check(plan.RestartDeadline == now.AddHours(48), "deadline is 48 hours later");
             T.Equal(NoticeLevel.RestartNeeded, plan.Notice, "restart needed notice");
-            T.Equal("Restart by Friday 18 Dec at 17:00 to finish 3 updates.", plan.NoticeText, "notice text");
-            T.Equal("3 updates install now.", plan.Summary, "summary in the window");
+            T.Equal("Restart by Friday 18 Dec at 17:00 to finish 2 updates.", plan.NoticeText, "notice text");
+            T.Equal("2 updates install now. 1 waits for the restart window on Wednesday 23 Dec at 17:00.", plan.Summary, "summary in the window");
             // Window day, before the start.
             Is(SmartTestKit.One(s, new SmartState(), SmartTestKit.Sig(D(2026, 12, 16, 16, 59)), bios), SmartAction.Wait, WaitReason.RestartWindow, "16:59");
         }
@@ -482,10 +487,19 @@ namespace PatchVice.Tests
             g.UserBusy = true;
             p = SmartTestKit.Plan(s, st, g);
             T.Check(!p.ForceRestart && p.Notice == NoticeLevel.DeadlineSoon, "busy at the deadline waits");
-            g = SmartTestKit.Sig(D(2026, 12, 19, 1, 19)); g.UserBusy = true;
-            T.Check(!SmartTestKit.Plan(s, st, g).ForceRestart, "busy inside the 8 hour grace");
+            T.Equal(72, s.DeadlineGraceHours, "the default grace is 72 hours");
             g = SmartTestKit.Sig(D(2026, 12, 19, 1, 20)); g.UserBusy = true;
-            T.Check(SmartTestKit.Plan(s, st, g).ForceRestart, "busy after the grace is forced");
+            T.Check(!SmartTestKit.Plan(s, st, g).ForceRestart, "a call still holds the restart 8 hours after the deadline");
+            g = SmartTestKit.Sig(D(2026, 12, 21, 17, 19)); g.UserBusy = true;
+            T.Check(!SmartTestKit.Plan(s, st, g).ForceRestart, "busy inside the 72 hour grace");
+            g = SmartTestKit.Sig(D(2026, 12, 21, 17, 21)); g.UserBusy = true;
+            T.Check(SmartTestKit.Plan(s, st, g).ForceRestart, "busy after 72 hours is forced");
+            // An administrator can lower it to 8 hours.
+            s.DeadlineGraceHours = 8;
+            g = SmartTestKit.Sig(D(2026, 12, 19, 1, 19)); g.UserBusy = true;
+            T.Check(!SmartTestKit.Plan(s, st, g).ForceRestart, "busy inside a lowered 8 hour grace");
+            g = SmartTestKit.Sig(D(2026, 12, 19, 1, 21)); g.UserBusy = true;
+            T.Check(SmartTestKit.Plan(s, st, g).ForceRestart, "busy after a lowered grace is forced");
             // No stored deadline: pending since + hours.
             st.RestartDeadline = null;
             p = SmartTestKit.Plan(s, st, SmartTestKit.Sig(D(2026, 12, 17, 9, 0)));
