@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="5AAC21CF-1753-42AD-8C70-A3ADFF6D1830" Name="PatchVice" Language="1033"
-           Version="1.0.0" Manufacturer="Daniel L. Baldissera"
+  <Product Id="A3767909-DD60-4E92-AD3F-D0E621EC4A68" Name="PatchVice" Language="1033"
+           Version="1.1.0" Manufacturer="Daniel L. Baldissera"
            UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
@@ -23,7 +23,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="PatchVice">
           <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
-            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.0.0.0">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.1.0.0">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>
@@ -36,6 +36,15 @@
       </Directory>
       <Directory Id="ProgramMenuFolder" />
     </Directory>
+
+    <!-- Smart updates: msiexec /i PatchVice.msi SMARTUPDATES=1 makes the scheduled tasks; removing PatchVice removes them. -->
+    <Property Id="SMARTUPDATES" Value="0" />
+    <CustomAction Id="SmartRegister" FileKey="PatchViceExe" ExeCommand="/register" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="SmartUnregister" FileKey="PatchViceExe" ExeCommand="/unregister" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="SmartUnregister" Sequence="3400">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="SmartRegister" Sequence="4001">SMARTUPDATES="1" AND NOT REMOVE</Custom>
+    </InstallExecuteSequence>
 
     <Feature Id="Main" Title="PatchVice" Level="1">
       <ComponentRef Id="PatchViceExe" />

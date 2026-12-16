@@ -145,6 +145,88 @@ Choose which kinds to handle (Drivers, Firmware, Vendor software, Docks, and BIO
 
 PatchVice has to be installed on the PCs, for example with the MSI as a Win32 app. Run both scripts as the system account, with the 64-bit PowerShell.
 
+## Smart updates
+
+![Smart updates: what waits and why, the next restart window and the health check](images/patchvice-smart.png)
+
+Smart updates let PatchVice keep this PC current by itself, without a restart every day. Updates that need no restart install when you are not disturbed. Updates that need a restart (a BIOS, firmware, some drivers) are collected and installed in one **restart window**, and you choose when to restart. After the restart PatchVice checks that no device stopped working, and holds an update that broke one. The rules are in [SMART-UPDATES.md](SMART-UPDATES.md).
+
+### Turn it on
+
+- **On this PC, without a policy.** Start PatchVice as administrator, open **Smart updates** and press **Turn on**. PatchVice makes its scheduled tasks and keeps your settings in `HKLM\SOFTWARE\PatchVice\SmartSettings`. **Run now** starts a run at once.
+- **By policy.** Import `PatchVice.admx` and set **Turn on Smart updates** in PatchVice > Smart updates. The page then shows the values read only. A policy always wins over the local settings.
+- **With the MSI.** `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn` makes the tasks. `PatchVice.exe /register` does the same.
+
+### Rings
+
+A ring says how long to wait after the vendor's release date. Put a few PCs in Pilot and Early, so a bad update shows up there before it reaches everyone.
+
+| Ring | Drivers | Firmware | BIOS | Software |
+|---|---|---|---|---|
+| Pilot | 0 | 0 | 0 | 0 |
+| Early | 3 | 7 | 14 | 3 |
+| Broad | 7 | 14 | 30 | 7 |
+
+The numbers are days. Each can be set by policy (`WaitDriverDays` and the others). `CriticalSkipsWait` lets critical updates go at once. `Hold` stops an update everywhere.
+
+### The restart window
+
+| Wish | Settings |
+|---|---|
+| Every Wednesday at 17:00 (the default) | Weekly, Wednesday, 17:00 |
+| Every day at 18:00 | Daily, 18:00 |
+| The second Wednesday of the month, the day after Patch Tuesday | Monthly, Wednesday, second, 17:00 (`RestartSchedule` Monthly, `MonthlyWeek` 2, `RestartDay` Wednesday, `RestartEveryDays` 28) |
+| The last Friday of the month at 06:30 | Monthly, Friday, last, 06:30 |
+
+PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. When Windows needs a restart anyway, the updates that need one are installed at once and share that restart.
+
+### What users see
+
+![The notice that asks for a restart](images/patchvice-notice.png)
+
+- A tray icon, and a small card when a restart is needed: **Restart now**, **Restart tonight** (22:00 unless changed) or **Remind me later**. The tray menu has the same choices and works with the keyboard (Windows+B, then the menu key).
+- A countdown of 15 minutes with a last **Restart now** when the deadline (48 hours after the install, by default) is near.
+- Nothing appears and nothing installs during a call, a presentation or a full-screen app. A restart never comes in a call or a presentation, unless the deadline is long past.
+- On a PC that several people are signed in to, anyone's choice applies to the PC.
+
+### Troubleshooting
+
+**Why does an update wait?** The Smart updates page lists each update with the reason. The reasons:
+
+| Reason on the page | Meaning |
+|---|---|
+| On hold | An administrator's `Hold`, or a hold on this PC after the health check found a problem |
+| Not part of Smart updates | The kind is not in the `Kinds` policy, or it is a BIOS and BIOS updates are off |
+| Optional | Optional updates are left out unless `IncludeOptional` is on |
+| Waiting period | The ring's wait after the release date is not over. The page shows the date |
+| Restart window | It needs a restart and waits for the next window |
+| Waits for a quiet moment | A driver that can blank the screen or drop a call waits until nobody is signed in, the session is locked or idle, or the window |
+| You are busy | A call, a presentation or a full-screen app |
+| Needs AC power | A BIOS or firmware update, or a battery under the limit |
+| Metered connection | The download is bigger than `MeteredMaxMB` |
+| Restart pending | A restart is already needed. It goes in the next window |
+| Needs a decision | PatchVice is not sure it fits this PC. Decide on the Updates page |
+| Failed, tries again | The install failed. It tries again after 1, 2 and 4 days, three times at most |
+
+**The restart did not happen.** Open the page: it shows the restart deadline. PatchVice does not restart in a call or a presentation, and it asks for an automatic restart at most once in 12 hours. A restart tonight that was missed by more than 60 minutes (the PC was asleep) is dropped, and you are asked again. Check that the task `\PatchVice\Smart updates notices` exists (`PatchVice.exe /smartstatus`) and that the icon is in the tray.
+
+**An update is held.** The health check found a device with a problem after the update and holds the update on this PC. Fix or remove the cause, then press **Release holds on this PC** under Health check (it names the held updates), or run `PatchVice.exe /smartreset holds` as administrator. The update is installed again when its turn comes.
+
+**Status values** (`HKLM\SOFTWARE\PatchVice\Smart`, also `status.json`):
+
+| Value | Meaning |
+|---|---|
+| `Enabled` | 1 when Smart updates are on |
+| `Ring`, `Schedule` | The ring and the restart schedule |
+| `Waiting`, `Installed`, `Held` | Updates that wait, were installed in the last run, and are held |
+| `RestartPending`, `RestartDeadline` | 1 when a restart is waiting, and by when |
+| `HealthProblems`, `LastHealthText` | Findings of the last 7 days whose update is still held on this PC, and the last one in words |
+| `LastRun`, `LastError`, `Summary` | When it ran, what went wrong, and a sentence of what it did |
+
+For many PCs, see [Roll out with Intune](SMART-UPDATES.md#roll-out-with-intune) and [Roll out with ConfigMgr](SMART-UPDATES.md#roll-out-with-configmgr). **Fleet > Smart updates** shows the status of every PC, and **Packages > Smart updates** makes the scripts and files.
+
+![Packages, Smart updates](images/patchvice-smart-rollout.png)
+
 ## Command palette and keyboard shortcuts
 
 **Ctrl+K** opens the command palette. Type to find a page, an action (scan, copy for ticket, save the report), a setting or a Help page, and press Enter. The search box in the top bar opens it too.
@@ -319,6 +401,8 @@ PatchVice turns the installer's exit code into a result and a sentence in Histor
 | 2 | Failed, or a wrong command line. Some failed and a restart is needed too: the text says so |
 | 3010 | Done, a restart is needed |
 | 4 | This PC is not supported (not a Dell, HP or Lenovo), or `/install` is switched off by `ReadOnly` |
+
+For the Smart updates switches: `/agent` gives 0 when done, 3010 when a restart is pending and 2 on an error. `/register`, `/unregister`, `/smartstatus` and `/smartreset holds` give 0, or 2 when they fail or are not started as administrator.
 
 ### The Intune sign-in fails
 

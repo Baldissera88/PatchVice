@@ -163,8 +163,9 @@ namespace PatchVice.Tests
             Dictionary<string, string> values = new Dictionary<string, string>();
             foreach (XmlNode p in admx.SelectNodes("//p:policy", na))
             {
-                T.Equal(@"Software\Policies\PatchVice", p.Attributes["key"].Value, "policy key of " + p.Attributes["name"].Value);
-                foreach (XmlNode v in p.SelectNodes("@valueName | .//p:text/@valueName", na)) values[v.Value] = p.Attributes["name"].Value;
+                string pk = p.Attributes["key"].Value;
+                T.Check(pk == @"Software\Policies\PatchVice" || pk == @"Software\Policies\PatchVice\Smart", "policy key of " + p.Attributes["name"].Value);
+                foreach (XmlNode v in p.SelectNodes("@valueName | .//@valueName", na)) values[v.Value] = p.Attributes["name"].Value;
                 string dn = Regex.Match(p.Attributes["displayName"].Value, @"\$\(string\.(.+)\)").Groups[1].Value;
                 string ex = Regex.Match(p.Attributes["explainText"].Value, @"\$\(string\.(.+)\)").Groups[1].Value;
                 T.Check(adml.SelectSingleNode("//p:string[@id='" + dn + "']", nl) != null, "ADML has " + dn);

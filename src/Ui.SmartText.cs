@@ -1,0 +1,155 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Text;
+
+    // The words of the Smart updates page, as plain functions so they can be tested.
+    public static class SmartPageText
+    {
+        public static readonly string[] WeekWords = { "First", "Second", "Third", "Fourth", "Last" };
+
+        public static string WeekWord(int week)
+        {
+            int w = Math.Max(1, Math.Min(5, week));
+            return WeekWords[w - 1];
+        }
+
+        static string Ordinal(int week)
+        {
+            switch (Math.Max(1, Math.Min(5, week)))
+            {
+                case 1: return "1st";
+                case 2: return "2nd";
+                case 3: return "3rd";
+                case 4: return "4th";
+                default: return "last";
+            }
+        }
+
+        // "Every day at 17:00", "Every Wednesday at 17:00", "The 2nd Wednesday of each month at 17:00".
+        public static string ScheduleLine(SmartSettings s)
+        {
+            string time = SmartText.Clock(s.RestartWindowStartMinutes);
+            if (s.Schedule == RestartSchedule.Daily) return "Every day at " + time;
+            if (s.Schedule == RestartSchedule.Monthly) return "The " + Ordinal(s.MonthlyWeek) + " " + s.RestartDay + " of each month at " + time;
+            return "Every " + s.RestartDay + " at " + time;
+        }
+
+        // The schedule and the next window: "Every Wednesday at 17:00 - next: Wednesday 23 Dec".
+        public static string NextWindowLine(SmartSettings s, DateTime? next, DateTime now)
+        {
+            string line = ScheduleLine(s);
+            if (next.HasValue)
+            {
+                string day = SmartText.Day(next.Value, now);
+                line += " \u2014 next: " + (day == "today" || day == "tomorrow" ? SmartText.At(next.Value, now) : day);
+            }
+            return line;
+        }
+
+        public static string ReasonLabel(WaitReason r)
+        {
+            switch (r)
+            {
+                case WaitReason.Held: return "On hold";
+                case WaitReason.KindNotIncluded: return "Not part of Smart updates";
+                case WaitReason.Optional: return "Optional";
+                case WaitReason.RingWait: return "Waiting period";
+                case WaitReason.RestartWindow: return "Restart window";
+                case WaitReason.Disruptive: return "Waits for a quiet moment";
+                case WaitReason.UserBusy: return "You are busy";
+                case WaitReason.Power: return "Needs AC power";
+                case WaitReason.Metered: return "Metered connection";
+                case WaitReason.RestartAlreadyPending: return "Restart pending";
+                case WaitReason.NotSure: return "Needs a decision";
+                case WaitReason.Failed: return "Failed, tries again";
+                default: return "Waiting";
+            }
+        }
+
+        public static int ReasonTone(WaitReason r)
+        {
+            switch (r)
+            {
+                case WaitReason.Held:
+                case WaitReason.Failed: return Chips.Bad;
+                case WaitReason.RestartWindow:
+                case WaitReason.RestartAlreadyPending:
+                case WaitReason.NotSure: return Chips.Warn;
+                case WaitReason.KindNotIncluded:
+                case WaitReason.Optional: return Chips.Neutral;
+                default: return Chips.Accent;
+            }
+        }
+
+        public static string KindLabel(UpdateKind k)
+        {
+            return k == UpdateKind.Bios ? "BIOS" : k.ToString();
+        }
+
+        // The items that wait, grouped by reason in the order of the enum. Installs now (None) are left out.
+        public static List<KeyValuePair<WaitReason, List<PlannedUpdate>>> Groups(SmartStatus st)
+        {
+            List<KeyValuePair<WaitReason, List<PlannedUpdate>>> g = new List<KeyValuePair<WaitReason, List<PlannedUpdate>>>();
+            if (st == null) return g;
+            foreach (WaitReason r in Enum.GetValues(typeof(WaitReason)))
+            {
+                if (r == WaitReason.None) continue;
+                List<PlannedUpdate> l = new List<PlannedUpdate>();
+                foreach (PlannedUpdate p in st.Items) if (p != null && p.Action == SmartAction.Wait && p.Reason == r) l.Add(p);
+                if (l.Count > 0) g.Add(new KeyValuePair<WaitReason, List<PlannedUpdate>>(r, l));
+            }
+            return g;
+        }
+
+        // The installs of the last 7 days that worked, newest first.
+        public static List<HistoryEntry> Recent(List<HistoryEntry> all, DateTime now)
+        {
+            List<HistoryEntry> l = new List<HistoryEntry>();
+            if (all == null) return l;
+            foreach (HistoryEntry e in all)
+                if (e != null && e.Time >= now.AddDays(-7) && e.Time <= now.AddMinutes(5) && (e.Result ?? "").StartsWith("Success", StringComparison.Ordinal)) l.Add(e);
+            l.Sort(delegate (HistoryEntry a, HistoryEntry b) { return b.Time.CompareTo(a.Time); });
+            return l;
+        }
+
+        public static string Headline(SmartSettings s, SmartStatus st)
+        {
+            if (s == null || !s.Enabled) return "Smart updates are off.";
+            return "Smart updates are on. Ring: " + s.Ring + ".";
+        }
+
+        public static string Detail(SmartSettings s, SmartStatus st, DateTime now)
+        {
+            if (s == null || !s.Enabled)
+                return "PatchVice installs nothing by itself. Turn Smart updates on to install drivers and BIOS updates in the background, with one restart window.";
+            if (st == null) return "No run yet. The first run is at the next daily time, or use Run now.";
+            string line = !string.IsNullOrEmpty(st.Summary) ? st.Summary : "Nothing to do.";
+            if (!string.IsNullOrEmpty(st.LastError)) line += " Last problem: " + st.LastError;
+            return line + " Last run " + SmartText.Day(st.WrittenAt, now) + " at " + SmartText.Clock(st.WrittenAt) + ".";
+        }
+
+        // A text for a support ticket.
+        public static string Ticket(SmartSettings s, SmartStatus st, DateTime now)
+        {
+            StringBuilder b = new StringBuilder();
+            b.AppendLine("PatchVice Smart updates on " + Environment.MachineName);
+            b.AppendLine(Headline(s, st));
+            if (s != null) b.AppendLine("Restart window: " + ScheduleLine(s) + (s.FromPolicy ? " (set by policy)" : ""));
+            if (st == null) { b.AppendLine("No status yet."); return b.ToString(); }
+            b.AppendLine("Status written: " + st.WrittenAt.ToString("yyyy-MM-dd HH:mm"));
+            if (!string.IsNullOrEmpty(st.Summary)) b.AppendLine(st.Summary);
+            if (st.RestartDeadline.HasValue) b.AppendLine("Restart needed before " + SmartText.At(st.RestartDeadline.Value, now));
+            if (st.NextWindowStart.HasValue) b.AppendLine("Next restart window: " + SmartText.At(st.NextWindowStart.Value, now));
+            foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in Groups(st))
+            {
+                b.AppendLine(ReasonLabel(g.Key) + ":");
+                foreach (PlannedUpdate p in g.Value) b.AppendLine("  " + p.Finding.Update.Title + " (" + KindLabel(p.Finding.Update.Kind) + ")");
+            }
+            foreach (HealthFinding h in st.Health) b.AppendLine("Health: " + h.Text);
+            if (!string.IsNullOrEmpty(st.LastError)) b.AppendLine("Last problem: " + st.LastError);
+            return b.ToString();
+        }
+    }
+}

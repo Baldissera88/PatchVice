@@ -1,0 +1,525 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.Windows.Forms;
+
+    // Smart updates: what waits and why, the restart window, the pending restart, the health check and the settings.
+    // The agent (PatchVice.exe /agent) does the work; this page reads its status and edits the local settings.
+    public sealed class SmartPage : PcPage
+    {
+        static readonly DayOfWeek[] Days = { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+
+        readonly PcColumn col = new PcColumn();
+        readonly NoticeBar policyBar, adminBar;
+        readonly StatusCard status = new StatusCard();
+        readonly SmartInfoCard pending = new SmartInfoCard("Restart pending");
+        readonly SmartInfoCard window = new SmartInfoCard("Next restart window");
+        readonly SmartListCard waits = new SmartListCard("What waits and why");
+        readonly SmartListCard recent = new SmartListCard("Installed recently");
+        readonly SmartListCard health = new SmartListCard("Health check");
+        readonly SectionTitle settingsTitle = new SectionTitle("Settings");
+        readonly SmartNoticePreview preview = new SmartNoticePreview();
+        readonly ActionCard actions = new ActionCard("Actions");
+        readonly FlatButton turnOn, runNow, logFolder, ticket, restartNow, releaseHolds;
+
+        readonly FluentToggle enabledToggle = new FluentToggle();
+        readonly FluentToggle optionalToggle = new FluentToggle();
+        readonly FluentToggle biosToggle = new FluentToggle();
+        readonly Segmented ring = new Segmented("Pilot", "Early", "Broad");
+        readonly Segmented schedule = new Segmented("Daily", "Weekly", "Monthly");
+        readonly ComboBox dayBox = new ComboBox();
+        readonly ComboBox weekBox = new ComboBox();
+        readonly ComboBox timeBox = new ComboBox();
+        readonly NumericUpDown deadlineBox = LocalUi.Number(4, 336, 48, 80);
+        readonly SettingRow rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios;
+
+        SmartSettings settings = new SmartSettings();
+        SmartStatus smart;
+        List<HistoryEntry> history = new List<HistoryEntry>();
+        bool loading;
+        bool loaded;
+        List<string> heldNames = new List<string>();
+
+        public override string Id { get { return PageIds.Smart; } }
+        public override string Title { get { return "Smart updates"; } }
+        public override string Hint { get { return "Drivers and BIOS kept current by themselves, with one restart window. What waits, and why."; } }
+
+        public SmartPage()
+        {
+            policyBar = new NoticeBar("Set by your administrator. The values below are read only.", Chips.Accent, Glyph.Shield, null, null);
+            adminBar = new NoticeBar("Changing Smart updates needs administrator rights. You can read everything here as you are.", Chips.Warn, Glyph.Shield, "Restart as administrator", delegate
+            {
+                string err = PcService.RestartAsAdmin();
+                if (err != null) ShowResult(ResultKind.Failed, err, "");
+                else if (Host != null && Host.ActivePageId != null) Application.Exit();
+            });
+            policyBar.Visible = false;
+            adminBar.Visible = false;
+
+            turnOn = LocalUi.Head("Turn on", Glyph.Live, true, delegate { enabledToggle.On = true; });
+            turnOn.AccessibleName = "Turn Smart updates on";
+            runNow = LocalUi.Head("Run now", Glyph.Reload, false, delegate { RunNow(); });
+            runNow.AccessibleName = "Run Smart updates now";
+            status.AddButton(turnOn);
+            status.AddButton(runNow);
+
+            restartNow = LocalUi.Head("Restart now", Glyph.Reload, true, delegate { AskRestart(); });
+            pending.Chip = "Restart needed";
+            pending.ChipTone = Chips.Warn;
+            pending.AddButton(restartNow);
+
+            releaseHolds = LocalUi.Head("Release holds on this PC", Glyph.Reload, false, delegate { AskReleaseHolds(); });
+            releaseHolds.AccessibleName = "Release holds on this PC";
+            releaseHolds.Visible = false;
+            health.AddButton(releaseHolds);
+            logFolder = LocalUi.Head("Open log folder", Glyph.Folder, false, delegate { OpenLogFolder(); });
+            ticket = LocalUi.Head("Copy status for ticket", Glyph.Copy, false, delegate { CopyStatus(); });
+            actions.Add(logFolder);
+            actions.Add(ticket);
+
+            waits.Empty = "Nothing waits. Everything that fits this PC is installed.";
+            recent.Empty = "Nothing was installed in the last 7 days.";
+            health.Empty = "No problems found after the last updates.";
+
+            rowEnabled = Row(Glyph.Live, "Smart updates", "Install drivers, firmware and BIOS in the background, with one restart window.", enabledToggle);
+            rowRing = Row(Glyph.Pin, "Ring", "How long to wait after the vendor's release. Pilot: no wait. Early: days to weeks. Broad: the longest.", ring);
+            rowSchedule = Row(Glyph.Watch, "Restart window", "How often updates that need a restart are installed.", schedule);
+            Fill(dayBox, new string[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 150);
+            rowDay = Row(Glyph.Events, "Restart day", "The day of the restart window.", dayBox);
+            Fill(weekBox, SmartPageText.WeekWords, 150);
+            rowWeek = Row(Glyph.Events, "Which one in the month", "The 2nd Wednesday is the day after Patch Tuesday.", weekBox);
+            List<string> times = new List<string>();
+            for (int m = 0; m < 24 * 60; m += 30) times.Add(SmartText.Clock(m));
+            Fill(timeBox, times.ToArray(), 100);
+            rowTime = Row(Glyph.Watch, "Starts at", "The window opens at this time and stays open for the rest of the day.", timeBox);
+            rowDeadline = Row(Glyph.Warning, "Restart deadline", "Hours after the install until Windows restarts by itself, after a countdown.", deadlineBox);
+            rowOptional = Row(Glyph.Plus, "Include optional updates", "Optional updates are left out by default.", optionalToggle);
+            rowBios = Row(Glyph.Server, "BIOS updates", "Install BIOS updates in the restart window, on AC power only.", biosToggle);
+
+            enabledToggle.Changed += delegate { Apply(true); };
+            optionalToggle.Changed += delegate { Apply(false); };
+            biosToggle.Changed += delegate { Apply(false); };
+            ring.Changed += delegate { Apply(false); };
+            schedule.Changed += delegate { Apply(false); };
+            dayBox.SelectedIndexChanged += delegate { Apply(false); };
+            weekBox.SelectedIndexChanged += delegate { Apply(false); };
+            timeBox.SelectedIndexChanged += delegate { Apply(false); };
+            deadlineBox.ValueChanged += delegate { Apply(false); };
+
+            col.Add(policyBar);
+            col.Add(adminBar);
+            col.Add(status);
+            col.Add(preview);
+            col.Add(pending);
+            col.Add(window);
+            col.Add(waits);
+            col.Add(recent);
+            col.Add(health);
+            col.Add(settingsTitle);
+            col.Add(rowEnabled);
+            col.Add(rowRing);
+            col.Add(rowSchedule);
+            col.Add(rowDay);
+            col.Add(rowWeek);
+            col.Add(rowTime);
+            col.Add(rowDeadline);
+            col.Add(rowOptional);
+            col.Add(rowBios);
+            col.Add(actions);
+            preview.Visible = false;
+            Body.Controls.Add(col);
+        }
+
+        static SettingRow Row(Glyph glyph, string title, string desc, Control accessory)
+        {
+            SettingRow r = new SettingRow(glyph, title, desc, accessory);
+            accessory.AccessibleName = title;
+            return r;
+        }
+
+        static void Fill(ComboBox c, string[] items, int width)
+        {
+            c.DropDownStyle = ComboBoxStyle.DropDownList;
+            c.Items.AddRange(items);
+            c.Width = Dpi.S(width);
+            c.FlatStyle = FlatStyle.Flat;
+        }
+
+        // ---------- data ----------
+
+        public override void Activate(ShellContext ctx, string state)
+        {
+            base.Activate(ctx, state);
+            Reload();
+        }
+
+        public override void RefreshPage()
+        {
+            Reload();
+        }
+
+        public override void FocusFirst()
+        {
+            runNow.Focus();
+        }
+
+        // The data the page shows, from the PC or from DemoSmart. Tests call this after setting Source.
+        public void Reload()
+        {
+            DateTime now = DateTime.Now;
+            if (Demo)
+            {
+                settings = DemoSmart.Settings();
+                smart = DemoSmart.Status(now);
+                history = DemoSmart.History(now);
+            }
+            else
+            {
+                try { settings = SmartSettingsReader.Read() ?? new SmartSettings(); }
+                catch (Exception) { settings = new SmartSettings(); }
+                smart = SmartNotifyIo.LoadStatus(SmartPaths.StatusFile);
+                history = PcService.ReadHistory(200);
+            }
+            loaded = true;
+            ShowAll(now);
+        }
+
+        bool Editable { get { return !settings.FromPolicy && Wiring.IsAdmin && !Policy.ReadOnly; } }
+
+        public SmartStatus Status { get { return smart; } }
+        public SmartSettings Current { get { return settings; } }
+        public bool IsEditable { get { return Editable; } }
+        public SmartInfoCard PendingCard { get { return pending; } }
+        public SmartInfoCard WindowCard { get { return window; } }
+        public SmartListCard WaitCard { get { return waits; } }
+        public SmartListCard RecentCard { get { return recent; } }
+        public SmartListCard HealthCard { get { return health; } }
+        public StatusCard HeaderCard { get { return status; } }
+        public FlatButton ReleaseHoldsButton { get { return releaseHolds; } }
+        public List<string> HeldUpdates { get { return heldNames; } }
+
+        void ShowAll(DateTime now)
+        {
+            loading = true;
+            try
+            {
+                bool on = settings.Enabled;
+                status.Set(new StatusLine
+                {
+                    Tone = on ? StatusTone.Good : StatusTone.Info,
+                    Headline = SmartPageText.Headline(settings, smart),
+                    Detail = SmartPageText.Detail(settings, smart, now)
+                }, "");
+                turnOn.Visible = !on && Editable;
+                runNow.Visible = on;
+                runNow.Enabled = on;
+                policyBar.Visible = settings.FromPolicy;
+                adminBar.Visible = !settings.FromPolicy && !Wiring.IsAdmin;
+
+                bool restart = smart != null && smart.Enabled && (smart.Notice == NoticeLevel.RestartNeeded || smart.Notice == NoticeLevel.DeadlineSoon || smart.Notice == NoticeLevel.Countdown);
+                pending.Visible = restart;
+                if (restart)
+                {
+                    List<SmartLine> lines = new List<SmartLine>();
+                    if (smart.RestartDeadline.HasValue) lines.Add(new SmartLine("Restart before " + SmartText.At(smart.RestartDeadline.Value, now), SmartLineStyle.Strong));
+                    if (!string.IsNullOrEmpty(smart.NoticeText)) lines.Add(new SmartLine(smart.NoticeText, SmartLineStyle.Normal));
+                    lines.Add(new SmartLine("Windows restarts by itself at the deadline, after a countdown, but never during a call or a presentation.", SmartLineStyle.Muted));
+                    pending.SetLines(lines.ToArray());
+                }
+
+                window.Chip = settings.FromPolicy ? "Set by your administrator" : null;
+                window.ChipTone = Chips.Accent;
+                DateTime? next = smart != null ? smart.NextWindowStart : null;
+                List<SmartLine> wl = new List<SmartLine>();
+                wl.Add(new SmartLine(SmartPageText.NextWindowLine(settings, next, now), SmartLineStyle.Strong));
+                wl.Add(new SmartLine("It rides along with Windows' restart when one is due, so the PC is not restarted twice.", SmartLineStyle.Muted));
+                wl.Add(new SmartLine("At most one restart by PatchVice every " + SmartText.Count(settings.RestartEveryDays, "day") + ".", SmartLineStyle.Muted));
+                window.SetLines(wl.ToArray());
+
+                waits.SetRows(WaitRows(now));
+                recent.SetRows(RecentRows());
+                health.SetRows(HealthRows());
+                heldNames = HeldNow();
+                releaseHolds.Visible = Wiring.IsAdmin && heldNames.Count > 0;
+                if (smart == null) health.Empty = "No check yet.";
+                else health.Empty = settings.HealthCheck ? "No problems found after the last updates." : "The health check is off.";
+
+                enabledToggle.SetSilently(settings.Enabled);
+                optionalToggle.SetSilently(settings.IncludeOptional);
+                biosToggle.SetSilently(settings.AllowBios);
+                ring.SetSilently((int)settings.Ring);
+                schedule.SetSilently((int)settings.Schedule);
+                dayBox.SelectedIndex = Array.IndexOf(Days, settings.RestartDay);
+                weekBox.SelectedIndex = Math.Max(0, Math.Min(4, settings.MonthlyWeek - 1));
+                string time = SmartText.Clock(settings.RestartWindowStartMinutes);
+                if (!timeBox.Items.Contains(time)) timeBox.Items.Add(time);
+                timeBox.SelectedItem = time;
+                deadlineBox.Value = Math.Max(deadlineBox.Minimum, Math.Min(deadlineBox.Maximum, settings.RestartDeadlineHours));
+                rowDay.Visible = settings.Schedule != RestartSchedule.Daily;
+                rowWeek.Visible = settings.Schedule == RestartSchedule.Monthly;
+                bool edit = Editable;
+                foreach (Control c in new Control[] { enabledToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
+                foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios }) r.Dim = !edit;
+                ticket.Enabled = true;
+            }
+            finally { loading = false; }
+            col.Place();
+        }
+
+        List<SmartRow> WaitRows(DateTime now)
+        {
+            List<SmartRow> rows = new List<SmartRow>();
+            foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in SmartPageText.Groups(smart))
+            {
+                SmartRow h = new SmartRow();
+                h.Header = true;
+                h.Chip = SmartPageText.ReasonLabel(g.Key);
+                h.ChipTone = SmartPageText.ReasonTone(g.Key);
+                h.Primary = SmartText.Count(g.Value.Count, "update");
+                rows.Add(h);
+                int shown = 0;
+                foreach (PlannedUpdate p in g.Value)
+                {
+                    if (shown++ >= 6) break;
+                    SmartRow r = new SmartRow();
+                    r.Primary = p.Finding.Update.Title;
+                    r.Chip = SmartPageText.KindLabel(p.Finding.Update.Kind);
+                    r.Secondary = p.Text;
+                    if (p.NotBefore.HasValue) r.Right = "from " + p.NotBefore.Value.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
+                    rows.Add(r);
+                }
+                if (g.Value.Count > 6)
+                {
+                    SmartRow more = new SmartRow();
+                    more.Primary = "and " + (g.Value.Count - 6) + " more";
+                    rows.Add(more);
+                }
+            }
+            return rows;
+        }
+
+        List<SmartRow> RecentRows()
+        {
+            List<SmartRow> rows = new List<SmartRow>();
+            int n = 0;
+            foreach (HistoryEntry e in SmartPageText.Recent(history, DateTime.Now))
+            {
+                if (n++ >= 8) break;
+                SmartRow r = new SmartRow();
+                r.Primary = e.Title;
+                r.Chip = e.Kind;
+                r.Right = e.Time.ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                if (e.Result == "SuccessReboot") r.Secondary = "Finishes with a restart.";
+                rows.Add(r);
+            }
+            return rows;
+        }
+
+        List<SmartRow> HealthRows()
+        {
+            List<SmartRow> rows = new List<SmartRow>();
+            if (smart == null) return rows;
+            foreach (HealthFinding h in smart.Health)
+            {
+                SmartRow r = new SmartRow();
+                r.Primary = h.Device != null && !string.IsNullOrEmpty(h.Device.Name) ? h.Device.Name : "A device";
+                r.Chip = "Held on this PC";
+                r.ChipTone = Chips.Warn;
+                r.Secondary = h.Text;
+                rows.Add(r);
+            }
+            return rows;
+        }
+
+        // ---------- settings ----------
+
+        // The controls into the settings, saved. A change of the on/off switch also makes or removes the tasks.
+        void Apply(bool enabledChanged)
+        {
+            if (loading || !loaded || !Editable) return;
+            bool was = settings.Enabled;
+            settings.Enabled = enabledToggle.On;
+            settings.IncludeOptional = optionalToggle.On;
+            settings.AllowBios = biosToggle.On;
+            Ring r = (Ring)ring.Selected;
+            if (r != settings.Ring)
+            {
+                settings.Ring = r;
+                int[] d = SmartSettingsReader.RingDays(r);
+                settings.WaitDays[UpdateKind.Driver] = d[0];
+                settings.WaitDays[UpdateKind.Firmware] = d[1];
+                settings.WaitDays[UpdateKind.Dock] = d[0];
+                settings.WaitDays[UpdateKind.Bios] = d[2];
+                settings.WaitDays[UpdateKind.Software] = d[3];
+                settings.WaitDays[UpdateKind.Other] = d[3];
+            }
+            RestartSchedule sc = (RestartSchedule)schedule.Selected;
+            if (sc != settings.Schedule)
+            {
+                settings.Schedule = sc;
+                settings.RestartEveryDays = SmartSettingsReader.DefaultEveryDays(sc);
+            }
+            if (dayBox.SelectedIndex >= 0) settings.RestartDay = Days[dayBox.SelectedIndex];
+            if (weekBox.SelectedIndex >= 0) settings.MonthlyWeek = weekBox.SelectedIndex + 1;
+            if (timeBox.SelectedItem != null) settings.RestartWindowStartMinutes = ParseClock((string)timeBox.SelectedItem);
+            settings.RestartDeadlineHours = (int)deadlineBox.Value;
+            if (!Demo)
+            {
+                try { SmartSettingsReader.Write(settings); }
+                catch (Exception ex) { ShowFailed("Saving the Smart updates settings", ex); return; }
+            }
+            else Log("Demo: the settings are not saved.");
+            rowDay.Visible = settings.Schedule != RestartSchedule.Daily;
+            rowWeek.Visible = settings.Schedule == RestartSchedule.Monthly;
+            DateTime now = DateTime.Now;
+            window.SetLines(new SmartLine(SmartPageText.NextWindowLine(settings, smart != null ? smart.NextWindowStart : null, now), SmartLineStyle.Strong),
+                new SmartLine("It rides along with Windows' restart when one is due, so the PC is not restarted twice.", SmartLineStyle.Muted),
+                new SmartLine("At most one restart by PatchVice every " + SmartText.Count(settings.RestartEveryDays, "day") + ".", SmartLineStyle.Muted));
+            col.Place();
+            if (enabledChanged && was != settings.Enabled) ChangeTasks(settings.Enabled);
+            else if (!loading) ShowAll(now);
+        }
+
+        static int ParseClock(string s)
+        {
+            int h, m;
+            string[] p = (s ?? "").Split(':');
+            if (p.Length == 2 && int.TryParse(p[0], out h) && int.TryParse(p[1], out m) && h >= 0 && h < 24 && m >= 0 && m < 60) return h * 60 + m;
+            return 17 * 60;
+        }
+
+        void ChangeTasks(bool on)
+        {
+            if (Demo) { Log("Demo: no task is " + (on ? "created." : "removed.")); ShowAll(DateTime.Now); return; }
+            string err = null;
+            Run(on ? "Turning Smart updates on" : "Turning Smart updates off", delegate ()
+            {
+                err = on ? SmartTasks.ForThisPc().Register() : SmartTasks.ForThisPc().Unregister();
+            }, delegate
+            {
+                if (err != null) ShowResult(ResultKind.Failed, "The scheduled tasks could not be " + (on ? "created." : "removed."), err);
+                else ShowDone(on ? "Smart updates are on." : "Smart updates are off.", on ? "The first run is at the next daily time. Use Run now to start it." : "The scheduled tasks are removed.");
+                ShowAll(DateTime.Now);
+            });
+        }
+
+        // ---------- actions ----------
+
+        void RunNow()
+        {
+            if (Demo) { Log("Demo: Smart updates would start now."); ShowResult(ResultKind.Info, "Demo: nothing is started.", ""); return; }
+            if (!Wiring.IsAdmin)
+            {
+                ShowResult(ResultKind.Info, "Starting a run needs administrator rights.", "Open PatchVice as administrator, or wait for the daily run.");
+                return;
+            }
+            string err = null;
+            Run("Starting Smart updates", delegate ()
+            {
+                try
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo(PatchProcessRules.ResolveSystemTool("schtasks.exe"), "/run /tn \"" + SmartTasks.AgentName + "\"");
+                    psi.UseShellExecute = false;
+                    psi.CreateNoWindow = true;
+                    using (Process p = Process.Start(psi))
+                    {
+                        p.WaitForExit(15000);
+                        if (p.HasExited && p.ExitCode != 0) err = "The task did not start. Turn Smart updates off and on to create it again.";
+                    }
+                }
+                catch (Exception ex) { err = ex.Message; }
+            }, delegate
+            {
+                if (err != null) ShowResult(ResultKind.Failed, "Smart updates could not be started.", err);
+                else ShowDone("Smart updates started.", "It runs in the background. Refresh this page in a few minutes.");
+            });
+        }
+
+        // The updates held on this PC: from the state file (administrators can read it), or from the findings in the demo.
+        List<string> HeldNow()
+        {
+            if (Demo)
+            {
+                List<string> l = new List<string>();
+                if (smart != null) foreach (HealthFinding h in smart.Health) if (h.Update != null && !string.IsNullOrEmpty(h.Update.Title)) l.Add(h.Update.Title);
+                return l;
+            }
+            if (!Wiring.IsAdmin) return new List<string>();
+            try
+            {
+                string w;
+                return SmartReset.HeldNames(SmartStateStore.Load(SmartPaths.StateFile, out w));
+            }
+            catch (Exception) { return new List<string>(); }
+        }
+
+        void AskReleaseHolds()
+        {
+            if (heldNames.Count == 0) return;
+            string text = "PatchVice will install these updates again when their turn comes:\r\n\r\n  " + string.Join("\r\n  ", heldNames.ToArray()) +
+                "\r\n\r\nThey were held because the health check found a problem after they were installed. Release them only when the problem is fixed.";
+            if (Dlg.Choose(FindForm(), "Release holds on this PC?", text, "Release", "Cancel") != 0) return;
+            if (Demo) { Log("Demo: no hold is released."); ShowResult(ResultKind.Info, "Demo: nothing is changed.", ""); return; }
+            string err = null;
+            List<string> done = null;
+            Run("Releasing holds", delegate ()
+            {
+                err = SmartReset.ReleaseHoldsOnThisPc(out done);
+            }, delegate
+            {
+                if (err != null) ShowResult(ResultKind.Failed, "The holds could not be released.", err);
+                else ShowDone("The holds are released.", SmartReset.Describe(done));
+                Reload();
+            });
+        }
+
+        void CopyStatus()
+        {
+            string text = SmartPageText.Ticket(settings, smart, DateTime.Now);
+            if (Menus.Copy(text)) { Log("Copied the Smart updates status for a ticket."); if (Host != null) Host.Note("Copied for the ticket."); }
+        }
+
+        void AskRestart()
+        {
+            if (Dlg.Choose(FindForm(), "Restart this PC?", "Windows will restart in 30 seconds. Save your work first.", "Restart now", "Not now") != 0) return;
+            string err = PcService.RestartWindows();
+            if (err != null) { ShowResult(ResultKind.Failed, err, ""); return; }
+            ShowResult(ResultKind.Info, "Windows will restart in 30 seconds.", "Save your work.", new ResultAction("Stop the restart", Glyph.Stop, delegate
+            {
+                string e2 = PcService.AbortRestart();
+                if (e2 != null) ShowResult(ResultKind.Failed, e2, "");
+                else ShowResult(ResultKind.Info, "The restart was stopped.", "");
+            }));
+        }
+
+        public override List<PageCommand> Commands()
+        {
+            List<PageCommand> l = new List<PageCommand>();
+            l.Add(new PageCommand("Run Smart updates now", "Starts the background run", delegate { RunNow(); }));
+            l.Add(new PageCommand("Copy the Smart updates status", "A short text for a ticket", delegate { CopyStatus(); }));
+            l.Add(new PageCommand("Open the log folder", "The logs of the installs", delegate { OpenLogFolder(); }));
+            return l;
+        }
+
+        // --select notice-restart, notice-deadline, notice-countdown, notice-info, notice-confirm: the card of a notice on a made-up desktop.
+        public override void Shot(ShotRequest r)
+        {
+            Reload();
+            string sel = r != null ? r.Select : null;
+            if (sel == null || !sel.StartsWith("notice", StringComparison.Ordinal)) return;
+            string kind = sel.Length > 7 ? sel.Substring(7) : "restart";
+            bool confirm = kind == "confirm";
+            if (confirm) kind = "restart";
+            DateTime now = DateTime.Now;
+            foreach (Control c in new Control[] { policyBar, adminBar, status, pending, window, waits, recent, health, settingsTitle, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, actions })
+                c.Visible = false;
+            preview.View.Clock = delegate { return now; };
+            preview.View.SetModel(DemoSmart.Notice(kind, now));
+            if (confirm) preview.View.ShowConfirm();
+            preview.Visible = true;
+            col.Place();
+        }
+    }
+}

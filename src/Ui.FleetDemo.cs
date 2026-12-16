@@ -24,7 +24,7 @@ namespace PatchVice
             profiles = DemoFleet.Profiles();
         }
 
-        // --select: models (default), approvals, automatic (the automatic profile), busy (a read at 340 of 1,200), signedout.
+        // --select: models (default), smart (the Smart updates tab), approvals, automatic (the automatic profile), busy (a read at 340 of 1,200), signedout.
         public override void Shot(ShotRequest r)
         {
             string sel = r == null ? null : r.Select;
@@ -50,6 +50,7 @@ namespace PatchVice
                 ApplyMarks();
                 FillAll();
             }
+            if (sel == "smart") { ShotSmart(); return; }
             if (sel == "approvals" || sel == "automatic" || sel == "approve")
             {
                 tabs.Selected = 1;

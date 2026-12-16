@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "scan", "install", "detect", "help", "?", "h" };
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset" };
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)
@@ -29,12 +29,22 @@ namespace PatchVice
         }
 
         // Runs the command and returns the exit code (see PatchCli).
+        // /notify: the tray and notices of Smart updates in the user's session (no console).
+        static bool IsNotify(string[] args)
+        {
+            if (args == null || args.Length == 0) return false;
+            string a = (args[0] ?? "").Trim().TrimStart('-', '/').ToLowerInvariant();
+            return a == "notify";
+        }
+
         public static int Run(string[] args)
         {
+            if (IsNotify(args)) return SmartNotify.Run(args);
             try { AttachConsole(-1); }
             catch (Exception) { }
             Reopen();
             CliDeps deps = Wiring.NewCliDeps();
+            deps.Smart = delegate (CliMode m) { return SmartCli.Run(m, Say); };
             CliArgs parsed = PatchCli.Parse(args);
             if (parsed.Error == null && parsed.Mode == CliMode.Install && !Wiring.IsAdmin)
             {

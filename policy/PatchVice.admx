@@ -8,10 +8,14 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_PatchVice_1_0" displayName="$(string.SUPPORTED_PatchVice_1_0)" />
+      <definition name="SUPPORTED_PatchVice_1_1" displayName="$(string.SUPPORTED_PatchVice_1_1)" />
     </definitions>
   </supportedOn>
   <categories>
     <category name="PatchVice" displayName="$(string.PatchVice)" />
+    <category name="PatchViceSmart" displayName="$(string.PatchViceSmart)">
+      <parentCategory ref="PatchVice" />
+    </category>
   </categories>
   <policies>
     <policy name="DisableUpdateCheck" class="Machine" displayName="$(string.DisableUpdateCheck)" explainText="$(string.DisableUpdateCheck_Help)" key="Software\Policies\PatchVice" valueName="DisableUpdateCheck">
@@ -115,6 +119,276 @@
       <elements>
         <text id="LenovoCatalogUrl" valueName="LenovoCatalogUrl" required="true" />
       </elements>
+    </policy>
+    <policy name="SmartUpdates" class="Machine" displayName="$(string.SmartUpdates)" explainText="$(string.SmartUpdates_Help)" key="Software\Policies\PatchVice\Smart" valueName="SmartUpdates">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="Ring" class="Machine" displayName="$(string.Ring)" explainText="$(string.Ring_Help)" presentation="$(presentation.Ring)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <enum id="Ring" valueName="Ring" required="true">
+          <item displayName="$(string.Ring_Pilot)">
+            <value>
+              <string>Pilot</string>
+            </value>
+          </item>
+          <item displayName="$(string.Ring_Early)">
+            <value>
+              <string>Early</string>
+            </value>
+          </item>
+          <item displayName="$(string.Ring_Broad)">
+            <value>
+              <string>Broad</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="WaitDriverDays" class="Machine" displayName="$(string.WaitDriverDays)" explainText="$(string.WaitDriverDays_Help)" presentation="$(presentation.WaitDriverDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="WaitDriverDays" valueName="WaitDriverDays" required="true" minValue="0" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="WaitFirmwareDays" class="Machine" displayName="$(string.WaitFirmwareDays)" explainText="$(string.WaitFirmwareDays_Help)" presentation="$(presentation.WaitFirmwareDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="WaitFirmwareDays" valueName="WaitFirmwareDays" required="true" minValue="0" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="WaitBiosDays" class="Machine" displayName="$(string.WaitBiosDays)" explainText="$(string.WaitBiosDays_Help)" presentation="$(presentation.WaitBiosDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="WaitBiosDays" valueName="WaitBiosDays" required="true" minValue="0" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="WaitSoftwareDays" class="Machine" displayName="$(string.WaitSoftwareDays)" explainText="$(string.WaitSoftwareDays_Help)" presentation="$(presentation.WaitSoftwareDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="WaitSoftwareDays" valueName="WaitSoftwareDays" required="true" minValue="0" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="CriticalSkipsWait" class="Machine" displayName="$(string.CriticalSkipsWait)" explainText="$(string.CriticalSkipsWait_Help)" key="Software\Policies\PatchVice\Smart" valueName="CriticalSkipsWait">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="Hold" class="Machine" displayName="$(string.Hold)" explainText="$(string.Hold_Help)" presentation="$(presentation.Hold)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <multiText id="Hold" valueName="Hold" />
+      </elements>
+    </policy>
+    <policy name="Kinds" class="Machine" displayName="$(string.Kinds)" explainText="$(string.Kinds_Help)" presentation="$(presentation.Kinds)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <text id="Kinds" valueName="Kinds" required="true" />
+      </elements>
+    </policy>
+    <policy name="IncludeOptional" class="Machine" displayName="$(string.IncludeOptional)" explainText="$(string.IncludeOptional_Help)" key="Software\Policies\PatchVice\Smart" valueName="IncludeOptional">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="RestartSchedule" class="Machine" displayName="$(string.RestartSchedule)" explainText="$(string.RestartSchedule_Help)" presentation="$(presentation.RestartSchedule)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <enum id="RestartSchedule" valueName="RestartSchedule" required="true">
+          <item displayName="$(string.RestartSchedule_Daily)">
+            <value>
+              <string>Daily</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartSchedule_Weekly)">
+            <value>
+              <string>Weekly</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartSchedule_Monthly)">
+            <value>
+              <string>Monthly</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="MonthlyWeek" class="Machine" displayName="$(string.MonthlyWeek)" explainText="$(string.MonthlyWeek_Help)" presentation="$(presentation.MonthlyWeek)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <enum id="MonthlyWeek" valueName="MonthlyWeek" required="true">
+          <item displayName="$(string.MonthlyWeek_First)">
+            <value>
+              <decimal value="1" />
+            </value>
+          </item>
+          <item displayName="$(string.MonthlyWeek_Second)">
+            <value>
+              <decimal value="2" />
+            </value>
+          </item>
+          <item displayName="$(string.MonthlyWeek_Third)">
+            <value>
+              <decimal value="3" />
+            </value>
+          </item>
+          <item displayName="$(string.MonthlyWeek_Fourth)">
+            <value>
+              <decimal value="4" />
+            </value>
+          </item>
+          <item displayName="$(string.MonthlyWeek_Last)">
+            <value>
+              <decimal value="5" />
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="RestartDay" class="Machine" displayName="$(string.RestartDay)" explainText="$(string.RestartDay_Help)" presentation="$(presentation.RestartDay)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <enum id="RestartDay" valueName="RestartDay" required="true">
+          <item displayName="$(string.RestartDay_Monday)">
+            <value>
+              <string>Monday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Tuesday)">
+            <value>
+              <string>Tuesday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Wednesday)">
+            <value>
+              <string>Wednesday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Thursday)">
+            <value>
+              <string>Thursday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Friday)">
+            <value>
+              <string>Friday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Saturday)">
+            <value>
+              <string>Saturday</string>
+            </value>
+          </item>
+          <item displayName="$(string.RestartDay_Sunday)">
+            <value>
+              <string>Sunday</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="RestartWindowStart" class="Machine" displayName="$(string.RestartWindowStart)" explainText="$(string.RestartWindowStart_Help)" presentation="$(presentation.RestartWindowStart)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <text id="RestartWindowStart" valueName="RestartWindowStart" required="true" />
+      </elements>
+    </policy>
+    <policy name="RestartEveryDays" class="Machine" displayName="$(string.RestartEveryDays)" explainText="$(string.RestartEveryDays_Help)" presentation="$(presentation.RestartEveryDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="RestartEveryDays" valueName="RestartEveryDays" required="true" minValue="1" maxValue="30" />
+      </elements>
+    </policy>
+    <policy name="RestartDeadlineHours" class="Machine" displayName="$(string.RestartDeadlineHours)" explainText="$(string.RestartDeadlineHours_Help)" presentation="$(presentation.RestartDeadlineHours)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="RestartDeadlineHours" valueName="RestartDeadlineHours" required="true" minValue="4" maxValue="336" />
+      </elements>
+    </policy>
+    <policy name="DeadlineGraceHours" class="Machine" displayName="$(string.DeadlineGraceHours)" explainText="$(string.DeadlineGraceHours_Help)" presentation="$(presentation.DeadlineGraceHours)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="DeadlineGraceHours" valueName="DeadlineGraceHours" required="true" minValue="0" maxValue="72" />
+      </elements>
+    </policy>
+    <policy name="TonightTime" class="Machine" displayName="$(string.TonightTime)" explainText="$(string.TonightTime_Help)" presentation="$(presentation.TonightTime)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <text id="TonightTime" valueName="TonightTime" required="true" />
+      </elements>
+    </policy>
+    <policy name="MinBatteryPercent" class="Machine" displayName="$(string.MinBatteryPercent)" explainText="$(string.MinBatteryPercent_Help)" presentation="$(presentation.MinBatteryPercent)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="MinBatteryPercent" valueName="MinBatteryPercent" required="true" minValue="0" maxValue="100" />
+      </elements>
+    </policy>
+    <policy name="MeteredMaxMB" class="Machine" displayName="$(string.MeteredMaxMB)" explainText="$(string.MeteredMaxMB_Help)" presentation="$(presentation.MeteredMaxMB)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="MeteredMaxMB" valueName="MeteredMaxMB" required="true" minValue="0" maxValue="100000" />
+      </elements>
+    </policy>
+    <policy name="IdleMinutes" class="Machine" displayName="$(string.IdleMinutes)" explainText="$(string.IdleMinutes_Help)" presentation="$(presentation.IdleMinutes)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <elements>
+        <decimal id="IdleMinutes" valueName="IdleMinutes" required="true" minValue="1" maxValue="240" />
+      </elements>
+    </policy>
+    <policy name="HealthCheck" class="Machine" displayName="$(string.HealthCheck)" explainText="$(string.HealthCheck_Help)" key="Software\Policies\PatchVice\Smart" valueName="HealthCheck">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowBios" class="Machine" displayName="$(string.AllowBios)" explainText="$(string.AllowBios_Help)" key="Software\Policies\PatchVice\Smart" valueName="AllowBios">
+      <parentCategory ref="PatchViceSmart" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_1" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
     </policy>
   </policies>
 </policyDefinitions>

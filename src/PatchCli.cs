@@ -41,7 +41,7 @@ namespace PatchVice
     //   "warnings": [ "..." ]
     // }
     // "updates" holds the findings that match /kind and /severity, Available ones first.
-    public enum CliMode { None, Scan, Install, Detect, Help }
+    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset }
 
     public enum CliSeverity { All, Recommended, Critical }
 
@@ -58,6 +58,8 @@ namespace PatchVice
         public bool Refresh;
         public bool DryRun;
         public string BiosPasswordFile;
+        // What /smartreset clears: "holds".
+        public string ResetTarget;
         public string LogFile;
         // A problem with the command line, in plain words.
         public string Error;
@@ -89,6 +91,8 @@ namespace PatchVice
         public Func<string, bool> FileExists;
         public string Version;
         public Func<DateTime> Now;
+        // Smart updates: /agent, /register, /unregister, /smartstatus. Returns the exit code.
+        public Func<CliMode, int> Smart;
     }
 
     public static class PatchCli
@@ -124,6 +128,16 @@ namespace PatchVice
                     case "install": if (!SetMode(a, CliMode.Install)) return a; break;
                     case "detect": if (!SetMode(a, CliMode.Detect)) return a; break;
                     case "help": case "h": case "?": a.Mode = CliMode.Help; break;
+                    case "agent": if (!SetMode(a, CliMode.Agent)) return a; break;
+                    case "register": if (!SetMode(a, CliMode.Register)) return a; break;
+                    case "unregister": if (!SetMode(a, CliMode.Unregister)) return a; break;
+                    case "smartstatus": if (!SetMode(a, CliMode.SmartStatus)) return a; break;
+                    case "smartreset":
+                        if (!SetMode(a, CliMode.SmartReset)) return a;
+                        if (inline == null && i + 1 < args.Length && !(args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) && !(args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)) inline = args[++i];
+                        a.ResetTarget = inline == null ? null : inline.Trim().ToLowerInvariant();
+                        if (a.ResetTarget != "holds") { a.Error = "/smartreset needs what to clear. Use /smartreset holds."; return a; }
+                        break;
                     case "noreboot": a.NoReboot = true; break;
                     case "refresh": a.Refresh = true; break;
                     case "dryrun": a.DryRun = true; break;
@@ -167,7 +181,7 @@ namespace PatchVice
         {
             if (a.Mode != CliMode.None && a.Mode != CliMode.Help && a.Mode != m)
             {
-                a.Error = "Use only one of /scan, /detect and /install.";
+                a.Error = "Use only one mode (/scan, /detect, /install, /agent, /register, /unregister, /smartstatus or /smartreset).";
                 return false;
             }
             a.Mode = m;
@@ -225,6 +239,12 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /detect  [/kind <list>] [/severity ...]   exit code 1 when updates are available");
             sb.AppendLine("  PatchVice.exe /install [/kind <list>] [/severity ...] [/noreboot] [/dryrun]");
             sb.AppendLine("                         [/biospassword-file <file>] [/log <file>] [/json <file>]");
+            sb.AppendLine("Smart updates (1.1):");
+            sb.AppendLine("  PatchVice.exe /agent         one cycle: check, plan, install, ask for a restart (SYSTEM; the scheduled task runs this)");
+            sb.AppendLine("  PatchVice.exe /register      make the scheduled tasks (PatchVice must be under Program Files)");
+            sb.AppendLine("  PatchVice.exe /unregister    remove them");
+            sb.AppendLine("  PatchVice.exe /smartstatus   show the last status");
+            sb.AppendLine("  PatchVice.exe /smartreset holds   clear the holds of the health check on this PC (administrator)");
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");
             sb.AppendLine("Exit codes: 0 done or nothing to do, 1 updates found, 2 failed, 3010 restart needed, 4 PC not supported.");
             return sb.ToString().TrimEnd();
@@ -297,6 +317,11 @@ namespace PatchVice
             }
             if (a.Mode == CliMode.Help) { say(Usage()); return ExitOk; }
             if (a.Mode == CliMode.None) { say(Usage()); return ExitFailed; }
+            if (a.Mode == CliMode.Agent || a.Mode == CliMode.Register || a.Mode == CliMode.Unregister || a.Mode == CliMode.SmartStatus || a.Mode == CliMode.SmartReset)
+            {
+                if (deps.Smart == null) { say("Smart updates are not available here."); return ExitFailed; }
+                return deps.Smart(a.Mode);
+            }
             CliPolicy policy = deps.Policy ?? new CliPolicy();
             if (a.Mode == CliMode.Install && policy.ReadOnly)
             {

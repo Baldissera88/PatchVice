@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-005fb8">
+  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -23,13 +23,25 @@ A PC needs a new BIOS, a newer graphics or network driver, or a firmware update 
 
 Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
 
+**New in 1.1: Smart updates.** Turn it on and PatchVice keeps the PC current by itself, in rings, without a restart every day. Updates that need no restart go in when the user is not busy, and everything that needs a restart is collected into one restart window (daily, weekly or monthly), with a notice the user can answer, a deadline with a countdown, and a health check after the restart that holds an update that broke a device. Administrators roll it out with policies, see every PC in Fleet, and need no Intune to try it on one PC.
+
 It is one portable exe with an MSI for deployment, and a companion to [LogVice](https://github.com/Baldissera88/LogVice), [PolicyVice](https://github.com/Baldissera88/PolicyVice), [TrackVice](https://github.com/Baldissera88/TrackVice), [PxeVice](https://github.com/Baldissera88/PxeVice), [PackVice](https://github.com/Baldissera88/PackVice) and [NotifyVice](https://github.com/Baldissera88/NotifyVice): the same sidebar, themes, command palette, Help and Settings, and the install logs open in LogVice with one click. Free to use.
 
 **[Download the latest release](https://github.com/Baldissera88/PatchVice/releases/latest)**: `PatchVice.msi` or the portable `PatchVice.exe`. It needs .NET Framework 4.5 or later, which Windows 10 and 11 have. The files are not code signed, so SmartScreen warns on the first start. Each release has `SHA256SUMS.txt` with the hash of every file.
 
-**On this page:** [Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [Deploy](#deploy-with-intune-or-configmgr) · [Policies](#policies) · [Command line](#command-line) · [How PatchVice decides](#how-patchvice-decides) · [Sources](#sources) · [Graph permissions](#microsoft-graph-permissions) · [Privacy](#privacy-and-safety) · [Companions](#companions) · [License](#license)
+**On this page:** [Features](#features) · [Smart updates](#smart-updates) · [Where updates come from](#where-updates-come-from) · [Screenshots](#screenshots) · [Download](#download) · [Deploy](#deploy-with-intune-or-configmgr) · [Policies](#policies) · [Command line](#command-line) · [How PatchVice decides](#how-patchvice-decides) · [Sources](#sources) · [Graph permissions](#microsoft-graph-permissions) · [Privacy](#privacy-and-safety) · [Companions](#companions) · [License](#license)
 
 ## Features
+
+**Smart updates** (new in 1.1, off until you turn it on)
+
+- **Rings.** Pilot, Early and Broad wait a number of days after the vendor's release, separately for drivers, firmware, BIOS and software.
+- **One restart window.** Updates that need no restart install when the user is not disturbed. Those that need a restart wait for the window: daily, weekly or monthly, for example every Wednesday from 17:00 or the second Wednesday of the month. A restart that Windows needs anyway is used, so the PC is not restarted twice.
+- **Kind to the user.** A notice with **Restart now**, **Restart tonight** or **Remind me later**, a deadline with a 15-minute countdown, and never a restart in a call or a presentation. No installs during a call, a presentation or a full-screen app, on a low battery or a big download on a metered connection.
+- **Health check.** After the restart PatchVice compares the devices with a problem with the list from before. An update that broke a device is held on that PC.
+- **No Intune needed.** Turn it on from the page, or by policy, with the MSI property `SMARTUPDATES=1`, or with `PatchVice.exe /register`. For many PCs: rings with policies, a status remediation, **Fleet > Smart updates** and **Packages > Smart updates** with the scripts, `.reg` files, ADMX and ConfigMgr MOF.
+
+See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout.
 
 **This PC**
 
@@ -42,7 +54,7 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
   - **BitLocker.** Before a BIOS update PatchVice suspends BitLocker for the restart, so the PC does not ask for the recovery key, and BitLocker turns on again by itself.
   - **BIOS password.** Typed in or read from a file for that one update. It is never saved or logged, and it is masked in the log of the command.
   - **Exit codes.** The exit codes of the Dell, HP and Lenovo installers are turned into words: installed, restart needed, not needed, not for this PC, password needed, failed.
-  - **No automatic restart.** A restart that is already waiting stops the run, and PatchVice never restarts the PC by itself.
+  - **No automatic restart.** A restart that is already waiting stops the run, and a manual install never restarts the PC by itself. Only Smart updates, when you turn them on, ask for a restart, kindly and at a deadline.
 - **Drivers.** Every driver on the PC, with class, provider, version, date, INF and hardware id, and the ones the vendor has a newer version of.
 - **Software.** The vendor's own software and utilities for the PC with their versions, and the apps installed.
 - **History.** What PatchVice installed, when, and how it ended, with a log for each install.
@@ -58,8 +70,8 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 
 **Everywhere**
 
-- **Command line** for Intune and Configuration Manager: `/scan`, `/detect` and `/install`, with a JSON report and exit codes.
-- **Policies** in an ADMX template: read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
+- **Command line** for Intune and Configuration Manager: `/scan`, `/detect` and `/install`, with a JSON report and exit codes, and the Smart updates switches.
+- **Policies** in an ADMX template: the Smart updates settings, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
 - **Mirrors.** Read each vendor catalog from your own https mirror, for PCs behind a firewall.
 - **Read only mode.** One policy hides every install and publish button.
 - **Your look.** The seven themes of the Vice family, a sidebar that folds to icons, Back and Forward like a browser, and a command palette (Ctrl+K) that finds a page or an action by typing.
@@ -96,6 +108,46 @@ It is one portable exe with an MSI for deployment, and a companion to [LogVice](
 
 ![Packages: a BIOS app for Intune, built as an .intunewin file](docs/images/patchvice-packages.png)
 
+### Smart updates
+
+![Smart updates: what waits and why, the next restart window and the health check](docs/images/patchvice-smart.png)
+
+<table>
+  <tr>
+    <td><img src="docs/images/patchvice-notice.png" alt="The notice that asks the user to restart, with Restart now, Restart tonight and Remind me later"></td>
+    <td><img src="docs/images/patchvice-fleet-smart.png" alt="Fleet, Smart updates: the status of every PC"></td>
+  </tr>
+  <tr>
+    <td align="center">The notice the user sees</td>
+    <td align="center">Fleet: the status of every PC</td>
+  </tr>
+</table>
+
+![Packages, Smart updates: platform scripts, status remediation, ring files, ADMX and the ConfigMgr MOF](docs/images/patchvice-smart-rollout.png)
+
+## Smart updates
+
+Smart updates is off until you turn it on. On one PC, open **Smart updates** and press **Turn on** (administrator): PatchVice makes its two scheduled tasks and keeps the settings in `HKLM\SOFTWARE\PatchVice\SmartSettings`. For many PCs, use the policies below, and install the MSI with `SMARTUPDATES=1`.
+
+| Part | What it does |
+|---|---|
+| `PatchVice.exe /agent`, as SYSTEM, task `\PatchVice\Smart updates` | One cycle: health check, scan, plan, install, ask for a restart, write the status. It runs daily at a random time between 10:00 and 15:00, at startup and every 2 hours |
+| `PatchVice.exe /notify`, in the user's session, task `\PatchVice\Smart updates notices` | The tray icon, the notices and the countdown. Reports a call, a presentation or a full-screen app, so nothing installs then |
+
+The rings wait this many days after the vendor's release date:
+
+| Ring | Drivers | Firmware | BIOS | Software |
+|---|---|---|---|---|
+| Pilot | 0 | 0 | 0 | 0 |
+| Early | 3 | 7 | 14 | 3 |
+| Broad | 7 | 14 | 30 | 7 |
+
+The status is in `HKLM\SOFTWARE\PatchVice\Smart` and in `status.json`, and **Fleet > Smart updates** reads it for every PC through an Intune remediation. All the rules, the rollout with Intune and Configuration Manager, and how to avoid two update sources are in [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md).
+
+## Where updates come from
+
+PatchVice reads the same vendor catalogs as Lenovo Vantage and System Update, Dell Command Update and HP Image Assistant. It does not use Windows Update, which has a different driver set: Windows Update can offer a driver that the vendor does not list, and the other way round. Pick one source for each kind of update, and turn off the other (drivers in Windows Update, and the automatic updates of the vendor tool), or two tools install over each other and ask for restarts at different times. See [Avoid two update sources](docs/SMART-UPDATES.md#avoid-two-update-sources).
+
 ## Download
 
 Get the latest version from [Releases](https://github.com/Baldissera88/PatchVice/releases/latest). Pick the package that suits you:
@@ -128,10 +180,11 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {5AAC21CF-1753-42AD-8C70-A3ADFF6D1830} /qn` |
-| Detection | MSI product code `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` (version 1.0.0) |
+| Uninstall command | `msiexec /x {A3767909-DD60-4E92-AD3F-D0E621EC4A68} /qn` |
+| Detection | MSI product code `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` (version 1.1.0) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
+| Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
 
 Each new version has a new product code, in the release notes. Add it as a new app that supersedes the earlier one.
 
@@ -139,7 +192,7 @@ Each new version has a new product code, in the release notes. Add it as a new a
 
 ## Policies
 
-Use the administrative template in [`policy/`](policy) to set the rules for everyone: import `PatchVice.admx` and `en-US/PatchVice.adml` in Intune under **Devices > Configuration > Import ADMX**, or copy them to the Group Policy central store. The policies set these values under `HKLM\SOFTWARE\Policies\PatchVice`. A policy set for the user under `HKCU\SOFTWARE\Policies\PatchVice` is read too, and the machine value wins.
+Use the administrative template in [`policy/`](policy) to set the rules for everyone: import `PatchVice.admx` and `en-US/PatchVice.adml` in Intune under **Devices > Configuration > Import ADMX**, or copy them to the Group Policy central store. The policies set these values under `HKLM\SOFTWARE\Policies\PatchVice`, and the Smart updates ones under `HKLM\SOFTWARE\Policies\PatchVice\Smart`. A policy set for the user under `HKCU\SOFTWARE\Policies\PatchVice` is read too, and the machine value wins.
 
 | Value | Type and data | Effect |
 |---|---|---|
@@ -156,11 +209,39 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `DisableUpdateCheck` | DWORD `1` | No check for a new version of PatchVice, and no install of one |
 | `DisableUsageData` | DWORD `1` | No usage data is counted or sent, and PatchVice does not ask |
 
+**Smart updates** (category PatchVice > Smart updates). These are under `HKLM\SOFTWARE\Policies\PatchVice\Smart`. When a PC has no Smart updates policy, the local settings under `HKLM\SOFTWARE\PatchVice\SmartSettings` are used; a policy always wins.
+
+| Value | Type and data | Effect |
+|---|---|---|
+| `SmartUpdates` | DWORD `1` | Turn on Smart updates on the PC. `0` turns them off |
+| `Ring` | text: `Pilot`, `Early` or `Broad` | How long to wait after the vendor's release date (Broad is the default) |
+| `WaitDriverDays` | DWORD 0 to 365 | Days to wait for drivers (and docks). Replaces the ring value |
+| `WaitFirmwareDays` | DWORD 0 to 365 | Days to wait for firmware. Replaces the ring value |
+| `WaitBiosDays` | DWORD 0 to 365 | Days to wait for a BIOS. Replaces the ring value |
+| `WaitSoftwareDays` | DWORD 0 to 365 | Days to wait for vendor software. Replaces the ring value |
+| `CriticalSkipsWait` | DWORD `1` | Critical updates do not wait. Off by default |
+| `Hold` | list of text | Vendor ids or words in titles that never install, one per line |
+| `Kinds` | text, such as `driver,firmware,dock` | The kinds that Smart updates handle. All five by default |
+| `IncludeOptional` | DWORD `1` | Also install optional updates. Off by default |
+| `RestartSchedule` | text: `Daily`, `Weekly` or `Monthly` | How often the restart window comes. Weekly is the default |
+| `MonthlyWeek` | DWORD 1 to 5 | For Monthly: which restart day of the month (1 to 4, 5 is the last). 2 is the second Wednesday |
+| `RestartDay` | text, a weekday | The day of the window (Wednesday by default). Not used for Daily |
+| `RestartWindowStart` | text, such as `17:00` | When the window opens, local time |
+| `RestartEveryDays` | DWORD 1 to 30 | The fewest days between two restarts by PatchVice (1 daily, 7 weekly, 28 monthly by default) |
+| `RestartDeadlineHours` | DWORD 4 to 336 | Hours from the install until Windows restarts after a countdown (48 by default) |
+| `DeadlineGraceHours` | DWORD 0 to 72 | How long past the deadline a restart waits for a call or a presentation to end (8 by default) |
+| `TonightTime` | text, such as `22:00` | The time that Restart tonight means |
+| `MinBatteryPercent` | DWORD 0 to 100 | The lowest battery level for installs (50 by default). BIOS and firmware never install on battery |
+| `MeteredMaxMB` | DWORD 0 to 100000 | The largest download on a metered connection (200 by default, 0 for none) |
+| `IdleMinutes` | DWORD 1 to 240 | Idle minutes before disruptive drivers (display, network, Bluetooth, audio, USB, docks) install (15 by default) |
+| `HealthCheck` | DWORD `1` | Check the PC after the restart and hold an update that broke a device. On by default |
+| `AllowBios` | DWORD `1` | Let Smart updates install a BIOS, in the restart window and not on battery. `0` never installs one |
+
 The host of a mirror is trusted for catalogs and downloads, and downloads are still checked against the hash in the catalog. A mirror address that is not https is ignored. A setting that a policy fixes cannot be changed in Settings.
 
 ## Command line
 
-PatchVice has three modes for scripts, Intune remediations and Configuration Manager. `/install` needs administrator rights. `/` and `-` and `--` are all read, names are not case sensitive, and a value can follow with a space, `=` or `:`.
+PatchVice has three modes for scripts, Intune remediations and Configuration Manager, and the Smart updates switches below. `/install` needs administrator rights. `/` and `-` and `--` are all read, names are not case sensitive, and a value can follow with a space, `=` or `:`.
 
 ```text
 PatchVice.exe /scan    [/json <file>] [/kind <list>] [/severity critical|recommended|all] [/refresh]
@@ -168,6 +249,17 @@ PatchVice.exe /detect  [/kind <list>] [/severity ...] [/json <file>]    exit 1 w
 PatchVice.exe /install [/kind <list>] [/severity ...] [/noreboot] [/dryrun]
                        [/biospassword-file <file>] [/log <file>] [/json <file>] [/refresh]
 PatchVice.exe /help
+```
+
+The Smart updates switches (1.1):
+
+```text
+PatchVice.exe /agent               one cycle of Smart updates: check, plan, install, ask for a restart (SYSTEM)
+PatchVice.exe /register            make the scheduled tasks (PatchVice under Program Files, administrator)
+PatchVice.exe /unregister          remove them
+PatchVice.exe /smartstatus         show the last status and whether the tasks exist
+PatchVice.exe /notify              the tray icon and notices, in a user's session (started by its task)
+PatchVice.exe /smartreset holds    clear the holds of the health check on this PC (administrator)
 ```
 
 | Switch | Meaning |
@@ -190,6 +282,8 @@ PatchVice.exe /help
 | `2` | Failed, or a wrong command line. When some updates failed and a restart is also needed, it is 2 and the text says that a restart is needed |
 | `3010` | Done, and a restart is needed |
 | `4` | This PC is not supported (no vendor catalog for it), or `/install` is switched off by `ReadOnly` |
+
+`/agent` exits with `0` when it is done, `3010` when a restart is pending and `2` when it failed. `/register`, `/unregister`, `/smartstatus` and `/smartreset holds` exit with `0`, or `2` when they failed or are not run as an administrator.
 
 In PowerShell, `Start-Process -Wait -PassThru` gives the exit code. The policies apply to the command line too.
 
@@ -308,6 +402,7 @@ On Linux, with Mono and msitools: `./build.sh` builds the exe, `./package.sh` th
 | [docs/GUIDE.md](docs/GUIDE.md) | A guide for supporters and administrators: each page, the common tasks, troubleshooting and exit codes |
 | [PRIVACY.md](PRIVACY.md) | What PatchVice reads, keeps and sends, where, and how to delete or turn it off |
 | [SECURITY.md](SECURITY.md) | What PatchVice runs, how downloads are verified, and how to report a vulnerability |
+| [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) | Smart updates: the rules, rolling out with Intune or Configuration Manager, and avoiding two update sources |
 | [docs/TESTING.md](docs/TESTING.md) | How to try PatchVice with the demo and on lab machines |
 | [docs/RELEASE.md](docs/RELEASE.md) | How a release is made |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: sources, layers, flow and safety rules |

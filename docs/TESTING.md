@@ -1,6 +1,6 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.0.0.
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.1.0.
 
 ## Try it with the demo
 
@@ -141,6 +141,26 @@ Set each with a policy, or by hand under `HKLM\SOFTWARE\Policies\PatchVice`, and
 
 - [ ] With a newer release published, **Settings > Updates** offers it, shows the release notes, and **Install** checks the checksum and installs
 - [ ] Usage data: the question on a fresh profile, **What is sent**, turning it off, and the policy `DisableUsageData`
+
+### 10. Smart updates
+
+Use a lab PC (a laptop for the battery checks), with PatchVice installed by the MSI and Windows PowerShell 5.1. These checks need a real PC: the demo cannot show them.
+
+- [ ] 1. **Turn on from the page, no policy.** Open **Smart updates** as administrator and press **Turn on**. The values are in `HKLM\SOFTWARE\PatchVice\SmartSettings`, the tasks exist, and a run of the SYSTEM task reports `Enabled` 1 in `HKLM\SOFTWARE\PatchVice\Smart` and installs what is due
+- [ ] 2. **Two users signed in.** Sign in with two users (fast user switching). Each gets a tray icon
+- [ ] 3. **A window install with nobody signed in** restarts the PC within about a minute. The run 5 minutes after the boot clears the pending restart and does not restart again
+- [ ] 4. **A driver that needs no restart but returns 3010** outside the window: the deadline is the next window plus 48 hours, and no restart is forced earlier. A BIOS that rides along with a Windows restart keeps install plus 48 hours. BitLocker resumes after the restart
+- [ ] 5. **A planted Smart folder.** Make `%ProgramData%\PatchVice\Smart` as a standard user before PatchVice does, with a `Users` junction to another folder and a `state.json`. After the next run the junction is gone, the folder it pointed to is unchanged, and the planted `state.json` is deleted
+- [ ] 6. **A choice made in someone else's name.** User A makes the choice file of user B with "now". User B's PC is not restarted, and the file is removed
+- [ ] 7. **Restart tonight with the laptop asleep through 22:00.** There is no restart in the morning, and the notice asks again
+- [ ] 8. **The tray menu with the keyboard only** (Windows+B, the arrow keys, the menu key or Shift+F10): every choice can be reached and used
+- [ ] 9. **A camera left in use** by a killed app stops blocking installs after 12 hours
+- [ ] 10. **Health check.** A device that already has a problem gets no hold after an unrelated install. After an install that breaks a device, that update is held, `HealthProblems` is 1, and **Release holds on this PC** (and `PatchVice.exe /smartreset holds`) clears it and sets `HealthProblems` to 0
+- [ ] 11. **The MSI.** `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn` makes the tasks, an upgrade over it keeps them, and uninstalling removes them
+- [ ] 12. **The generated scripts** from Packages > Smart updates (register, unregister, status) run on Windows PowerShell 5.1, both the 64-bit and the 32-bit host, and the status script writes one `PV1|` line
+- [ ] 13. **`schtasks /query /xml`** of both tasks matches what PatchVice made: the triggers, the account (SYSTEM for the agent, the log on user group for the notices), and the highest run level
+
+Then look at **Fleet > Smart updates** in a test tenant after the status remediation has run, and check that the PC shows with its ring and its restart deadline.
 
 ### Reporting what you find
 

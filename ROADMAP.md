@@ -2,6 +2,8 @@
 
 What is planned for the next versions of PatchVice.
 
+Released in 1.1.0: Smart updates, with rings, one restart window (daily, weekly or monthly), notices and a deadline for the user, a health check after the restart, its own scheduled tasks and local settings, the Fleet view of the status, the rollout files in Packages and 23 policies. See CHANGELOG.md.
+
 Released in 1.0.0: BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, verified downloads, a safe BIOS install, History, reports, the Fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager, remediation scripts, the command line, twelve policies and catalog mirrors. See CHANGELOG.md.
 
 Wishes are welcome: [Discussions](https://github.com/Baldissera88/PatchVice/discussions) or an issue on GitHub. The order below is not a promise.
@@ -27,10 +29,10 @@ For PCs that cannot reach the vendors, even through a mirror.
 - Export the catalogs and the files for chosen models into one folder or share, with their hashes.
 - Point PatchVice to that folder, and scan and install from it, with the same checks as from the internet.
 
-## 4. Scheduled scan with notifications
+## 4. Notice of critical updates
 
-- Scan at a time you choose, and tell the user with a Windows notification when something critical is new.
-- Settings and a policy for how often, and for who is told. Nothing is installed without the person choosing it, unless an administrator sets it up with remediation.
+- Tell the user with a Windows notification when something critical is new, also when Smart updates are off.
+- Settings and a policy for who is told. Nothing is installed without the person choosing it.
 
 ## 5. Deeper links with TrackVice and LogVice
 
@@ -53,3 +55,24 @@ For PCs that cannot reach the vendors, even through a mirror.
 ## 9. Intune remediation reporting
 
 - A view in Fleet of how remediations ran: how many devices found updates, how many installed them, and which ones failed or are waiting for a restart.
+
+## 10. Rings by model and BIOS in Fleet
+
+- Set the ring per model, or per BIOS version, in Fleet, and see which ring each PC is in and what it waits for.
+- Show which model has not got a Pilot PC yet.
+
+## 11. Teams presence
+
+- Read the presence of the user from Microsoft Graph (in a call, presenting, do not disturb) as well as the microphone, camera and full-screen checks on the PC.
+
+## 12. Maintenance windows from Intune and ConfigMgr
+
+- Read the maintenance window of the PC from Configuration Manager or Intune, and use it as the restart window.
+
+## 13. Report to TrackVice
+
+- Send the Smart updates status of a PC to TrackVice, so a new PC shows what was installed and what waits.
+
+## 14. A check for two update sources
+
+- Warn on the Smart updates page and in Fleet when Windows Update drivers are on, or when the automatic updates of Lenovo Vantage, Dell Command Update or HP Support Assistant are on, on a PC that has Smart updates.

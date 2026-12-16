@@ -6,9 +6,53 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.0.0** (latest) | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | First release. Run the MSI, or use the portable exe |
+| **1.1.0** (latest) | Smart updates: drivers, firmware and BIOS installed in the background in rings, with one restart window instead of a restart every day, notices the user can answer, a health check after the restart, and a Fleet and Packages view for administrators | Run the MSI over 1.0.0 (same upgrade code). Smart updates stay off until you turn them on |
+| 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
-![PatchVice 1.0.0: Home in the Vice theme](docs/images/patchvice-home.png)
+![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.1.0
+
+16 December 2026.
+
+| | |
+|---|---|
+| Product code | `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+PatchVice 1.1.0 adds **Smart updates**: the PC keeps its drivers, firmware, BIOS and vendor software current by itself, and does not restart every day. What needs no restart is installed when the user is not disturbed. What needs a restart is collected and installed in one restart window (daily, weekly or monthly, by default every Wednesday from 17:00), and the user is asked to restart at a time that suits them. It is off until you turn it on, and it needs no Intune.
+
+![The notice that asks for a restart, with Restart now, Restart tonight and Remind me later](docs/images/patchvice-notice.png)
+
+### Smart updates on the PC
+
+- **Rings.** Pilot, Early and Broad. Each ring waits a number of days after the vendor's release date before it installs, separately for drivers, firmware, BIOS and software (Pilot 0, Early 3, 7, 14 and 3, Broad 7, 14, 30 and 7). Every wait can be set by policy. Critical updates can skip the wait.
+- **Holds.** An administrator lists vendor ids or words in titles that never install. The health check adds a hold on the PC by itself.
+- **Restart window.** Updates that need a restart are downloaded in advance and installed together, daily, weekly or monthly, for example every Wednesday at 17:00 or the second Wednesday of the month. At most one restart by PatchVice in a window.
+- **Riding along.** When Windows already needs a restart, the updates that need one are installed at once and finish with that restart, so the PC is not restarted twice.
+- **Deadlines with a countdown.** The user has 48 hours (set by policy) after the install. Before the deadline there is a 15-minute countdown with a last Restart now. A restart is never made during a call or a presentation.
+- **Notices.** A small card in the user's session asks to restart: **Restart now**, **Restart tonight** or **Remind me later**. The same choices are in the tray menu, which works with the keyboard. When several people are signed in, any one's choice applies to the PC.
+- **Don't disturb.** Nothing installs and no notice appears during a call (microphone or camera in use), a presentation or a full-screen app. Nothing installs on a battery below 50 percent, a BIOS or firmware never on battery, and nothing big downloads on a metered connection. Drivers that can blank the screen or drop a call (display, network, Bluetooth, audio, USB, docks) wait for a quiet moment: nobody signed in, a locked or idle session, or the restart window.
+- **Health check after the restart.** PatchVice saves the devices that have a problem before the install and compares after the restart. A device that now has a problem and that an update touched is reported, and that update is held on the PC. An existing problem is not blamed on an unrelated install.
+- **Its own scheduled tasks.** `PatchVice.exe /register` (or the MSI property `SMARTUPDATES=1`, or the button on the page) makes the SYSTEM task for the agent and the task that starts the notices at log on. `/unregister` and uninstalling remove them.
+- **Local settings without Intune.** The **Smart updates** page turns it on and sets the ring, schedule and deadline, and stores them under `HKLM\SOFTWARE\PatchVice\SmartSettings`. A policy always wins over them.
+- **What waits, and why.** The page lists every update that is not installed, with the reason in plain words and the date it can go, the next restart window, what was installed in the last 7 days and what the health check found.
+- **Release holds.** A hold from the health check can be released on the PC with `PatchVice.exe /smartreset holds`, or with **Release holds on this PC** on the Smart updates page, which names the held updates first.
+- **Status.** Written to `HKLM\SOFTWARE\PatchVice\Smart` (for Intune remediation output and ConfigMgr hardware inventory) and to `status.json`. The health count in the status covers only findings of the last 7 days whose update is still held, so the status recovers when the hold is released or ages out.
+
+### Smart updates for administrators
+
+- **Fleet > Smart updates.** The status of every PC, read from an Intune remediation that only reports: ring, schedule, waiting, installed, held, restart pending and deadline, health problems and the last run. Counts of PCs reporting, with a restart pending or overdue, with health problems, with errors and not reporting for 3 days.
+- **Packages > Smart updates.** Everything for a rollout in one folder: platform scripts that register and unregister the tasks, the status remediation scripts, a `.reg` file for each ring and a CSV with all values, the ADMX and ADML files, and the ConfigMgr hardware inventory MOF files, with a short README of the steps.
+- **Policies.** A new category, **Smart updates**, in `PatchVice.admx` with 23 settings: `SmartUpdates`, `Ring`, `WaitDriverDays`, `WaitFirmwareDays`, `WaitBiosDays`, `WaitSoftwareDays`, `CriticalSkipsWait`, `Hold`, `Kinds`, `IncludeOptional`, `RestartSchedule`, `MonthlyWeek`, `RestartDay`, `RestartWindowStart`, `RestartEveryDays`, `RestartDeadlineHours`, `DeadlineGraceHours`, `TonightTime`, `MinBatteryPercent`, `MeteredMaxMB`, `IdleMinutes`, `HealthCheck` and `AllowBios`. They are under `HKLM\SOFTWARE\Policies\PatchVice\Smart`.
+- **Guide.** [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) is the reference: the rules, rolling out with Intune or Configuration Manager, and how to avoid two update sources.
+
+### Command line and installer
+
+- **New switches.** `/agent` runs one cycle (exit 0 done, 3010 a restart is pending, 2 failed), `/register` and `/unregister` make and remove the scheduled tasks, `/smartstatus` shows the last status, `/notify` starts the tray and notices in a user's session, and `/smartreset holds` clears the holds on the PC (administrator).
+- **MSI.** The property `SMARTUPDATES=1` makes the scheduled tasks when PatchVice is installed. An upgrade keeps them, and uninstalling removes them. Without the property the MSI does what it did in 1.0.0.
+- **Unchanged.** `/scan`, `/detect` and `/install`, the twelve policies of 1.0.0 and the upgrade code. Manual installs on the Updates page still never restart the PC by themselves.
 
 ## PatchVice 1.0.0
 
@@ -64,14 +108,15 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.0.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.1.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {5AAC21CF-1753-42AD-8C70-A3ADFF6D1830} /qn` |
+| Uninstall command | `msiexec /x {A3767909-DD60-4E92-AD3F-D0E621EC4A68} /qn` |
+| Product code (1.1.0) | `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` |
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.0.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.1.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

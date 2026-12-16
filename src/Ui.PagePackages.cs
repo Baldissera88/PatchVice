@@ -34,7 +34,7 @@ namespace PatchVice
 
         public PackagesPage()
         {
-            tabs.SetTabs("BIOS app for Intune", "Driver pack for OS deployment", "Remediation scripts");
+            tabs.SetTabs("BIOS app for Intune", "Driver pack for OS deployment", "Remediation scripts", "Smart updates rollout");
             tabs.AccessibleName = "Package kinds";
             tabs.Dock = DockStyle.Fill;
             tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); };
@@ -43,6 +43,8 @@ namespace PatchVice
             BuildPublish();
             BuildDrivers();
             BuildScripts();
+            BuildSmartRollout();
+            Body.Controls.Add(smartRolloutView);
             Body.Controls.Add(scriptsView);
             Body.Controls.Add(driversView);
             Body.Controls.Add(biosView);
@@ -69,6 +71,7 @@ namespace PatchVice
             biosView.Visible = i == 0;
             driversView.Visible = i == 1;
             scriptsView.Visible = i == 2;
+            smartRolloutView.Visible = i == 3;
             SyncBios();
             SyncDrivers();
         }
@@ -129,6 +132,7 @@ namespace PatchVice
             l.Add(new PageCommand("Packages: publish the BIOS app to Intune", "Upload the built BIOS package as a Win32 app", delegate { StartPublish(); }));
             l.Add(new PageCommand("Packages: driver pack for OS deployment", "Download and unpack a driver pack for Configuration Manager", delegate { tabs.Selected = 1; }));
             l.Add(new PageCommand("Packages: remediation scripts", "Make the Intune remediation scripts that run PatchVice", delegate { tabs.Selected = 2; }));
+            l.Add(new PageCommand("Packages: Smart updates rollout", "Make the scripts, ring settings and policy files that roll Smart updates out", delegate { tabs.Selected = 3; }));
             return l;
         }
 
@@ -187,7 +191,7 @@ namespace PatchVice
 
         // ---------- screenshots ----------
 
-        // --select: bios (default), built, publishing, published, drivers, exported, scripts, scripts-bios.
+        // --select: bios (default), built, publishing, published, drivers, exported, scripts, scripts-bios, smart-rollout.
         public override void Shot(ShotRequest r)
         {
             string sel = r == null ? null : r.Select;
@@ -198,6 +202,7 @@ namespace PatchVice
             txtPackRoot.Text = txtBiosRoot.Text;
             ShotBios(sel);
             if (sel == "drivers" || sel == "exported") { tabs.Selected = 1; ShotDrivers(sel); }
+            else if (sel == "smart-rollout") ShotSmartRollout();
             else if (sel == "scripts" || sel == "scripts-bios") { tabs.Selected = 2; ShotScripts(sel == "scripts-bios"); }
         }
     }

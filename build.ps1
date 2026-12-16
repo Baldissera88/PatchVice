@@ -38,7 +38,7 @@ $sources = Get-ChildItem -Path src -Filter *.cs | Sort-Object Name | ForEach-Obj
 
 $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:5', '/warn:4', '/warnaserror+',
-    '/win32icon:PatchVice.ico', '/resource:PatchVice.ico,PatchVice.ico', '/resource:CHANGELOG.md,CHANGELOG.md',
+    '/win32icon:PatchVice.ico', '/resource:PatchVice.ico,PatchVice.ico', '/resource:CHANGELOG.md,CHANGELOG.md', '/resource:policy\PatchVice.admx,PatchVice.admx', '/resource:policy\en-US\PatchVice.adml,PatchVice.adml',
     '/out:PatchVice.exe'
 )
 $cscArgs += $refs | ForEach-Object { "/reference:$_" }

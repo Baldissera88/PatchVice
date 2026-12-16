@@ -36,6 +36,8 @@ namespace PatchVice
                 "This PC at a glance: model, BIOS, what is new for it and the last installs.", "start overview status model bios"),
             new PageInfo(PageIds.Updates, "Updates", PageGroups.Updates, "UpdatesPage", Glyph.Download, "Alt+2", null,
                 "Find the BIOS, driver, firmware and software updates for this PC and install them.", "scan bios firmware install dell hp lenovo"),
+            new PageInfo(PageIds.Smart, "Smart updates", PageGroups.Updates, "SmartPage", Glyph.Reload, null, null,
+                "Drivers and BIOS kept current by themselves, with one restart window. What waits, and why.", "smart auto automatic schedule restart window ring health hold rollout"),
             new PageInfo(PageIds.Drivers, "Drivers", PageGroups.Updates, "DriversPage", Glyph.Rows, "Alt+3", null,
                 "The drivers installed on this PC, and which ones the vendor has a newer version of.", "inventory hardware pnp version date"),
             new PageInfo(PageIds.Software, "Software", PageGroups.Updates, "SoftwarePage", Glyph.Apps, "Alt+4", null,

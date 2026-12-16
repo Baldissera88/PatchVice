@@ -1,0 +1,153 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+
+    // Made-up Smart updates data for --demo and --shot: a status with an item for every reason, a pending restart with a deadline
+    // and one health finding. Dates are relative to the "now" that is given, so the picture is always current.
+    public static class DemoSmart
+    {
+        public static SmartSettings Settings()
+        {
+            SmartSettings s = new SmartSettings();
+            s.Enabled = true;
+            s.Ring = Ring.Early;
+            s.Schedule = RestartSchedule.Weekly;
+            s.RestartDay = DayOfWeek.Wednesday;
+            s.MonthlyWeek = 2;
+            s.RestartWindowStartMinutes = 17 * 60;
+            s.RestartDeadlineHours = 48;
+            s.IncludeOptional = false;
+            s.AllowBios = true;
+            s.HealthCheck = true;
+            return s;
+        }
+
+        // The next day (today or later) that is the given weekday, at the time.
+        public static DateTime NextWeekday(DateTime now, DayOfWeek day, int minutes)
+        {
+            DateTime d = now.Date;
+            while (d.DayOfWeek != day) d = d.AddDays(1);
+            DateTime t = d.AddMinutes(minutes);
+            return t <= now ? t.AddDays(7) : t;
+        }
+
+        static PlannedUpdate Item(string id, string title, UpdateKind kind, WaitReason reason, DateTime? notBefore, string text, bool restart, bool disruptive, DateTime now)
+        {
+            PlannedUpdate p = new PlannedUpdate();
+            CatalogUpdate u = new CatalogUpdate();
+            u.Vendor = DemoMode.Vendor;
+            u.Id = id;
+            u.Title = title;
+            u.Kind = kind;
+            u.Version = "1.0";
+            u.ReleaseDate = now.Date.AddDays(-5);
+            p.Finding = new UpdateFinding();
+            p.Finding.Update = u;
+            p.Finding.State = UpdateState.Available;
+            p.Action = reason == WaitReason.None ? SmartAction.InstallNow : SmartAction.Wait;
+            p.Reason = reason;
+            p.NotBefore = notBefore;
+            p.Text = text;
+            p.NeedsRestart = restart;
+            p.Disruptive = disruptive;
+            return p;
+        }
+
+        public static SmartStatus Status(DateTime now)
+        {
+            SmartStatus st = new SmartStatus();
+            DateTime window = NextWeekday(now, DayOfWeek.Wednesday, 17 * 60);
+            st.WrittenAt = now.AddMinutes(-20);
+            st.Enabled = true;
+            st.Ring = Ring.Early;
+            st.Summary = "3 updates were installed. A restart finishes 2 of them.";
+            st.Installed = 3;
+            st.NextWindowStart = window;
+            st.RestartDeadline = now.AddHours(31);
+            st.Notice = NoticeLevel.RestartNeeded;
+            st.NoticeText = "2 updates are installed and finish with a restart. Please restart when it suits you.";
+            string win = " on " + SmartText.Day(window, now);
+            st.Items.Add(Item("sp1", "Intel Graphics driver 31.0.101.5186", UpdateKind.Driver, WaitReason.RingWait, now.Date.AddDays(2), "Waits until " + SmartText.Day(now.Date.AddDays(2), now) + " (Early ring: 3 days after 11 Dec).", false, true, now));
+            st.Items.Add(Item("sp2", "System BIOS 1.21.0", UpdateKind.Bios, WaitReason.RestartWindow, window, "Waits for the restart window" + win + " at " + SmartText.Clock(window) + ".", true, false, now));
+            st.Items.Add(Item("sp3", "Thunderbolt dock firmware 1.0.32", UpdateKind.Dock, WaitReason.Disruptive, window, "Can interrupt your work, so it waits until the PC is locked, signed out or idle for 15 minutes, or until the restart window" + win + ".", false, true, now));
+            st.Items.Add(Item("sp4", "Intel Wi-Fi 6E AX211 driver 23.60", UpdateKind.Driver, WaitReason.UserBusy, null, "Waits because you are busy (in a call). Tries again later.", false, true, now));
+            st.Items.Add(Item("sp5", "Intel Management Engine firmware", UpdateKind.Firmware, WaitReason.Power, null, "Waits for AC power. BIOS and firmware are never installed on battery.", true, false, now));
+            st.Items.Add(Item("sp6", "Command Update 5.4 (310 MB)", UpdateKind.Software, WaitReason.Metered, null, "Waits for a connection that is not metered (310 MB).", false, false, now));
+            st.Items.Add(Item("sp7", "Realtek audio driver 6.0.9", UpdateKind.Driver, WaitReason.Held, null, "Your administrator holds this update on all PCs.", false, true, now));
+            st.Items.Add(Item("sp8", "Touchpad driver 19.5.2", UpdateKind.Driver, WaitReason.Optional, null, "Optional updates are not installed by Smart updates.", false, false, now));
+            st.Items.Add(Item("sp9", "Dell Optimizer 4.1", UpdateKind.Software, WaitReason.KindNotIncluded, null, "This kind of update is not part of Smart updates.", false, false, now));
+            st.Items.Add(Item("sp10", "Storage controller driver 19.5.1", UpdateKind.Driver, WaitReason.RestartAlreadyPending, window, "Waits for the restart that is already needed. It goes in the next restart window" + win + ".", true, false, now));
+            st.Items.Add(Item("sp11", "SD card reader driver 10.0.22", UpdateKind.Driver, WaitReason.NotSure, null, "PatchVice is not sure this update fits this PC, so it waits for you to decide on the Updates page.", false, false, now));
+            st.Items.Add(Item("sp12", "Chipset driver 10.1.19", UpdateKind.Driver, WaitReason.Failed, now.AddDays(1), "Failed 1 time. Tries again tomorrow.", false, false, now));
+            st.Waiting = st.Items.Count - 3;
+            st.Held = 1;
+            HealthFinding h = new HealthFinding();
+            h.CheckedAt = now.AddHours(-3);
+            h.Device = new ProblemDevice();
+            h.Device.Name = "Intel(R) Ethernet Connection I219-LM";
+            h.Device.Code = 43;
+            h.Update = new TouchedUpdate();
+            h.Update.Vendor = DemoMode.Vendor;
+            h.Update.Id = "sp40";
+            h.Update.Title = "Intel Ethernet driver 12.19.2.45";
+            h.Update.InstalledAt = now.AddDays(-1);
+            h.Text = "After the restart, Intel(R) Ethernet Connection I219-LM has a problem (code 43). Intel Ethernet driver 12.19.2.45 was installed for it, so it is held on this PC.";
+            st.Health.Add(h);
+            return st;
+        }
+
+        public static List<HistoryEntry> History(DateTime now)
+        {
+            List<HistoryEntry> l = new List<HistoryEntry>();
+            l.Add(Entry(now.AddHours(-20), "Intel Ethernet driver 12.19.2.45", "Driver", "SuccessReboot"));
+            l.Add(Entry(now.AddHours(-20), "Dell Command Update 5.3", "Software", "Success"));
+            l.Add(Entry(now.AddDays(-2), "Intel Bluetooth driver 23.60.0", "Driver", "Success"));
+            l.Add(Entry(now.AddDays(-3), "Realtek card reader driver 10.0.22", "Driver", "Failed"));
+            l.Add(Entry(now.AddDays(-12), "Intel Chipset driver 10.1.18", "Driver", "Success"));
+            return l;
+        }
+
+        static HistoryEntry Entry(DateTime t, string title, string kind, string result)
+        {
+            HistoryEntry e = new HistoryEntry();
+            e.Time = t;
+            e.Title = title;
+            e.Kind = kind;
+            e.Result = result;
+            e.Vendor = Vendors.Name(DemoMode.Vendor);
+            return e;
+        }
+
+        // For the screenshots of the notice: the made-up status as the notice of one kind.
+        public static NoticeModel Notice(string kind, DateTime now)
+        {
+            SmartStatus st = Status(now);
+            NoticeModel m = new NoticeModel();
+            m.Deadline = st.RestartDeadline;
+            m.StatusWrittenAt = st.WrittenAt;
+            if (kind == "countdown")
+            {
+                m.Level = NoticeLevel.Countdown;
+                m.Ends = now.AddMinutes(12).AddSeconds(34);
+                m.Title = "Your PC restarts at " + SmartNotifyText.Clock(m.Ends.Value);
+                m.Text = "Save your work. Windows restarts to finish the updates.";
+            }
+            else if (kind == "info")
+            {
+                m.Level = NoticeLevel.Info;
+                m.Title = "Updates installed";
+                m.Text = SmartNotifyText.UpdatesInstalled(3);
+                m.AutoHideSeconds = SmartNoticeRules.InfoSeconds;
+            }
+            else
+            {
+                m.Level = kind == "deadline" ? NoticeLevel.DeadlineSoon : NoticeLevel.RestartNeeded;
+                m.Title = SmartNoticeRules.RestartTitle;
+                m.Text = st.NoticeText;
+                SmartNoticeRules.Offer(m, Settings(), now);
+            }
+            return m;
+        }
+    }
+}

@@ -179,7 +179,7 @@ namespace PatchVice.Tests
                 if (p.Id == PageIds.Settings) continue;
                 T.Check(Type.GetType("PatchVice." + p.ClassName, false) != null, "registry: the class of " + p.Id + " is in the build");
             }
-            string[] order = { PageIds.Home, PageIds.Updates, PageIds.Drivers, PageIds.Software, PageIds.History, PageIds.Fleet, PageIds.Packages, PageIds.Settings };
+            string[] order = { PageIds.Home, PageIds.Updates, PageIds.Smart, PageIds.Drivers, PageIds.Software, PageIds.History, PageIds.Fleet, PageIds.Packages, PageIds.Settings };
             for (int i = 0; i < order.Length; i++) T.Equal(order[i], PageRegistry.All[i].Id, "registry: page " + i + " in the sidebar order");
         }
 
@@ -220,11 +220,11 @@ namespace PatchVice.Tests
             SidebarFit.Fit(900, 1f, out row, out labels, out scrolls);
             T.Check(row == 36 && labels && !scrolls, "fit 900: 36 px rows, labels, no scroll (" + row + ")");
             SidebarFit.Fit(500, 1f, out row, out labels, out scrolls);
-            T.Check(row == 36 && labels && !scrolls, "fit 500: 36 px rows, labels, no scroll (" + row + ")");
+            T.Check(row == 32 && labels && !scrolls, "fit 500: 32 px rows, labels, no scroll (" + row + ")");
             SidebarFit.Fit(480, 1f, out row, out labels, out scrolls);
-            T.Check(row == 32 && labels && !scrolls, "fit 480: 32 px rows, labels, no scroll (" + row + ")");
+            T.Check(row == 28 && labels && !scrolls, "fit 480: 28 px rows, labels, no scroll (" + row + ")");
             SidebarFit.Fit(430, 1f, out row, out labels, out scrolls);
-            T.Check(row == 28 && labels && !scrolls, "fit 430: 28 px rows, labels, no scroll (" + row + ")");
+            T.Check(row == 28 && !labels && !scrolls, "fit 430: 28 px rows, no labels, no scroll (" + row + ")");
             SidebarFit.Fit(400, 1f, out row, out labels, out scrolls);
             T.Check(row == 28 && !labels && !scrolls, "fit 400: 28 px rows, no labels, no scroll (" + row + ")");
             SidebarFit.Fit(300, 1f, out row, out labels, out scrolls);

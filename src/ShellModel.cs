@@ -155,7 +155,7 @@ namespace PatchVice
     // How the sidebar fits the height of the window.
     public static class SidebarFit
     {
-        public const int Pages = 8;
+        public const int Pages = 9;
         public const int Groups = 3;
         // The rows below the pages: Help and Fold (Settings is a page, counted in Pages).
         public const int BottomRows = 2;

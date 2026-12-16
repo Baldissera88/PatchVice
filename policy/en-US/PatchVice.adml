@@ -80,6 +80,156 @@ If you disable or do not configure this policy, PatchVice uses hpia.hpcloud.hp.c
 Only an https address without a user name is used.
 
 If you disable or do not configure this policy, PatchVice uses download.lenovo.com.</string>
+      <string id="SUPPORTED_PatchVice_1_1">PatchVice 1.1.0 or later</string>
+      <string id="PatchViceSmart">Smart updates</string>
+      <string id="SmartUpdates">Turn on Smart updates</string>
+      <string id="SmartUpdates_Help">Smart updates keep Dell, HP and Lenovo PCs current on their own, without a restart every day. PatchVice installs what needs no restart when the user is not disturbed, collects everything that needs a restart into one restart window a week, installs in rings with a wait after the vendor's release date, and checks the PC after the restart.
+
+If you enable this policy, Smart updates run on the PC (a scheduled task of PatchVice, installed by the MSI or by the register script), and the Smart updates page shows the settings read only.
+
+If you disable this policy, Smart updates do not run and cannot be turned on from the Smart updates page.
+
+If you do not configure this policy, Smart updates run only when the local setting on the Smart updates page is on. It is off by default.</string>
+      <string id="Ring">Ring</string>
+      <string id="Ring_Help">The ring says how long a PC waits after the vendor's release date before it installs an update. Pilot installs at once, Early waits a few days, Broad waits longest. Put a few PCs in Pilot and Early so that a bad update shows up there first.
+
+The waits per ring are: Pilot 0 days for everything. Early: drivers 3, firmware 7, BIOS 14, software 3. Broad: drivers 7, firmware 14, BIOS 30, software 7. The four wait settings below override these numbers.
+
+If you do not configure this policy, the ring is Broad, the safest one.</string>
+      <string id="Ring_Pilot">Pilot</string>
+      <string id="Ring_Early">Early</string>
+      <string id="Ring_Broad">Broad</string>
+      <string id="WaitDriverDays">Days to wait for drivers</string>
+      <string id="WaitDriverDays_Help">How many days PatchVice waits after the vendor released an drivers update before it installs it. The day counts from the release date in the vendor catalog; an update with no release date counts from the day PatchVice first saw it. A value from 0 to 365 is valid.
+
+If you enable this policy, the number here replaces the wait of the ring (drivers: Pilot 0, Early 3, Broad 7).
+
+If you disable or do not configure this policy, the wait of the ring is used.</string>
+      <string id="WaitFirmwareDays">Days to wait for firmware</string>
+      <string id="WaitFirmwareDays_Help">How many days PatchVice waits after the vendor released an firmware update before it installs it. The day counts from the release date in the vendor catalog; an update with no release date counts from the day PatchVice first saw it. A value from 0 to 365 is valid.
+
+If you enable this policy, the number here replaces the wait of the ring (firmware: Pilot 0, Early 7, Broad 14).
+
+If you disable or do not configure this policy, the wait of the ring is used.</string>
+      <string id="WaitBiosDays">Days to wait for BIOS</string>
+      <string id="WaitBiosDays_Help">How many days PatchVice waits after the vendor released an BIOS update before it installs it. The day counts from the release date in the vendor catalog; an update with no release date counts from the day PatchVice first saw it. A value from 0 to 365 is valid.
+
+If you enable this policy, the number here replaces the wait of the ring (BIOS: Pilot 0, Early 14, Broad 30).
+
+If you disable or do not configure this policy, the wait of the ring is used.</string>
+      <string id="WaitSoftwareDays">Days to wait for vendor software</string>
+      <string id="WaitSoftwareDays_Help">How many days PatchVice waits after the vendor released an vendor software update before it installs it. The day counts from the release date in the vendor catalog; an update with no release date counts from the day PatchVice first saw it. A value from 0 to 365 is valid.
+
+If you enable this policy, the number here replaces the wait of the ring (vendor software: Pilot 0, Early 3, Broad 7).
+
+If you disable or do not configure this policy, the wait of the ring is used.</string>
+      <string id="CriticalSkipsWait">Critical updates skip the wait</string>
+      <string id="CriticalSkipsWait_Help">Vendors mark some updates as critical, for example a security fix. By default they wait like every other update.
+
+If you enable this policy, a critical update installs at once and does not wait for the days of the ring. It still follows the other rules: a restart update still waits for the restart window and BIOS and firmware never install on battery.
+
+If you disable or do not configure this policy, critical updates wait like the others.</string>
+      <string id="Hold">Hold updates</string>
+      <string id="Hold_Help">A list of updates that must not install on any PC. Write one entry per line: a vendor id (for example a Dell, HP or Lenovo package id) or a word from the title of the update (for example "Thunderbolt"). A word matches every update whose title contains it, whatever the letter case.
+
+Use this when an update has a known problem and you want to stop it everywhere while you wait for a new version. The health check of a PC can also hold an update on that PC by itself. It is shown in the status, so you can add it here to hold it for everyone.
+
+If you enable this policy, the updates on the list are never installed by Smart updates.
+
+If you disable or do not configure this policy, nothing is held by policy.</string>
+      <string id="Kinds">Kinds of updates</string>
+      <string id="Kinds_Help">The kinds of updates that Smart updates handle, as a list separated by commas. The words are bios, driver, firmware, software and dock.
+
+If you enable this policy, only the kinds in the list are installed. A BIOS is also only installed when "Allow BIOS updates" below is not turned off.
+
+If you disable or do not configure this policy, Smart updates handle all five kinds.</string>
+      <string id="IncludeOptional">Include optional updates</string>
+      <string id="IncludeOptional_Help">Vendors mark some updates as optional: nice to have, but not needed for security or stability.
+
+If you enable this policy, optional updates are installed too, with the same waits and rules.
+
+If you disable or do not configure this policy, only recommended and critical updates are installed. This is the default.</string>
+      <string id="RestartSchedule">Restart schedule</string>
+      <string id="RestartSchedule_Help">How often the restart window comes. Updates that need a restart (BIOS, firmware, and drivers that the vendor says need one) are collected and installed in the window, so a PC does not restart every day.
+
+Daily: the window comes every day at the start time. The restart day is not used.
+Weekly: the window comes on the restart day of every week. This is the default.
+Monthly: the window comes once a month, on the restart day of the week chosen by "Week of the month".
+
+The setting "Days between restarts" is the fewest days between two restarts that PatchVice asks for, and it still applies.
+
+If you do not configure this policy, the schedule is Weekly.</string>
+      <string id="RestartSchedule_Daily">Daily</string>
+      <string id="RestartSchedule_Weekly">Weekly</string>
+      <string id="RestartSchedule_Monthly">Monthly</string>
+      <string id="MonthlyWeek">Week of the month (monthly schedule)</string>
+      <string id="MonthlyWeek_Help">Used only when the restart schedule is Monthly. It says which restart day of the month is the window: the first, second, third or fourth one, or the last one.
+
+For example, Second together with the restart day Wednesday means the second Wednesday of the month, which is the day after Patch Tuesday. Windows updates have usually been installed by then, and PatchVice can use that restart too.
+
+If you do not configure this policy, the second one is used.</string>
+      <string id="MonthlyWeek_First">First</string>
+      <string id="MonthlyWeek_Second">Second</string>
+      <string id="MonthlyWeek_Third">Third</string>
+      <string id="MonthlyWeek_Fourth">Fourth</string>
+      <string id="MonthlyWeek_Last">Last</string>
+      <string id="RestartDay">Restart day</string>
+      <string id="RestartDay_Help">The day of the week of the restart window. It is used when the restart schedule is Weekly (every week on this day) or Monthly (this day in the week of the month that you choose). It is not used when the schedule is Daily.
+
+If you do not configure this policy, the day is Wednesday.</string>
+      <string id="RestartDay_Monday">Monday</string>
+      <string id="RestartDay_Tuesday">Tuesday</string>
+      <string id="RestartDay_Wednesday">Wednesday</string>
+      <string id="RestartDay_Thursday">Thursday</string>
+      <string id="RestartDay_Friday">Friday</string>
+      <string id="RestartDay_Saturday">Saturday</string>
+      <string id="RestartDay_Sunday">Sunday</string>
+      <string id="RestartWindowStart">Restart window starts at</string>
+      <string id="RestartWindowStart_Help">The time of day when the restart window starts on a day of the schedule, in the local time of the PC, written as hours and minutes with a colon, for example 17:00. Restart updates are installed from this time on. A value that is not a time of day is ignored.
+
+If you do not configure this policy, the window starts at 17:00.</string>
+      <string id="RestartEveryDays">Days between restarts</string>
+      <string id="RestartEveryDays_Help">The fewest days between two restarts that PatchVice asks for, even when the schedule would allow one sooner. A value from 1 to 30 is valid. A restart that Windows needs anyway (Windows Update, an installer) is not counted: PatchVice installs restart updates at that restart and it does not use up the time.
+
+If you do not configure this policy, the value follows the schedule: 1 day for Daily, 7 days for Weekly (one restart a week at most) and 28 days for Monthly.</string>
+      <string id="RestartDeadlineHours">Hours until the restart is required</string>
+      <string id="RestartDeadlineHours_Help">After restart updates are installed, the user is asked to restart: now, tonight, or later. This is how many hours the user has from the install. A value from 4 to 336 (14 days) is valid.
+
+Before the deadline the user sees a countdown of 15 minutes with a last "Restart now", then Windows restarts. PatchVice never restarts during a call or a presentation, unless the deadline is past by more than the grace hours below.
+
+If you do not configure this policy, the deadline is 48 hours.</string>
+      <string id="DeadlineGraceHours">Grace hours after the deadline</string>
+      <string id="DeadlineGraceHours_Help">How many extra hours PatchVice waits after the deadline when the user is in a call, presenting or running a full-screen app. After that the PC restarts even then. A value from 0 to 72 is valid. 0 means no grace.
+
+If you do not configure this policy, the grace is 8 hours.</string>
+      <string id="TonightTime">Time for "Restart tonight"</string>
+      <string id="TonightTime_Help">The time of day that the answer "Restart tonight" means, in the local time of the PC, written as hours and minutes with a colon, for example 22:00. The PC must be on and signed in or locked for the restart to happen then. A value that is not a time of day is ignored.
+
+If you do not configure this policy, the time is 22:00.</string>
+      <string id="MinBatteryPercent">Lowest battery level for installs</string>
+      <string id="MinBatteryPercent_Help">Nothing installs on a PC that runs on battery with less charge than this. A value from 0 to 100 is valid. A PC on mains power is not limited. A BIOS or firmware update never installs on battery, whatever the value is.
+
+If you do not configure this policy, the value is 50 percent.</string>
+      <string id="MeteredMaxMB">Largest download on a metered connection</string>
+      <string id="MeteredMaxMB_Help">On a metered connection (for example a mobile hotspot) PatchVice only downloads updates that are smaller than this. A value from 0 to 100000 is valid. 0 means nothing is downloaded on a metered connection.
+
+If you do not configure this policy, the limit is 200 MB.</string>
+      <string id="IdleMinutes">Minutes of idle time before disruptive drivers</string>
+      <string id="IdleMinutes_Help">Some drivers (display, network, Bluetooth, audio, USB controllers, docks) can blank the screen or drop a call while they install. They install only when no one is signed in, when the session is locked, or when the user has not touched the PC for this many minutes, or in the restart window. A value from 1 to 240 is valid.
+
+If you do not configure this policy, the value is 15 minutes.</string>
+      <string id="HealthCheck">Check the PC after the restart</string>
+      <string id="HealthCheck_Help">Before restart updates are installed, PatchVice saves the list of devices with a problem and the driver versions. After the restart it compares them. A device that now has a problem and that an update touched is reported, and the update is held on this PC. The same check runs after drivers that need no restart.
+
+If you disable this policy, PatchVice does not check and does not hold anything by itself.
+
+If you enable this policy or do not configure it, the check is on. This is the default.</string>
+      <string id="AllowBios">Allow BIOS updates</string>
+      <string id="AllowBios_Help">A BIOS update restarts the PC and is the update that can do the most harm when it goes wrong, so Smart updates only install it in the restart window, never on battery, and after the BIOS wait of the ring.
+
+If you disable this policy, Smart updates never install a BIOS. Firmware, drivers and software are not affected.
+
+If you enable this policy or do not configure it, BIOS updates are installed by the rules above. This is the default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="GraphClientId">
@@ -111,6 +261,69 @@ If you disable or do not configure this policy, PatchVice uses download.lenovo.c
         <textBox refId="LenovoCatalogUrl">
           <label>Address (https)</label>
         </textBox>
+      </presentation>
+      <presentation id="Ring">
+        <dropdownList refId="Ring" noSort="true" defaultItem="2">Ring</dropdownList>
+      </presentation>
+      <presentation id="WaitDriverDays">
+        <decimalTextBox refId="WaitDriverDays" defaultValue="7" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="WaitFirmwareDays">
+        <decimalTextBox refId="WaitFirmwareDays" defaultValue="14" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="WaitBiosDays">
+        <decimalTextBox refId="WaitBiosDays" defaultValue="30" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="WaitSoftwareDays">
+        <decimalTextBox refId="WaitSoftwareDays" defaultValue="7" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="Hold">
+        <multiTextBox refId="Hold" />
+      </presentation>
+      <presentation id="Kinds">
+        <textBox refId="Kinds">
+          <label>Kinds (bios,driver,firmware,software,dock)</label>
+          <defaultValue>driver,firmware,software,dock</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="RestartSchedule">
+        <dropdownList refId="RestartSchedule" noSort="true" defaultItem="1">How often</dropdownList>
+      </presentation>
+      <presentation id="MonthlyWeek">
+        <dropdownList refId="MonthlyWeek" noSort="true" defaultItem="1">Week of the month</dropdownList>
+      </presentation>
+      <presentation id="RestartDay">
+        <dropdownList refId="RestartDay" noSort="true" defaultItem="2">Day of the week</dropdownList>
+      </presentation>
+      <presentation id="RestartWindowStart">
+        <textBox refId="RestartWindowStart">
+          <label>Time (24 hours, for example 17:00)</label>
+          <defaultValue>17:00</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="RestartEveryDays">
+        <decimalTextBox refId="RestartEveryDays" defaultValue="7" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="RestartDeadlineHours">
+        <decimalTextBox refId="RestartDeadlineHours" defaultValue="48" spinStep="1">Hours</decimalTextBox>
+      </presentation>
+      <presentation id="DeadlineGraceHours">
+        <decimalTextBox refId="DeadlineGraceHours" defaultValue="8" spinStep="1">Hours</decimalTextBox>
+      </presentation>
+      <presentation id="TonightTime">
+        <textBox refId="TonightTime">
+          <label>Time (24 hours, for example 22:00)</label>
+          <defaultValue>22:00</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="MinBatteryPercent">
+        <decimalTextBox refId="MinBatteryPercent" defaultValue="50" spinStep="1">Percent</decimalTextBox>
+      </presentation>
+      <presentation id="MeteredMaxMB">
+        <decimalTextBox refId="MeteredMaxMB" defaultValue="200" spinStep="1">Megabytes</decimalTextBox>
+      </presentation>
+      <presentation id="IdleMinutes">
+        <decimalTextBox refId="IdleMinutes" defaultValue="15" spinStep="1">Minutes</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

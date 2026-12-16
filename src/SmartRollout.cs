@@ -1,0 +1,287 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Text;
+    using System.Text.RegularExpressions;
+
+    // One value that the agent keeps under HKLM\SOFTWARE\PatchVice\Smart for reports: name, type (S text, D number) and the
+    // key of the PV1 line that carries it.
+    public sealed class SmartValue
+    {
+        public string Name;
+        public bool Number;
+        public string Pv1;
+        public SmartValue(string name, bool number, string pv1) { Name = name; Number = number; Pv1 = pv1; }
+    }
+
+    // Generators for rolling Smart updates out: the Intune platform scripts, the status remediation, the ring files for
+    // Intune, GPO and Configuration Manager, and the hardware inventory MOF. Strings only, plus Write(folder).
+    public static class SmartRollout
+    {
+        public const string RegisterName = "Register-PatchViceSmartUpdates.ps1";
+        public const string UnregisterName = "Unregister-PatchViceSmartUpdates.ps1";
+        public const string StatusName = "Report-PatchViceSmartStatus.ps1";
+        public const string RemediationDisplayName = "PatchVice Smart updates status";
+        public const string RegKey = @"SOFTWARE\PatchVice\Smart";
+        public const string PolicyKey = @"SOFTWARE\Policies\PatchVice\Smart";
+        // Intune keeps at most this many characters of what a detection script writes.
+        public const int MaxLine = 2048;
+
+        // The status values of HKLM\SOFTWARE\PatchVice\Smart, written by the agent (SmartAgent) after every run.
+        public static readonly SmartValue[] Values =
+        {
+            new SmartValue("Ring", false, "ring"),
+            new SmartValue("Schedule", false, "sched"),
+            new SmartValue("Enabled", true, "on"),
+            new SmartValue("Waiting", true, "waiting"),
+            new SmartValue("Installed", true, "installed"),
+            new SmartValue("Held", true, "held"),
+            new SmartValue("RestartPending", true, "restart"),
+            new SmartValue("RestartDeadline", false, "deadline"),
+            new SmartValue("HealthProblems", true, "health"),
+            new SmartValue("LastRun", false, "run"),
+            new SmartValue("LastError", false, "err"),
+            new SmartValue("Summary", false, "sum")
+        };
+
+        public static string Crlf(string s)
+        {
+            return Regex.Replace(s ?? "", "\r?\n", "\r\n");
+        }
+
+        // Finds the exe in the 64-bit registry view and Program Files, also from a 32-bit PowerShell.
+        const string FindExe = @"function Get-PatchViceExe {
+    $dir = $null
+    try {
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        $key = $base.OpenSubKey('SOFTWARE\PatchVice')
+        if ($key) { $dir = [string]$key.GetValue('InstallDir'); $key.Close() }
+    } catch { }
+    if (-not $dir) {
+        $pf = $env:ProgramW6432
+        if (-not $pf) { $pf = $env:ProgramFiles }
+        $dir = Join-Path $pf 'PatchVice'
+    }
+    $exe = Join-Path $dir 'PatchVice.exe'
+    if (Test-Path -LiteralPath $exe) { return $exe }
+    return $null
+}
+";
+
+        static string Run(string verb, string what, string already)
+        {
+            return @"# " + (verb == "/register" ? RegisterName : UnregisterName) + @"
+# Intune platform script (Devices, Scripts and remediations, Platform scripts).
+# Run it as the system account, with the 64-bit PowerShell host, no signature check.
+# " + what + @"
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+" + FindExe + @"
+$exe = Get-PatchViceExe
+if (-not $exe) {
+    Write-Output 'PatchVice is not installed on this PC.'
+    exit 2
+}
+try {
+    $proc = Start-Process -FilePath $exe -ArgumentList '" + verb + @"' -Wait -PassThru -WindowStyle Hidden
+    $code = [int]$proc.ExitCode
+} catch {
+    Write-Output ('PatchVice could not be started: ' + $_.Exception.Message)
+    exit 1
+}
+Write-Output ('PatchVice " + verb + @" finished with exit code ' + $code + '.')
+exit $code
+";
+        }
+
+        public static string RegisterScript()
+        {
+            return Crlf(Run("/register", "Creates the scheduled tasks of Smart updates (the agent and the notices). Safe to run again.", ""));
+        }
+
+        public static string UnregisterScript()
+        {
+            return Crlf(Run("/unregister", "Removes the scheduled tasks of Smart updates. The PatchVice program stays.", ""));
+        }
+
+        // The status remediation: detection only. It writes one line and exits 1 when a restart is pending or the health check
+        // found a problem, so Intune shows "with issues". The line is built as Pv1.Line does.
+        public static string StatusScript()
+        {
+            string s = @"# " + StatusName + @"
+# Intune remediation (Devices, Scripts and remediations, Remediations): a detection script only, no remediation script.
+# Run it as the system account, with the 64-bit PowerShell host, no signature check, once a day.
+# It reads HKLM\SOFTWARE\PatchVice\Smart and writes ONE line (at most " + MaxLine + @" characters):
+# PV1|ring=Early|sched=Weekly|on=1|waiting=3|installed=2|held=1|restart=1|deadline=2026-12-18T17:00|health=0|run=2026-12-16T13:12|err=|sum=text
+# sched is the restart schedule: Daily, Weekly or Monthly (the Schedule value, else the policy RestartSchedule, else Weekly).
+# Exit 0: no restart pending and no health problem. Exit 1: a restart is pending or a device has a problem.
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$MaxLine = " + MaxLine + @"
+$inv = [System.Globalization.CultureInfo]::InvariantCulture
+
+function Get-SmartKey {
+    try {
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        return $base.OpenSubKey('" + RegKey + @"')
+    } catch { return $null }
+}
+
+# Text for the line: no bar, no line break, no control character, cut at Max.
+function Get-Text($Key, [string]$Name, [int]$Max) {
+    $v = $null
+    try { $v = $Key.GetValue($Name) } catch { }
+    if ($null -eq $v) { return '' }
+    $t = [string]$v
+    $t = [regex]::Replace($t, '[|\u0000-\u001F\u007F\s]+', ' ').Trim()
+    if ($t.Length -gt $Max) { $t = $t.Substring(0, $Max).Trim() }
+    return $t
+}
+
+function Get-Number($Key, [string]$Name) {
+    $v = $null
+    try { $v = $Key.GetValue($Name) } catch { }
+    if ($null -eq $v) { return 0 }
+    $n = 0
+    if ([int]::TryParse(([string]$v), [System.Globalization.NumberStyles]::Integer, $inv, [ref]$n)) {
+        if ($n -lt 0) { return 0 }
+        if ($n -gt 100000) { return 100000 }
+        return $n
+    }
+    return 0
+}
+
+# A date as local yyyy-MM-ddTHH:mm, or empty.
+function Get-When($Key, [string]$Name) {
+    $v = $null
+    try { $v = $Key.GetValue($Name) } catch { }
+    if ($null -eq $v) { return '' }
+    $d = [datetime]::MinValue
+    if ([datetime]::TryParse(([string]$v), $inv, [System.Globalization.DateTimeStyles]::RoundtripKind, [ref]$d)) {
+        if ($d.Kind -eq [System.DateTimeKind]::Utc) { $d = $d.ToLocalTime() }
+        if ($d.Year -lt 2000) { return '' }
+        return $d.ToString('yyyy-MM-ddTHH:mm', $inv)
+    }
+    return ''
+}
+
+function Get-Schedule($Key) {
+    $s = Get-Text $Key 'Schedule' 10
+    if (-not $s) {
+        try {
+            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+            $pk = $base.OpenSubKey('" + PolicyKey + @"')
+            if ($pk) { $s = Get-Text $pk 'RestartSchedule' 10; $pk.Close() }
+        } catch { }
+    }
+    if ($s -notin @('Daily', 'Weekly', 'Monthly')) { $s = 'Weekly' }
+    return $s
+}
+
+$key = Get-SmartKey
+if (-not $key) {
+    Write-Output 'PV1|ring=|sched=|on=0|waiting=0|installed=0|held=0|restart=0|deadline=|health=0|run=|err=|sum=Smart updates have not run on this PC.'
+    exit 0
+}
+
+$ring = Get-Text $key 'Ring' 10
+if ($ring -notin @('Pilot', 'Early', 'Broad')) { $ring = '' }
+$on = 0
+if ((Get-Number $key 'Enabled') -ne 0) { $on = 1 }
+$restart = 0
+if ((Get-Number $key 'RestartPending') -ne 0) { $restart = 1 }
+$health = Get-Number $key 'HealthProblems'
+$head = 'PV1|ring=' + $ring +
+    '|sched=' + (Get-Schedule $key) +
+    '|on=' + $on +
+    '|waiting=' + (Get-Number $key 'Waiting') +
+    '|installed=' + (Get-Number $key 'Installed') +
+    '|held=' + (Get-Number $key 'Held') +
+    '|restart=' + $restart +
+    '|deadline=' + (Get-When $key 'RestartDeadline') +
+    '|health=' + $health +
+    '|run=' + (Get-When $key 'LastRun') +
+    '|err=' + (Get-Text $key 'LastError' 160) +
+    '|sum='
+";
+            s += @"$sum = Get-Text $key 'Summary' $MaxLine
+$key.Close()
+$room = $MaxLine - $head.Length
+if ($room -lt 0) { $room = 0 }
+if ($sum.Length -gt $room) { $sum = $sum.Substring(0, $room).Trim() }
+Write-Output ($head + $sum)
+if ($restart -ne 0 -or $health -gt 0) { exit 1 }
+exit 0
+";
+            return Crlf(s);
+        }
+
+        // ---------- writing ----------
+
+        static string Put(string folder, string name, string text)
+        {
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, name);
+            File.WriteAllText(path, text, new UTF8Encoding(false));
+            return path;
+        }
+
+        public static List<string> WritePlatformScripts(string folder)
+        {
+            Check(folder);
+            List<string> l = new List<string>();
+            l.Add(Put(folder, RegisterName, RegisterScript()));
+            l.Add(Put(folder, UnregisterName, UnregisterScript()));
+            return l;
+        }
+
+        public static List<string> WriteStatusRemediation(string folder)
+        {
+            Check(folder);
+            List<string> l = new List<string>();
+            l.Add(Put(folder, StatusName, StatusScript()));
+            return l;
+        }
+
+        public static List<string> WriteRingFiles(string folder)
+        {
+            Check(folder);
+            List<string> l = new List<string>();
+            foreach (Ring r in SmartRings.All) l.Add(Put(folder, SmartRings.RegName(r), SmartRings.RegFile(r)));
+            l.Add(Put(folder, SmartRings.CsvName, SmartRings.Csv(",")));
+            l.Add(Put(folder, SmartRings.ReadmeName, SmartRings.Readme()));
+            return l;
+        }
+
+        public static List<string> WriteMof(string folder)
+        {
+            Check(folder);
+            List<string> l = new List<string>();
+            l.Add(Put(folder, SmartMof.ConfigurationName, SmartMof.Configuration()));
+            l.Add(Put(folder, SmartMof.ImportName, SmartMof.Import()));
+            return l;
+        }
+
+        // Everything, in subfolders: scripts, remediation, rings, policy, mof.
+        public static List<string> Write(string folder)
+        {
+            Check(folder);
+            List<string> l = new List<string>();
+            l.AddRange(WritePlatformScripts(Path.Combine(folder, "platform-scripts")));
+            l.AddRange(WriteStatusRemediation(Path.Combine(folder, "status-remediation")));
+            l.AddRange(WriteRingFiles(Path.Combine(folder, "rings")));
+            l.AddRange(SmartPolicyFiles.Write(Path.Combine(folder, "policy")));
+            l.AddRange(WriteMof(Path.Combine(folder, "configmgr")));
+            return l;
+        }
+
+        static void Check(string folder)
+        {
+            if (string.IsNullOrEmpty(folder)) throw new ArgumentException("Give a folder.");
+        }
+    }
+}
