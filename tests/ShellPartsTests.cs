@@ -164,7 +164,7 @@ namespace PatchVice.Tests
             foreach (XmlNode p in admx.SelectNodes("//p:policy", na))
             {
                 string pk = p.Attributes["key"].Value;
-                T.Check(pk == @"Software\Policies\PatchVice" || pk == @"Software\Policies\PatchVice\Smart", "policy key of " + p.Attributes["name"].Value);
+                T.Check(pk == @"Software\Policies\PatchVice" || pk == @"Software\Policies\PatchVice\Smart" || pk == @"Software\Policies\PatchVice\BiosSettings", "policy key of " + p.Attributes["name"].Value);
                 foreach (XmlNode v in p.SelectNodes("@valueName | .//@valueName", na)) values[v.Value] = p.Attributes["name"].Value;
                 string dn = Regex.Match(p.Attributes["displayName"].Value, @"\$\(string\.(.+)\)").Groups[1].Value;
                 string ex = Regex.Match(p.Attributes["explainText"].Value, @"\$\(string\.(.+)\)").Groups[1].Value;
@@ -178,8 +178,54 @@ namespace PatchVice.Tests
                 T.Check(values.ContainsKey(v), "ADMX has a policy for " + v);
             }
             T.Equal(PolicyNames.Key, @"SOFTWARE\Policies\PatchVice", "policy key constant");
+            // 1.3: every new policy is there, under the key its reader uses.
+            string[] main13 = { "Advisories", "AdvisoryOnline", "ProvisionTimeoutMinutes", "ProvisionMaxItemMB", "DriverBackup", "DriverBackupMaxMB", "LockTray", "ServiceTray" };
+            string[] smart13 = { "SecurityFixesSkipWait", "SecuritySkipWaitCvss", "AutoRollback" };
+            string[] bios13 = { "SecureBoot", "Tpm", "TpmActivation", "Virtualization", "VtD", "KernelDmaProtection", "BootFromUsb", "BootFromNetwork", "WakeOnLan",
+                "ThunderboltSecurity", "AdminPasswordSet", "BootOrder", "BiosSettingsEnforce", "BiosPasswordFile" };
+            Check13(admx, na, main13, @"Software\Policies\PatchVice");
+            Check13(admx, na, smart13, @"Software\Policies\PatchVice\Smart");
+            Check13(admx, na, bios13, @"Software\Policies\PatchVice\BiosSettings");
+            foreach (string c in new string[] { "PatchViceAdvisories", "PatchViceBios", "PatchViceRollback", "PatchViceProvisioning", "PatchViceService" })
+                T.Check(admx.SelectSingleNode("//p:category[@name='" + c + "']", na) != null, "category " + c);
+            // The names of the readers: the constants of the Policy partial classes are in the ADMX.
+            T.Equal(Policy.SecurityFixesSkipWaitName, "SecurityFixesSkipWait", "reader name SecurityFixesSkipWait");
+            T.Equal(Policy.BiosEnforceName, "BiosSettingsEnforce", "reader name BiosSettingsEnforce");
+            T.Equal(Policy.ProvisionMaxSizeName, "ProvisionMaxItemMB", "reader name ProvisionMaxItemMB");
+            T.Equal(Policy.BiosSubKey, "BiosSettings", "bios sub key");
+            // The enum of a BIOS setting writes the strings On and Off.
+            XmlNode sb = admx.SelectSingleNode("//p:policy[@name='SecureBoot']//p:enum", na);
+            T.Check(sb != null && sb.SelectNodes(".//p:string", na).Count == 2 && sb.InnerText.Contains("On") && sb.InnerText.Contains("Off"), "SecureBoot is an On/Off list");
+            // Limits of the numbers match the readers.
+            XmlNode cv = admx.SelectSingleNode("//p:policy[@name='SecuritySkipWaitCvss']//p:decimal", na);
+            T.Check(cv != null && cv.Attributes["minValue"].Value == "1" && cv.Attributes["maxValue"].Value == "10", "SecuritySkipWaitCvss 1 to 10");
+            XmlNode pt = admx.SelectSingleNode("//p:policy[@name='ProvisionTimeoutMinutes']//p:decimal", na);
+            T.Check(pt != null && pt.Attributes["minValue"].Value == "1" && pt.Attributes["maxValue"].Value == "720", "ProvisionTimeoutMinutes 1 to 720");
+            // Every presentation the ADMX points to exists in the ADML.
+            foreach (XmlNode p in admx.SelectNodes("//p:policy[@presentation]", na))
+            {
+                string pid = Regex.Match(p.Attributes["presentation"].Value, @"\$\(presentation\.(.+)\)").Groups[1].Value;
+                T.Check(adml.SelectSingleNode("//p:presentation[@id='" + pid + "']", nl) != null, "ADML has presentation " + pid);
+            }
+            foreach (XmlNode ci in admx.SelectNodes("//p:category", na))
+            {
+                string cn = Regex.Match(ci.Attributes["displayName"].Value, @"\$\(string\.(.+)\)").Groups[1].Value;
+                T.Check(adml.SelectSingleNode("//p:string[@id='" + cn + "']", nl) != null, "ADML has category text " + cn);
+            }
             foreach (XmlNode s in adml.SelectNodes("//p:string", nl))
                 T.Check(s.InnerText.IndexOf("Contoso", StringComparison.OrdinalIgnoreCase) < 0, "no real company in " + s.Attributes["id"].Value);
+        }
+
+        static void Check13(XmlDocument admx, XmlNamespaceManager na, string[] names, string key)
+        {
+            foreach (string n in names)
+            {
+                XmlNode p = admx.SelectSingleNode("//p:policy[@name='" + n + "']", na);
+                T.Check(p != null, "ADMX has the policy " + n);
+                if (p == null) continue;
+                T.Equal(key, p.Attributes["key"].Value, "key of " + n);
+                T.Check(p.SelectSingleNode("@valueName | .//@valueName", na) != null, "value name of " + n);
+            }
         }
 
         static List<string> FormIds(string file)

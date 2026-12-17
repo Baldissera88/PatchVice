@@ -79,7 +79,7 @@ namespace PatchVice
             lblSmartCount = AdminUi.Note("", wraps);
             lblSmartCount.Margin = new Padding(8, 6, 0, 0);
             lvSmart = AdminUi.List("Smart updates status of the devices", 380, 0, false,
-                "Device|150", "Model|170", "Ring|105", "Schedule|85", "Waiting|70|r", "Restart|170", "Health|70|r", "Other update tools|190", "Last run|110", "Error|220");
+                "Device|150", "Model|170", "Ring|105", "Schedule|85", "Waiting|70|r", "Restart|170", "Health|70|r", "Other update tools|170", "BIOS settings|125|r", "Last run|110", "Error|220");
             lvSmart.ColumnClick += delegate (object s, ColumnClickEventArgs e)
             {
                 if (smartSort == e.Column) smartDescending = !smartDescending; else { smartSort = e.Column; smartDescending = false; }
@@ -231,7 +231,7 @@ namespace PatchVice
                     Pv1Status st = d.Status;
                     ListViewItem i = AdminUi.Row(d, d.Name, d.Model ?? "", SmartFleet.RingText(d), st == null ? "" : st.Schedule ?? "",
                         st == null ? "" : FleetView.N(st.Waiting.GetValueOrDefault()), SmartFleet.DeadlineText(d, now),
-                        st == null ? "" : FleetView.N(st.Health.GetValueOrDefault()), SmartFleet.ConflictsText(d), SmartFleet.LastRunText(d), st == null ? "No status line" : st.Error ?? "");
+                        st == null ? "" : FleetView.N(st.Health.GetValueOrDefault()), SmartFleet.ConflictsText(d), SmartFleet.BiosText(d), SmartFleet.LastRunText(d), st == null ? "No status line" : st.Error ?? "");
                     if (SmartFleet.IsOverdue(d, now) || SmartFleet.HasHealth(d) || SmartFleet.HasError(d)) i.ForeColor = Theme.ErrFg;
                     else if (SmartFleet.IsStale(d, now.ToUniversalTime()) || SmartFleet.HasConflicts(d)) i.ForeColor = Theme.WarnFg;
                     lvSmart.Items.Add(i);

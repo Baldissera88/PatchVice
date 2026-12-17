@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.9** (latest) | A restart that is already waiting no longer stops drivers and software: they install and finish with that restart. BIOS and firmware still wait for the restart | |
+| **1.3.0** (latest) | Security advisories on updates (CVE, score, known exploited) and a skip-wait for serious fixes, BIOS settings read and applied at the restart, driver rollback (also automatic), provisioning mode for Autopilot and task sequences, PatchVice Service with a tray that stays on, Fleet Security tab and BIOS settings column, and fixes for ASUS and other unsupported makers | |
+| 1.2.9 | A restart that is already waiting no longer stops drivers and software: they install and finish with that restart. BIOS and firmware still wait for the restart | |
 | 1.2.8 | Lenovo hardware ids without the bus (as `VEN_8086&DEV_51CA&SUBSYS_231417AA`) are found inside the full id, as Lenovo System Update does: the Intel AX211 Bluetooth driver is offered again | |
 | 1.2.7 | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | |
 | 1.2.6 | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
@@ -20,6 +21,46 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.3.0
+
+18 December 2026.
+
+| | |
+|---|---|
+| Product code | `{A422B36E-1D40-4CE9-B700-BF05549AEF95}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `SHA256SUMS.txt` |
+
+### Added
+
+- **Security advisories.** Updates show which CVEs and vendor advisories their notes mention, and for Intel drivers which Intel advisory (INTEL-SA) the new version fixes, with the CVSS score and a "known exploited" mark from the CISA list. They show as a red or amber chip on the Updates page, with details and links, and in `/scan` text and JSON. Policies `Advisories` and `AdvisoryOnline` turn it off, or only the online lookups.
+- **Security fixes can skip the ring wait.** With the policy `SecurityFixesSkipWait`, an update that fixes a known exploited problem, or one with a score of `SecuritySkipWaitCvss` (9 by default) or more, does not wait for its ring: drivers, firmware, docks and software install at once. A BIOS waits only as long as the Early ring. Holds, deadlines and every restart rule stay the same, and the plan and the status say why.
+- **BIOS settings.** A new page shows Secure Boot, virtualization, USB and network boot, Wake on LAN and more against the policy (`HKLM\SOFTWARE\Policies\PatchVice\BiosSettings`), for Dell, HP and Lenovo. A setting that differs can be written after a confirmation; it takes effect after a restart and BitLocker is suspended for that one restart. With `BiosSettingsEnforce` PatchVice writes them right before a restart it makes anyway, and the plan says "BIOS settings: 2 changes at the next restart". They only ask for a restart of their own in the next restart window, never an extra one. A failed write never stops the restart. The TPM, the administrator password and the boot order are never changed, Secure Boot only towards on, and HP Sure Admin PCs are left alone. Command line: `/biossettings [/json]` and `/biossettings /apply /confirm [/biospassword-file <file>]`.
+- **Driver rollback.** Before PatchVice installs a driver, dock or firmware package, it notes the driver the device has and keeps a copy in `%ProgramData%\PatchVice\DriverBackup` (administrators only, 2 GB in all by default). The History page has **Roll back**, and `PatchVice.exe /rollback /list` and `/rollback <id> /confirm` do the same. The earlier driver goes back on that one device, a hold keeps Smart updates from installing the update again on this PC, and the history line says Rolled back. History lines have an id now; older lines still read, but cannot be rolled back.
+- **AutoRollback** (policy, off by default). When the health check finds a problem after an install, the driver is rolled back by itself, held, logged and shown in the status. Policies `DriverBackup` and `DriverBackupMaxMB` set the backup.
+- **Provisioning mode.** `PatchVice.exe /provision` brings BIOS, firmware, drivers and docks up to date while Windows is being set up (Autopilot Enrollment Status Page, Configuration Manager task sequence), BIOS last, with no notices and no questions. It never restarts the PC: exit code 3010 asks for the restart. The result is in `HKLM\SOFTWARE\PatchVice\Provision` and the log (CMTrace) is `PatchVice-Provision.log`. A BIOS update waits for a restart that is already pending, and when `BiosSettingsEnforce` is on the BIOS settings are written before the restart. Policies `ProvisionTimeoutMinutes` and `ProvisionMaxItemMB`.
+- **Packages, Provisioning app for Intune.** A new tab builds and publishes the Win32 app (install and detection scripts, return codes) and shows the Configuration Manager task sequence step.
+- **PatchVice Service.** `PatchViceSvc.exe` is a Windows service (PatchVice Service, delayed automatic start, LocalSystem) that runs the Smart updates schedule in place of the scheduled tasks, starts the tray in every signed-in session and again within a minute if it ends, and restarts itself after a failure. The service and the tray talk over a named pipe that only signed-in users and administrators can open; the old status and choice files still work. `/register` does nothing on a PC with the service and removes the old tasks, and `/serviceconfig` sets the service options. The MSI installs and removes the service; `PatchVice.exe` is never held by it.
+- **Policies `LockTray` and `ServiceTray`.** On managed PCs the tray has no Exit and shows "Managed by your organization"; it is on by default when Smart updates are set by policy. `ServiceTray` = 0 stops the service from starting the tray.
+- **Fleet, Security tab.** For each advisory, how many PCs are exposed, at most (the catalogs only carry the newest BIOS), known exploited first, with a CSV export.
+- **Fleet, BIOS settings.** A column on Smart updates shows how many BIOS settings of a PC differ from the policy.
+- **The PV1 line** has `cves=` (open high or critical advisories) and `bios=` (BIOS settings that differ, only when a policy exists) before `sum=`. A parser from before 1.3 ignores them. The remediation script, the Fleet CSV and the tests are updated.
+- **ADMX and ADML.** All new policies are in the templates, in the categories Security advisories, BIOS settings, Driver rollback, Provisioning and PatchVice Service.
+- **Catalog notes.** The notes the catalogs already download are kept for the advisory search: HP's CVA text (Enhancements and Fixes) and Dell's important information. Nothing new is downloaded.
+
+### Changed
+
+- **Smart updates page.** When PatchVice Service is installed, the page says that the service runs Smart updates and does not make scheduled tasks; **Run now** asks the service.
+- **Help.** `/serviceconfig` is in the command line help.
+- **Home.** The text for a waiting restart is "A restart is waiting on this PC. Drivers and software still install; BIOS and firmware wait for the restart."
+- `release.ps1` lists and uploads `PatchViceSvc.exe`.
+
+### Fixed
+
+- A PC from an unsupported maker (for example ASUS) showed the unsupported message more than once on Home. It shows once now.
+- Placeholder serial numbers ("To be filled by O.E.M.", "Default string", "0" and the like) are hidden in the device card, the report, the JSON and Fleet.
+- For an unsupported maker whose model is a placeholder, PatchVice shows the motherboard (for example "ASUS PRIME B650-PLUS") instead of "ASUS PC".
 
 ## PatchVice 1.2.9
 
@@ -359,13 +400,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.9 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.3.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A} /qn` |
+| Uninstall command | `msiexec /x {A422B36E-1D40-4CE9-B700-BF05549AEF95} /qn` |
+| Product code (1.3.0) | `{A422B36E-1D40-4CE9-B700-BF05549AEF95}` |
 | Product code (1.2.9) | `{6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A}` |
 | Product code (1.2.8) | `{42A86EF6-E999-494E-AFA4-0548BCC3CE97}` |
 | Product code (1.2.7) | `{9910354B-B93B-4CE2-BF7E-20FCB8312FB7}` |
@@ -380,4 +422,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.9 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.3.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

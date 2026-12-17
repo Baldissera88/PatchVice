@@ -35,6 +35,51 @@ namespace PatchVice
             return t;
         }
 
+        // The serial number, or null when it is empty or one of the placeholders that boards carry: "System Serial Number",
+        // "To be filled by O.E.M.", "Default string", "0", "Not Applicable", or the same character again and again ("0000000", "xxxxxxxx").
+        public static string CleanSerial(string s)
+        {
+            string t = CleanText(s);
+            if (t == null) return null;
+            string l = t.ToLowerInvariant();
+            string[] marks = { "system serial number", "serial number", "not applicable", "not applicable.", "0", "default string", "to be filled by o.e.m.", "to be filled by oem", "chassis serial number", "base board serial number", "not defined", "invalid" };
+            foreach (string m in marks) if (l == m) return null;
+            bool same = true;
+            foreach (char c in t) if (c != t[0]) { same = false; break; }
+            if (same && t.Length > 1) return null;
+            if (same && !char.IsLetterOrDigit(t[0])) return null;
+            return t;
+        }
+
+        // The maker's short name: "ASUSTeK COMPUTER INC." -> "ASUS", "Micro-Star International Co., Ltd." -> "MSI", "Gigabyte Technology Co., Ltd." -> "Gigabyte".
+        public static string ShortMaker(string maker)
+        {
+            string t = CleanText(maker);
+            if (t == null) return null;
+            string l = t.ToLowerInvariant();
+            if (l.StartsWith("asus")) return "ASUS";
+            if (l.StartsWith("micro-star") || l.StartsWith("msi")) return "MSI";
+            if (l.StartsWith("gigabyte")) return "Gigabyte";
+            if (l.StartsWith("asrock")) return "ASRock";
+            string prev;
+            do
+            {
+                prev = t;
+                t = Regex.Replace(t, @"[\s,]+(inc\.?|corp\.?|corporation|co\.?|ltd\.?|limited|computer|computers|technology|technologies|international|gmbh|ag|s\.a\.|llc)\s*$", "", RegexOptions.IgnoreCase).Trim();
+            } while (t != prev && t.Length > 0);
+            return t.Length > 0 ? t : maker.Trim();
+        }
+
+        // "ASUS PRIME B650-PLUS": the board of a PC whose model is a placeholder. Null without a board product.
+        public static string BoardName(string boardManufacturer, string boardProduct)
+        {
+            string product = CleanText(boardProduct);
+            if (product == null) return null;
+            string maker = ShortMaker(boardManufacturer);
+            if (maker == null || product.StartsWith(maker, StringComparison.OrdinalIgnoreCase)) return product;
+            return maker + " " + product;
+        }
+
         // Dell: SystemSKUNumber ("0BDA"), else the SKU from MS_SystemInformation. A 4 hex value is preferred and upper case.
         public static string DellSystemId(string systemSkuNumber, string wmiSystemSku)
         {

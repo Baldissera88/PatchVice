@@ -54,8 +54,14 @@ namespace PatchVice
         // The real parts, for Cli.Run.
         public static RollbackService NewService()
         {
+            return NewService(new SmartStateHolds(SmartPaths.StateFile));
+        }
+
+        // With other holds: the Smart agent keeps the hold in the state it is going to save.
+        public static RollbackService NewService(IRollbackHolds holds)
+        {
             IInstallEnvironment env = new WindowsInstallEnvironment();
-            RollbackService s = new RollbackService(new DriverStoreWindows(new PatchProcess(), env), new RollbackDriverWindows(), Wiring.NewHistory(), new SmartStateHolds(SmartPaths.StateFile));
+            RollbackService s = new RollbackService(new DriverStoreWindows(new PatchProcess(), env), new RollbackDriverWindows(), Wiring.NewHistory(), holds);
             s.MarkRebootPending = env.MarkRebootPending;
             return s;
         }

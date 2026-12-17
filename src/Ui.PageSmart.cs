@@ -465,6 +465,13 @@ namespace PatchVice
         void ChangeTasks(bool on)
         {
             if (Demo) { Log("Demo: no task is " + (on ? "created." : "removed.")); ShowAll(DateTime.Now); return; }
+            // With PatchVice Service there are no scheduled tasks to make or remove: the service reads the setting.
+            if (SvcInstall.IsInstalled())
+            {
+                ShowDone(on ? "Smart updates are on." : "Smart updates are off.", "PatchVice Service runs Smart updates on this PC, so no scheduled tasks are made or removed.");
+                ShowAll(DateTime.Now);
+                return;
+            }
             string err = null;
             Run(on ? "Turning Smart updates on" : "Turning Smart updates off", delegate ()
             {
@@ -490,6 +497,12 @@ namespace PatchVice
             string err = null;
             Run("Starting Smart updates", delegate ()
             {
+                if (SvcInstall.IsInstalled())
+                {
+                    PipeReply reply = PipeClient.RunNow();
+                    if (reply == null || !reply.Ok) err = reply != null && !string.IsNullOrEmpty(reply.Error) ? reply.Error : "PatchVice Service did not answer. Check that the service PatchViceSvc is running.";
+                    return;
+                }
                 try
                 {
                     ProcessStartInfo psi = new ProcessStartInfo(PatchProcessRules.ResolveSystemTool("schtasks.exe"), "/run /tn \"" + SmartTasks.AgentName + "\"");

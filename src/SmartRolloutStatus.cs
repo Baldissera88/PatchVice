@@ -22,6 +22,8 @@ namespace PatchVice
         public string Error, Summary;
         // The other update tools on the PC (SmartConflicts source ids). Null: the line has no such key (none, or an older agent).
         public List<string> Conflicts;
+        // 1.3: open high or critical security advisories (cves=) and BIOS settings that differ from the policy (bios=). Null: not in the line.
+        public int? Cves, Bios;
     }
 
     // The PV1 line of the status remediation: the mirror of the script (Line) and the strict reader (Parse).
@@ -57,6 +59,8 @@ namespace PatchVice
                 "|health=" + Num(s.Health) + "|run=" + When(s.Run) + "|err=" + Clean(s.Error, 160);
             string conflicts = SmartConflicts.SourceList(ToSources(s.Conflicts));
             if (conflicts.Length > 0) head += "|conflicts=" + conflicts;
+            if (s.Cves.HasValue) head += "|cves=" + Num(s.Cves);
+            if (s.Bios.HasValue) head += "|bios=" + Num(s.Bios);
             head += "|sum=";
             int room = Math.Max(0, SmartRollout.MaxLine - head.Length);
             string sum = Clean(s.Summary, SmartRollout.MaxLine);
@@ -147,6 +151,8 @@ namespace PatchVice
                     case "run": s.Run = Date(v); break;
                     case "err": s.Error = Clean(v, 300); break;
                     case "conflicts": s.Conflicts = SmartConflicts.ParseList(v); break;
+                    case "cves": s.Cves = Int(v); break;
+                    case "bios": s.Bios = Int(v); break;
                     case "sum": s.Summary = Clean(v, SmartRollout.MaxLine); break;
                 }
             }
@@ -343,6 +349,14 @@ namespace PatchVice
             return string.Join(", ", l.ToArray());
         }
 
+        // "OK" when no BIOS setting differs from the policy, "2 differ"; empty when the PC does not say (no policy, older agent).
+        public static string BiosText(SmartDevice d)
+        {
+            if (d.Status == null || !d.Status.Bios.HasValue) return "";
+            int n = d.Status.Bios.Value;
+            return n == 0 ? "OK" : n + " differ";
+        }
+
         public static string LastRunText(SmartDevice d) { return d.Status == null ? "" : Dt(d.Status.Run); }
 
         public static string LastReportText(SmartDevice d)
@@ -373,7 +387,7 @@ namespace PatchVice
             char c = string.IsNullOrEmpty(sep) ? ',' : sep[0];
             StringBuilder b = new StringBuilder();
             AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Mode", "Waiting", "Installed", "Held", "Restart pending",
-                "Restart deadline", "Overdue", "Health problems", "Other update tools", "Last run", "Last report (UTC)", "Error", "Summary");
+                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Error", "Summary");
             foreach (SmartDevice d in list)
             {
                 Pv1Status s = d.Status;
@@ -382,7 +396,7 @@ namespace PatchVice
                     s == null || !s.On.HasValue ? "" : (s.On.Value ? "Yes" : "No"), s == null ? "" : ModeText(s), s == null ? "" : N(s.Waiting), s == null ? "" : N(s.Installed), s == null ? "" : N(s.Held),
                     s == null || !s.RestartPending.HasValue ? "" : (s.RestartPending.Value ? "Yes" : "No"),
                     s == null || !s.Deadline.HasValue ? "" : s.Deadline.Value.ToString(iso, CultureInfo.InvariantCulture),
-                    IsOverdue(d, now) ? "Yes" : "No", s == null ? "" : N(s.Health), ConflictsText(d),
+                    IsOverdue(d, now) ? "Yes" : "No", s == null ? "" : N(s.Health), ConflictsText(d), s == null ? "" : N(s.Bios), s == null ? "" : N(s.Cves),
                     s == null || !s.Run.HasValue ? "" : s.Run.Value.ToString(iso, CultureInfo.InvariantCulture),
                     d.LastReport.HasValue ? d.LastReport.Value.ToUniversalTime().ToString(iso, CultureInfo.InvariantCulture) : "",
                     s == null ? "No status line" : s.Error, s == null ? "" : s.Summary);
@@ -413,7 +427,8 @@ namespace PatchVice
                 case 5: r = Dl(a).CompareTo(Dl(b)); break;
                 case 6: r = (x == null ? -1 : x.Health.GetValueOrDefault()).CompareTo(y == null ? -1 : y.Health.GetValueOrDefault()); break;
                 case 7: r = (x == null || x.Conflicts == null ? 0 : x.Conflicts.Count).CompareTo(y == null || y.Conflicts == null ? 0 : y.Conflicts.Count); break;
-                case 8: r = (x == null || !x.Run.HasValue ? DateTime.MinValue : x.Run.Value).CompareTo(y == null || !y.Run.HasValue ? DateTime.MinValue : y.Run.Value); break;
+                case 8: r = (x == null ? -1 : x.Bios.GetValueOrDefault(-1)).CompareTo(y == null ? -1 : y.Bios.GetValueOrDefault(-1)); break;
+                case 9: r = (x == null || !x.Run.HasValue ? DateTime.MinValue : x.Run.Value).CompareTo(y == null || !y.Run.HasValue ? DateTime.MinValue : y.Run.Value); break;
                 default: r = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); break;
             }
             if (r == 0 && col != 0) r = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);

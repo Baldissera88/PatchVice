@@ -25,7 +25,7 @@ namespace PatchVice
         {
             readOnly = ReadOnlyBar();
             admin = AdminBar();
-            restart = new NoticeBar("A restart is waiting on this PC. Restart it before you install more updates.", Chips.Warn, Glyph.Reload, "Restart now", delegate { AskRestart(); });
+            restart = new NoticeBar("A restart is waiting on this PC. Drivers and software still install; BIOS and firmware wait for the restart.", Chips.Warn, Glyph.Reload, "Restart now", delegate { AskRestart(); });
 
             tools = new NoticeBar("", Chips.Warn, Glyph.Warning, "Open Smart updates", delegate { Go(PageIds.Smart, null); });
             tools.Visible = false;
@@ -129,7 +129,7 @@ namespace PatchVice
             tools.Message = toolLine;
             tools.Visible = toolLine.Length > 0;
             admin.Visible = !Wiring.IsAdmin && !Policy.ReadOnly;
-            notes.SetNotes(r != null ? r.Warnings : null);
+            notes.SetNotes(r != null ? PcText.NotesOf(r) : null);
             notes.Visible = r != null && notes.Count > 0;
             bool any = r != null && r.Supported && r.Error == null && r.AvailableCount > 0;
             install.Visible = CanInstall;

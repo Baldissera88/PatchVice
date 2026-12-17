@@ -25,6 +25,9 @@ namespace PatchVice
         public string DriverVersion;
         // The lines of [DetailFileInformation] as written, for the log.
         public List<string> DetailLines = new List<string>();
+        // The release notes of the CVA: the lines of [US.Enhancements] and then [US.Fixes], as written (version headings kept), one per
+        // line. Null when there are none. Read by the security advisories.
+        public string Notes;
 
         public static HpCva Parse(string text)
         {
@@ -99,6 +102,13 @@ namespace PatchVice
                     if (m.Count == 0 && Regex.IsMatch(kv.Value.Trim(), @"^[0-9A-Fa-f]{4}$")) { AddSys(kv.Value.Trim()); continue; }
                     foreach (Match x in m) AddSys(x.Groups[1].Value);
                 }
+
+            System.Text.StringBuilder notes = new System.Text.StringBuilder();
+            foreach (string name in new string[] { "us.enhancements", "us.fixes" })
+                if (sections.TryGetValue(name, out l))
+                    foreach (KeyValuePair<string, string> kv in l)
+                        notes.Append(kv.Value.Length > 0 ? kv.Key + "=" + kv.Value : kv.Key).Append('\n');
+            if (notes.Length > 0) Notes = notes.Length > 4000 ? notes.ToString(0, 4000) : notes.ToString().TrimEnd('\n');
 
             if (sections.TryGetValue("detailfileinformation", out l))
                 foreach (KeyValuePair<string, string> kv in l)

@@ -35,6 +35,9 @@ namespace PatchVice
         public Func<IProvisionInstaller> Installer;
         // The install options of the run (BitLocker suspend, vendor restarts blocked). Null: plain options.
         public Func<DeviceInfo, ICatalogSource, InstallOptions> Options;
+        // 1.3: right before the restart that the caller makes (exit code 3010): writes BIOS settings when the policy BiosSettingsEnforce
+        // is 1. Returns the outcome text or null. Null: not used. A failure is logged and never changes the exit code.
+        public Func<DeviceInfo, Action<string>, string> BiosEnforce;
         public Action<string> Say;
         public string Version;
         public int DefaultTimeoutMinutes = Policy.ProvisionTimeoutDefault;
@@ -236,6 +239,16 @@ namespace PatchVice
             rec.Failed = failed;
             rec.Skipped = skipped;
             ProvisionResult result = ProvisionRules.Decide(flashFailed, restart, failed > 0 || skippedByRun);
+            if (result == ProvisionResult.RestartNeeded && d.BiosEnforce != null)
+            {
+                // The caller restarts the PC now: the BIOS settings of the policy are written right before (BitLocker is suspended once).
+                try
+                {
+                    string t = d.BiosEnforce(device, delegate (string line) { log.Info(line); });
+                    if (!string.IsNullOrEmpty(t)) log.Info("BIOS settings: " + t);
+                }
+                catch (Exception ex) { log.Warn("BIOS settings could not be written before the restart: " + ex.Message); }
+            }
             return Finish(d, ctx, log, rec, start, result, null, restart);
         }
 

@@ -120,6 +120,7 @@ exit $code
 # It reads HKLM\SOFTWARE\PatchVice\Smart and writes ONE line (at most " + MaxLine + @" characters):
 # PV1|ring=Early|sched=Weekly|on=1|waiting=3|installed=2|held=1|restart=1|deadline=2026-12-18T17:00|health=0|run=2026-12-16T13:12|err=|sum=text
 # When other update tools are found on the PC, |conflicts=WindowsUpdateDrivers,DellCommandUpdate comes before |sum=.
+# |cves=<open high advisories> and |bios=<BIOS settings that differ from the policy> (1.3) follow |conflicts= and are left out when not known.
 # |mode=Off, ReportOnly or On follows |on= (1.2 and later; ReportOnly installs nothing and never restarts the PC).
 # sched is the restart schedule: Daily, Weekly or Monthly (the Schedule value, else the policy RestartSchedule, else Weekly).
 # Exit 0: no restart pending and no health problem. Exit 1: a restart is pending or a device has a problem.
@@ -145,6 +146,20 @@ function Get-Text($Key, [string]$Name, [int]$Max) {
     $t = [regex]::Replace($t, '[|\u0000-\u001F\u007F\s]+', ' ').Trim()
     if ($t.Length -gt $Max) { $t = $t.Substring(0, $Max).Trim() }
     return $t
+}
+
+# A number or $null: the value is missing, not a number, or negative (-1 means not known).
+function Get-Known($Key, [string]$Name) {
+    $v = $null
+    try { $v = $Key.GetValue($Name) } catch { }
+    if ($null -eq $v) { return $null }
+    $n = 0
+    if ([int]::TryParse(([string]$v), [System.Globalization.NumberStyles]::Integer, $inv, [ref]$n)) {
+        if ($n -lt 0) { return $null }
+        if ($n -gt 100000) { return 100000 }
+        return $n
+    }
+    return $null
 }
 
 function Get-Number($Key, [string]$Name) {
@@ -218,6 +233,10 @@ $head += '|waiting=' + (Get-Number $key 'Waiting') +
 $conf = [regex]::Replace((Get-Text $key 'Conflicts' 200), '[^A-Za-z0-9,]', '')
 if (-not $conf -and (Get-Number $key 'ConflictCount') -gt 0) { $conf = 'Other' }
 if ($conf) { $head += '|conflicts=' + $conf }
+$cves = Get-Known $key 'Cves'
+if ($null -ne $cves) { $head += '|cves=' + $cves }
+$bios = Get-Known $key 'BiosDiffering'
+if ($null -ne $bios) { $head += '|bios=' + $bios }
 $head += '|sum='
 ";
             s += @"$sum = Get-Text $key 'Summary' $MaxLine

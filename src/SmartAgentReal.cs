@@ -7,11 +7,16 @@ namespace PatchVice
     using System.Threading;
 
     // The real objects behind the agent's interfaces: the planner, the state files, the health check, Windows.
-    public sealed class SmartPlannerAdapter : ISmartPlanner
+    public sealed class SmartPlannerAdapter : ISmartPlannerSecurity
     {
         public SmartPlan Plan(List<UpdateFinding> findings, SmartSettings settings, SmartState state, SmartSignals signals, DeviceInfo device)
         {
             return SmartPlanner.Plan(findings, settings, state, signals, device);
+        }
+
+        public SmartPlan Plan(List<UpdateFinding> findings, SmartSettings settings, SmartState state, SmartSignals signals, DeviceInfo device, SmartSecurity security)
+        {
+            return SmartPlanner.Plan(findings, settings, state, signals, device, security);
         }
     }
 
@@ -201,8 +206,58 @@ namespace PatchVice
             d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
             d.Postpone = SmartPostponeFile.ForThisPc();
             d.NobodySignedInNow = delegate { return SmartSignalsReader.CurrentSignedIn().Count == 0; };
+            // 1.3: security advisories, BIOS settings, AutoRollback.
+            d.Advisories = delegate (ScanResult scan)
+            {
+                return AdvisoryService.Build(scan, AdvisoryService.NewFetcher(), AdvisoryOptions.FromPolicy(), CancellationToken.None);
+            };
+            d.SecurityFixesSkipWait = delegate { return Policy.SecurityFixesSkipWait; };
+            d.SecuritySkipWaitCvss = delegate { return Policy.SecuritySkipWaitCvss; };
+            d.BiosInfo = BiosInfo;
+            d.BiosEnforce = delegate (DeviceInfo device, Action<string> say)
+            {
+                BiosApplyOutcome o = BiosSettingsService.EnforceBeforeRestart(device != null ? device.Vendor : Vendor.Unknown, CancellationToken.None, say);
+                return o == null ? null : o.Text;
+            };
+            d.AutoRollback = delegate (HealthFinding h, SmartState state)
+            {
+                if (!Policy.AutoRollback) return null;
+                return RollbackCli.NewService(new StateHolds(state)).AutoRollbackFor(h, Wiring.NewHistory());
+            };
             d.Log = log;
             return d;
+        }
+
+        // The BIOS settings of this PC against the policy. Null when no value is configured or the BIOS has no interface.
+        static SmartBiosInfo BiosInfo(DeviceInfo device)
+        {
+            if (device == null || device.Vendor == Vendor.Unknown) return null;
+            if (BiosSettingsService.DesiredSource().Count == 0) return null;
+            BiosReport rep = BiosSettingsService.Report(device.Vendor, null);
+            if (rep == null || rep.Error != null || rep.NotSupported) return null;
+            SmartBiosInfo i = new SmartBiosInfo();
+            i.HasPolicy = true;
+            i.Differing = rep.Differing;
+            i.Changes = rep.Plan != null ? rep.Plan.Changes.Count : 0;
+            i.Enforce = rep.Enforce;
+            return i;
+        }
+
+        // A rollback's hold goes into the state of this run, so the agent's own save keeps it.
+        sealed class StateHolds : IRollbackHolds
+        {
+            readonly SmartState state;
+            public StateHolds(SmartState state) { this.state = state; }
+
+            public string AddHold(string vendorName, string updateId)
+            {
+                if (string.IsNullOrEmpty(updateId)) return "The update has no id, so no hold was written.";
+                string key = RollbackHolds.KeyOf(vendorName, updateId);
+                foreach (string h in state.LocalHolds)
+                    if (string.Equals(h, key, StringComparison.OrdinalIgnoreCase)) return null;
+                state.LocalHolds.Add(key);
+                return null;
+            }
         }
 
         // Vendor installer restarts that were stopped in the last 30 days, from the history.

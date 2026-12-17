@@ -602,6 +602,8 @@ namespace PatchVice
             if (string.IsNullOrEmpty(u.CompareVersion) && cva.DriverVersion != null) u.CompareVersion = cva.DriverVersion;
             if (string.IsNullOrEmpty(u.Version) && cva.Version != null) u.Version = cva.Version;
             if (cva.SystemIds.Count > 0) u.Extra["CvaSystemIds"] = string.Join(",", cva.SystemIds.ToArray());
+            // The notes of the CVA, for the security advisories. The CVA is read anyway: no new download.
+            if (cva.Notes != null) u.Extra["CvaNotes"] = cva.Notes;
             if (string.IsNullOrEmpty(cva.SilentInstall)) return false;
             string cmd = BuildInstallCommand(cva.SilentInstall);
             if (cmd == null) return false;

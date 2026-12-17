@@ -1,4 +1,4 @@
-# Smart updates (PatchVice 1.2)
+# Smart updates (PatchVice 1.3)
 
 Smart updates keep Dell, HP and Lenovo PCs current on their own, without the restart-every-day problem of automatic driver approval. PatchVice installs what needs no restart whenever the user is not disturbed, and collects everything that needs a restart into one restart a week. It paces the rollout with rings, checks the PC after the restart, and holds an update that broke something.
 
@@ -32,6 +32,10 @@ Version 1.2 is about **no unintended restarts**: a PC is restarted only in the c
    - **No list before, no compare.** When the devices could not be read before the install, nothing is compared afterwards, and the log says so. A device that already had a problem before the install is never blamed on the update.
    - **The status counts what is still held.** `HealthProblems` is the number of findings from the last 7 days whose update is still held on this PC, not the history of 20 findings. It goes back to 0 when the hold is released or the findings are older than 7 days.
 9. **Releasing holds.** A hold from the health check stays until an administrator clears it: `PatchVice.exe /smartreset holds` (administrator, exit code 0) or **Release holds on this PC** under Health check on the Smart updates page, which names the held updates and asks first. Both clear `LocalHolds` and the health list in `state.json`, keep everything else, and bring `status.json` and the status values in the registry in line at once. A hold set by policy (`Hold`) is not touched.
+
+10. **Security fixes can skip the wait (1.3).** With the policy `SecurityFixesSkipWait` = 1, an update that fixes a known exploited problem (CISA list), or whose score is `SecuritySkipWaitCvss` (9 by default) or more, does not wait for its ring. This is for drivers, firmware, docks and software. A BIOS waits only as long as the Early ring (14 days at most), because a BIOS is the riskiest update. Everything else is unchanged: holds still win, report only still installs nothing, and the deadlines and every restart rule apply as before. The plan and the status say why: "Security fix (CVE-2026-1234, known exploited)" or "(CVE-2026-1234, CVSS 9.8)". The advisories are looked up after each scan; when the lookup fails, the update waits as usual and nothing fails. The setting is read from the policy only.
+11. **BIOS settings at the restart (1.3).** With a policy for the BIOS settings (`HKLM\SOFTWARE\Policies\PatchVice\BiosSettings`), the plan says how many differ. With `BiosSettingsEnforce` = 1 they are written right before every restart that PatchVice makes itself: the restart window and the end of provisioning, but not a restart that Windows needed anyway. BitLocker is suspended for that restart. The plan says "BIOS settings: 2 changes at the next restart". When only BIOS settings are waiting, they ask for the next restart window and for nothing else, so there is never an extra restart; with `BiosSettingsEnforce` = 0 they are only reported. A failed write is logged and never stops the restart.
+12. **AutoRollback (1.3).** With the policy `AutoRollback` = 1, when the health check finds a new problem on a device after an install, PatchVice puts the earlier driver back on that device (the one that was noted before the install), holds the update on this PC, writes a history line "Rolled back" and puts it in the status. A restart that the rollback needs is asked for like any other. Without a note of the earlier driver, or when the rollback fails, the hold of the health check stays and nothing else happens. Off by default.
 
 ## When does PatchVice restart a PC?
 
@@ -95,6 +99,7 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 | `PatchVice.exe /notify` | the signed-in user, scheduled task `\PatchVice\Smart updates notices` (at log on) | Tray icon, notices, countdown, user's choice; reports "busy" (call, presentation, full screen, idle time) |
 | `PatchVice.exe /register` and `/unregister` | admin | Creates or removes both tasks; run by the MSI, an Intune platform script or the app |
 | Smart updates page | the app | What waits and why, with dates; next restart window; health check; Run now |
+| PatchVice Service (1.3) | LocalSystem, `PatchViceSvc.exe`, delayed automatic start | Takes the place of both scheduled tasks: runs `/agent` on the schedule (a random time 10:00 to 15:00, 5 minutes after start, every 2 hours, after a wake) and starts `/notify` in every signed-in session, again within a minute if it ends |
 | Fleet → Smart updates | the app, Graph | The status of every PC from an Intune remediation that only reports |
 
 From 1.2.6 the app window runs from a copy too (`%LocalAppData%\PatchVice\Run\PatchVice-app-<version>.exe`). Both `/agent` and `/notify` run from a copy of PatchVice.exe (`%ProgramData%\PatchVice\Smart\Run\PatchVice-agent-<version>.exe`, `%LocalAppData%\PatchVice\Run\PatchVice-notify-<version>.exe`), so an update can replace the installed file while they run. The copy is checked against the installed file's SHA-256 before it starts; if it cannot be made, PatchVice runs in place. The notifier follows an update by itself, and the MSI starts it for signed-in users (`/restartnotices`). See Updates while PatchVice runs in the CHANGELOG (1.2.1).
@@ -158,6 +163,12 @@ Smart updates take drivers, firmware, BIOS and vendor software from the vendors'
 ## The PV1 line
 
 The status remediation writes one line, `PV1|ring=...|sched=...|on=...|mode=...|...`. From 1.2 it has `mode=` (Off, ReportOnly or On) after `on=`, and `conflicts=` (the names of the other update tools found, comma separated) before `sum=`. A PC in Report only shows "(report only)" next to its ring in Fleet. A line from 1.1 has neither and still reads as before.
+
+From 1.3 it also has `cves=<n>` (the open advisories with a score of 7 or more, or known exploited, on the updates that are available) and `bios=<n>` (the BIOS settings that differ from the policy, only when the PC has a BIOS settings policy), both before `sum=`. A PC that does not know a value leaves the key out. A reader that does not know them ignores them, and the line stays under 2048 characters. Fleet shows `cves` on the Security tab and `bios` in the column BIOS settings.
+
+## PatchVice Service (1.3)
+
+The MSI installs `PatchViceSvc.exe` as the Windows service PatchVice Service. When Smart updates are on, the service decides when the agent runs and keeps the tray icon alive; there are no scheduled tasks on that PC, and `/register` removes any that are left. The service never holds `PatchVice.exe`, so updates replace it at any time. The agent that it starts is the same `PatchVice.exe /agent`, so every rule on this page is the same with or without the service. The policy `LockTray` takes Exit out of the tray menu, and `ServiceTray` = 0 stops the service from starting the tray. The portable exe has no service: use `/register`. See [Service and tray](GUIDE.md#service-and-tray).
 
 ## Contract
 

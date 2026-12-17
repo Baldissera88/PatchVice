@@ -13,6 +13,13 @@ namespace PatchVice
 
         public static SmartPlan Plan(List<UpdateFinding> findings, SmartSettings s, SmartState st, SmartSignals sig, DeviceInfo d)
         {
+            return Plan(findings, s, st, sig, d, null);
+        }
+
+        // With the 1.3 facts: a security fix may skip the ring wait (BIOS: at most down to the Early ring), and BIOS settings that wait
+        // for the next restart are said in the summary. Holds, deadlines and every restart rule are the same.
+        public static SmartPlan Plan(List<UpdateFinding> findings, SmartSettings s, SmartState st, SmartSignals sig, DeviceInfo d, SmartSecurity sec)
+        {
             if (s == null) s = SmartSettingsReader.Defaults(Ring.Broad);
             if (st == null) st = new SmartState();
             if (sig == null) sig = new SmartSignals();
@@ -29,7 +36,7 @@ namespace PatchVice
                 foreach (UpdateFinding f in findings)
                 {
                     if (f == null || f.Update == null || f.State != UpdateState.Available) continue;
-                    plan.Items.Add(PlanOne(f, s, st, sig, now, windowOpen, windowRuleOk, pending, plan.NextWindowStart));
+                    plan.Items.Add(PlanOne(f, s, st, sig, now, windowOpen, windowRuleOk, pending, plan.NextWindowStart, sec));
                 }
             }
 
@@ -39,11 +46,24 @@ namespace PatchVice
 
             Notice(plan, s, st, sig, now, restartInstalling);
             plan.Summary = Summary(plan, now);
+            string bios = sec == null ? null : SmartSecurityRules.BiosLine(sec.BiosChanges, sec.BiosEnforce);
+            if (bios != null) plan.Summary = plan.Summary + " " + bios;
             return plan;
         }
 
+        // The security reason ("Security fix (CVE-..., known exploited): no ring wait.") goes in front of the text of whatever the update
+        // waits for next (the restart window, a gate) or of "Installs now.".
         static PlannedUpdate PlanOne(UpdateFinding f, SmartSettings s, SmartState st, SmartSignals sig, DateTime now,
-            bool windowOpen, bool windowRuleOk, bool pending, DateTime? nextWindow)
+            bool windowOpen, bool windowRuleOk, bool pending, DateTime? nextWindow, SmartSecurity sec)
+        {
+            string note = null;
+            PlannedUpdate p = PlanCore(f, s, st, sig, now, windowOpen, windowRuleOk, pending, nextWindow, sec, ref note);
+            if (note != null && !SmartSecurityRules.IsSecurityText(p.Text)) p.Text = note + " " + p.Text;
+            return p;
+        }
+
+        static PlannedUpdate PlanCore(UpdateFinding f, SmartSettings s, SmartState st, SmartSignals sig, DateTime now,
+            bool windowOpen, bool windowRuleOk, bool pending, DateTime? nextWindow, SmartSecurity sec, ref string secNote)
         {
             CatalogUpdate u = f.Update;
             string key = SmartKeys.Of(u);
@@ -119,6 +139,15 @@ namespace PatchVice
             {
                 int days;
                 if (!s.WaitDays.TryGetValue(u.Kind, out days)) days = 0;
+                if (days > 0 && SmartSecurityRules.Skips(sec, u))
+                {
+                    int cut = SmartSecurityRules.ReducedDays(u.Kind, days);
+                    if (cut < days)
+                    {
+                        secNote = SmartSecurityRules.Label(sec, u) + (cut == 0 ? ": no ring wait." : ": waits only as long as the Early ring.");
+                        days = cut;
+                    }
+                }
                 DateTime release = u.ReleaseDate.HasValue ? u.ReleaseDate.Value : st.FirstSeen[key];
                 DateTime ready = release.Date.AddDays(days);
                 if (now < ready)
@@ -127,7 +156,7 @@ namespace PatchVice
                     p.NotBefore = ready;
                     string from = u.ReleaseDate.HasValue ? "the release on " + u.ReleaseDate.Value.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)
                         : "the day it was first seen";
-                    p.Text = "Waits until " + SmartText.Day(ready, now) + " (" + s.Ring + " ring: " + SmartText.Count(days, "day") + " after " + from + ").";
+                    p.Text = (secNote != null ? secNote + " " : "") + "Waits until " + SmartText.Day(ready, now) + " (" + (secNote != null ? Ring.Early : s.Ring) + " ring: " + SmartText.Count(days, "day") + " after " + from + ").";
                     return p;
                 }
             }

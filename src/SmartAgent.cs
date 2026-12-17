@@ -88,6 +88,18 @@ namespace PatchVice
         // signals of the start of the run decide.
         public Func<bool> NobodySignedInNow;
         public Action<string> Log;
+        // 1.3, all optional (null: not used).
+        // The advisories of a scan (AdvisoryService.Build); must not fail the run.
+        public Func<ScanResult, AdvisoryMap> Advisories;
+        // Policy SecurityFixesSkipWait and SecuritySkipWaitCvss.
+        public Func<bool> SecurityFixesSkipWait;
+        public Func<double> SecuritySkipWaitCvss;
+        // The BIOS settings against the policy; null result: nothing configured or no interface.
+        public Func<DeviceInfo, SmartBiosInfo> BiosInfo;
+        // Right before a restart PatchVice makes: writes BIOS settings when the policy enforces them. Returns the outcome text or null.
+        public Func<DeviceInfo, Action<string>, string> BiosEnforce;
+        // Policy AutoRollback: rolls back the driver behind a new health finding, with the hold added to the state. Null result: nothing done.
+        public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
     }
 
     public static class SmartAgent
@@ -171,7 +183,7 @@ namespace PatchVice
             if (reportOnly) CancelCountdown(d, previous, now, "the policy is now Report only");
             else if (settings.Enforcement == RestartEnforcement.Remind) CancelCountdown(d, previous, now, "the policy is now Remind");
 
-            HealthStep(d, settings, state, signals, now);
+            List<string> rolledBack = HealthStep(d, settings, state, signals, now);
 
             ScanResult scan = null;
             string scanError = null;
@@ -203,7 +215,22 @@ namespace PatchVice
             foreach (UpdateFinding f in scan.Findings)
                 if (f.Update != null && f.State == UpdateState.Available) findings.Add(f);
 
-            SmartPlan plan = d.Planner.Plan(findings, settings, state, signals, device);
+            AdvisoryMap advisories = BuildAdvisories(d, scan);
+            SmartBiosInfo bios = ReadBios(d, device);
+            SmartSecurity sec = new SmartSecurity();
+            sec.Map = advisories;
+            try
+            {
+                sec.SkipWait = d.SecurityFixesSkipWait != null && d.SecurityFixesSkipWait();
+                if (d.SecuritySkipWaitCvss != null) sec.Cvss = d.SecuritySkipWaitCvss();
+            }
+            catch (Exception) { sec.SkipWait = false; }
+            if (bios != null) { sec.BiosChanges = bios.Changes; sec.BiosEnforce = bios.Enforce; }
+
+            SmartPlan plan = PlanWith(d, findings, settings, state, signals, device, sec);
+            foreach (PlannedUpdate p in plan.Items)
+                if (p.Action == SmartAction.InstallNow && SmartSecurityRules.IsSecurityText(p.Text) && p.Finding != null)
+                    Log(d, p.Finding.Update.Id + ": " + p.Text);
             Dictionary<string, string> notes = new Dictionary<string, string>();
             int installed = 0;
             string firstFailure = null;
@@ -353,10 +380,26 @@ namespace PatchVice
                         if (t.InstalledAt == now && SmartKeys.Of(t) == Key(f)) done = true;
                     if (!done) left.Add(f);
                 }
-                plan = d.Planner.Plan(left, settings, state, signals, device);
+                plan = PlanWith(d, left, settings, state, signals, device, sec);
+            }
+
+            // BIOS settings that the policy enforces ride the restart window like a BIOS update: when the window is open and nothing else
+            // asked for a restart yet, they ask for it. Outside the window nothing happens (no unscheduled restart), and without the
+            // policy value BiosSettingsEnforce they are only shown.
+            if (!reportOnly && !readOnly && bios != null && bios.Enforce && bios.Changes > 0 && !state.RestartPendingSince.HasValue && !RestartOnItsWay(d, previous, now))
+            {
+                bool windowForBios = (d.InWindow != null ? d.InWindow(now, settings, state) : SmartRestart.InWindow(now, settings)) && SmartPlanner.RuleOk(now, settings, state);
+                if (windowForBios)
+                {
+                    state.RestartPendingSince = now;
+                    state.RestartDeadline = plan.RestartDeadline ?? now.AddHours(settings.RestartDeadlineHours);
+                    state.LastRestartRequested = now;
+                    Log(d, "BIOS settings: " + SmartText.Count(bios.Changes, "change") + " are written right before the restart in this window.");
+                }
             }
 
             SmartStatus status = Basic(settings, now, state, others);
+            SmartSecurityStatus.Set(status, advisories != null ? (int?)AdvisoryRules.CountOpenHigh(scan, advisories) : null, bios != null && bios.HasPolicy ? (int?)bios.Differing : null);
             status.Items = plan.Items;
             foreach (PlannedUpdate p in plan.Items)
             {
@@ -470,6 +513,7 @@ namespace PatchVice
                         Log(d, "The forced restart waits: " + why);
                     }
                 }
+                if (go) EnforceBios(d, device);
                 if (go) err = d.System.StartRestart(rd.Seconds, comment);
                 if (!go) { }
                 else if (err == null)
@@ -491,6 +535,7 @@ namespace PatchVice
             else if (rd.Reason != null) Log(d, rd.Reason);
 
             status.Summary = Summary(installed, status, plan, state);
+            if (rolledBack.Count > 0) status.Summary = Cut(status.Summary + " " + string.Join(" ", rolledBack.ToArray()), 500);
             Finish(d, settings, state, status, now);
             Log(d, status.Summary);
             return state.RestartPendingSince.HasValue ? ExitRestartPending : ExitOk;
@@ -624,6 +669,8 @@ namespace PatchVice
             return string.Join(" ", parts.ToArray());
         }
 
+        static string Cut(string t, int max) { return t.Length <= max ? t : t.Substring(0, max).Trim(); }
+
         static SmartStatus Basic(SmartSettings settings, DateTime now, SmartState state, bool others)
         {
             SmartStatus s = new SmartStatus();
@@ -680,8 +727,10 @@ namespace PatchVice
         }
 
         // The check after a restart (or a while after a no-restart install), and the end of a pending restart.
-        static void HealthStep(SmartAgentDeps d, SmartSettings settings, SmartState state, SmartSignals signals, DateTime now)
+        // Returns what AutoRollback did (plain sentences), for the status.
+        static List<string> HealthStep(SmartAgentDeps d, SmartSettings settings, SmartState state, SmartSignals signals, DateTime now)
         {
+            List<string> rolledBack = new List<string>();
             if (state.AwaitingCheck.Count > 0)
             {
                 bool needRestart = false;
@@ -713,6 +762,7 @@ namespace PatchVice
                         while (state.Health.Count > 20) state.Health.RemoveAt(0);
                         foreach (string k in d.Health.HoldKeysFor(found) ?? new List<string>())
                             if (!string.IsNullOrEmpty(k) && !state.LocalHolds.Contains(k)) state.LocalHolds.Add(k);
+                        AutoRollback(d, state, found, rolledBack);
                     }
                     state.AwaitingCheck.Clear();
                     state.ProblemsBefore = new List<ProblemDevice>();
@@ -728,6 +778,64 @@ namespace PatchVice
                 d.System.AddHistory("Restart after updates", "The PC restarted. The updates that waited for a restart are finished.");
                 Log(d, "The PC restarted since the updates were installed.");
             }
+            return rolledBack;
+        }
+
+        // Policy AutoRollback: for each new finding the driver goes back to the one before the install. The hold is added to the state in
+        // memory (the agent saves it later). A failure is logged and never stops the run.
+        static void AutoRollback(SmartAgentDeps d, SmartState state, List<HealthFinding> found, List<string> said)
+        {
+            if (d.AutoRollback == null) return;
+            foreach (HealthFinding h in found)
+            {
+                try
+                {
+                    RollbackOutcome o = d.AutoRollback(h, state);
+                    if (o == null) continue;
+                    string text = (o.Success ? "Rolled back: " : "Rollback failed: ") + (o.Message ?? (h.Update != null ? h.Update.Title : ""));
+                    Log(d, text);
+                    said.Add(text);
+                }
+                catch (Exception ex) { Log(d, "AutoRollback stopped: " + ex.Message); }
+            }
+        }
+
+        // The advisories of the scan. Never fails the run.
+        static AdvisoryMap BuildAdvisories(SmartAgentDeps d, ScanResult scan)
+        {
+            if (d.Advisories == null) return null;
+            try
+            {
+                AdvisoryMap map = d.Advisories(scan);
+                if (map != null) foreach (string w in map.Warnings) Log(d, "Advisories: " + w);
+                return map;
+            }
+            catch (Exception ex) { Log(d, "The security advisories could not be built: " + ex.Message); return null; }
+        }
+
+        static SmartBiosInfo ReadBios(SmartAgentDeps d, DeviceInfo device)
+        {
+            if (d.BiosInfo == null) return null;
+            try { return d.BiosInfo(device); }
+            catch (Exception ex) { Log(d, "BIOS settings could not be read: " + ex.Message); return null; }
+        }
+
+        // Right before a restart PatchVice makes. The result is logged; a failure never blocks the restart.
+        static void EnforceBios(SmartAgentDeps d, DeviceInfo device)
+        {
+            if (d.BiosEnforce == null) return;
+            try
+            {
+                string text = d.BiosEnforce(device, delegate (string line) { Log(d, line); });
+                if (!string.IsNullOrEmpty(text)) Log(d, "BIOS settings: " + text);
+            }
+            catch (Exception ex) { Log(d, "BIOS settings could not be written before the restart: " + ex.Message); }
+        }
+
+        static SmartPlan PlanWith(SmartAgentDeps d, List<UpdateFinding> findings, SmartSettings settings, SmartState state, SmartSignals signals, DeviceInfo device, SmartSecurity sec)
+        {
+            ISmartPlannerSecurity p = d.Planner as ISmartPlannerSecurity;
+            return p != null ? p.Plan(findings, settings, state, signals, device, sec) : d.Planner.Plan(findings, settings, state, signals, device);
         }
     }
 }

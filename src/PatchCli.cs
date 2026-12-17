@@ -285,6 +285,7 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /restartnotices   start the notices (tray) for the users who are signed in; the MSI runs this after an install (administrator)");
             sb.AppendLine("  PatchVice.exe /smartreset holds   clear the holds of the health check on this PC (administrator)");
             sb.AppendLine("  PatchVice.exe /provision [/kind <list>] [/nobios] [/timeout <minutes>] [/maxsize <MB>] [/log <file>]   provisioning mode for Autopilot and task sequences");
+            sb.AppendLine("  PatchVice.exe /serviceconfig   set the options of PatchVice Service (delayed start, restart after a failure) and remove the old scheduled tasks (administrator)");
             sb.AppendLine("Rollback (1.3):");
             sb.AppendLine("  PatchVice.exe /rollback /list              the installs that can be rolled back, with their ids");
             sb.AppendLine("  PatchVice.exe /rollback <id> [/confirm]    put the earlier driver back on that device (administrator); without /confirm it only shows what it would do");
@@ -643,7 +644,7 @@ namespace PatchVice
                 w.Str("model", d.Model);
                 w.Str("friendlyModel", d.FriendlyModel);
                 w.Str("systemId", d.SystemId);
-                w.Str("serial", d.SerialNumber);
+                w.Str("serial", PcText.SerialText(d));
                 w.Str("biosVersion", d.BiosVersion ?? d.BiosVersionRaw);
                 w.Str("biosDate", d.BiosDate.HasValue ? d.BiosDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null);
                 w.Str("ecVersion", d.EcVersion);

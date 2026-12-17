@@ -92,6 +92,8 @@ namespace PatchVice
         // Lenovo machine type (first 4 characters of the model, e.g. 21HD).
         public string SystemId;
         public string SerialNumber;
+        // Win32_BaseBoard Manufacturer, for PCs of other makers whose model is a placeholder ("System Product Name").
+        public string BaseBoardManufacturer;
         // Win32_BIOS SMBIOSBIOSVersion as reported, e.g. "1.15.0", "T76 Ver. 01.15.00", "N3QET43W (1.43 )".
         public string BiosVersionRaw;
         // The comparable part, e.g. "1.15.0", "01.15.00", "1.43".

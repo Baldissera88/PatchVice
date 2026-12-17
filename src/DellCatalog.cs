@@ -291,6 +291,10 @@ namespace PatchVice
             XmlNode info = DellXml.Child(n, "ImportantInfo");
             string notes = DellXml.Attr(info, "URL");
             if (notes != null && notes.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase)) u.ReleaseNotesUrl = notes.Trim();
+            // The note text of the vendor (when the catalog has any), kept for the security advisories (CVE ids in it). The catalog is
+            // already downloaded: no new request.
+            string infoText = DellXml.Display(info);
+            if (!string.IsNullOrEmpty(infoText)) u.Extra["ImportantInfo"] = infoText.Length > 4000 ? infoText.Substring(0, 4000) : infoText;
 
             // Install: a Dell Update Package. No /r: PatchVice decides when the PC restarts.
             u.InstallCommand = "%FILE% /s /l=\"%LOG%\"";

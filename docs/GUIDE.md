@@ -109,11 +109,17 @@ Windows Update for Business can offer drivers and firmware to your devices. A **
 
 Approving drivers changes what your devices get, so try a pilot profile first. This needs the permission `DeviceManagementConfiguration.ReadWrite.All`.
 
+### Security
+
+![Fleet, Security: the advisories and how many PCs may be exposed, at most](images/patchvice-fleet-security.png)
+
+The tab **Security** shows each advisory with how many PCs may be exposed, at most, known exploited first. See [Security advisories](#security-advisories). **Smart updates** has a column **BIOS settings** with the number of settings that differ from the policy.
+
 ## Packages
 
 ![Packages: a BIOS app for Intune, built as an .intunewin file](images/patchvice-packages.png)
 
-For administrators. Three tabs make something you deploy.
+For administrators. The tabs make something you deploy. A tab **Provisioning app for Intune** builds the app for `/provision`, see [Provisioning](#provisioning).
 
 ### BIOS app for Intune
 
@@ -263,6 +269,83 @@ The finding goes away at the next run. Policy `WarnUpdateSourceConflicts` = 0 tu
 For many PCs, see [Roll out with Intune](SMART-UPDATES.md#roll-out-with-intune) and [Roll out with ConfigMgr](SMART-UPDATES.md#roll-out-with-configmgr). **Fleet > Smart updates** shows the status of every PC, and **Packages > Smart updates** makes the scripts and files.
 
 ![Packages, Smart updates](images/patchvice-smart-rollout.png)
+
+## Security advisories
+
+PatchVice reads the update notes of Dell, HP and Lenovo and the advisories Intel publishes. An update that mentions a CVE shows a red or amber chip on the Updates page with the id, the score and a red mark when CISA lists it as known exploited. The details have a **Security** block with links (https only) that open in your browser, and **Copy details** includes the same lines.
+
+- **Mentions** means the vendor's notes name it. **Fixes** means Intel's advisory says this version fixes it: same part, same family, and a version above the one that is installed.
+- The lookups use https to `www.cisa.gov`, `raw.githubusercontent.com` and `api.github.com`, and are kept for 24 hours (CVE scores 7 days). When they fail, the scan still finishes and shows only the mentions. Behind a proxy, allow the three hosts.
+- On the command line, `/scan` adds `- Mentions CVE-...` or `- Fixes INTEL-SA-...` to an available update, and the JSON has an `advisories` list for each update.
+- Turn it all off with the policy `Advisories`, or only the lookups with `AdvisoryOnline`.
+- **Smart updates.** With the policy `SecurityFixesSkipWait`, a fix for a known exploited problem, or with a score of `SecuritySkipWaitCvss` (9 by default) or more, does not wait for its ring. A BIOS still waits as long as the Early ring. Holds, deadlines and the restart rules stay as they are, and the plan on the Smart updates page says "Security fix (CVE-..., known exploited)".
+- **Fleet.** The **Security** tab shows each advisory with how many PCs are exposed, **at most**, known exploited first. The catalogs only carry the newest BIOS, so the first fixed version is not known; "at most" means a PC may be safe already, never the other way round. It uses the BIOS versions that this PC has seen, and **Export** saves a CSV.
+
+## BIOS settings
+
+![BIOS settings: the BIOS of this PC against the values of the policy](images/patchvice-bios-settings.png)
+
+**BIOS settings** shows the BIOS of this PC (Dell, HP and Lenovo) against the values your administrator set by policy under `HKLM\SOFTWARE\Policies\PatchVice\BiosSettings`: Secure Boot, virtualization, VT-d, Kernel DMA protection, USB and network boot, Wake on LAN and Thunderbolt security. Each line says OK, Differs, or why it cannot be read or changed.
+
+1. Open **BIOS settings** as administrator. When the BIOS asks for a password, type it in the masked field, or set `BiosPasswordFile` to a text file that only SYSTEM and administrators can read.
+2. Press **Apply at next restart** and confirm. PatchVice suspends BitLocker for one restart and writes the settings. They take effect after a restart; PatchVice does not restart the PC.
+3. With the policy `BiosSettingsEnforce` = 1, PatchVice writes them by itself right before a restart that it makes anyway (the restart window, or the end of provisioning), and the plan on the Smart updates page says "BIOS settings: 2 changes at the next restart". They never cause an extra restart: when only BIOS settings are waiting, they ride the next restart window. A failed write is logged and never stops the restart.
+
+PatchVice never changes the TPM, the BIOS password or the boot order, turns Secure Boot on only when the PC starts in UEFI mode, never writes a value the BIOS does not list, and leaves an HP PC with Sure Admin alone. After a wrong password it stops, because a BIOS can lock. On the command line:
+
+```powershell
+PatchVice.exe /biossettings [/json]                       # exit 0 as wanted, 1 some differ, 2 failed, 4 no interface
+PatchVice.exe /biossettings /apply /confirm [/biospassword-file <file>]   # administrator; exit 3010 when written
+```
+
+With a policy, the Smart updates line of a PC has `bios=<n>` (the settings that differ) and Fleet shows it in the column **BIOS settings**.
+
+## Provisioning
+
+`PatchVice.exe /provision` brings a new PC current while Windows is being set up, so the user gets it with the newest BIOS, firmware and drivers. It runs without notices and questions, installs the drivers first and the BIOS last, and never restarts the PC: it returns 3010 and Intune or the task sequence restarts.
+
+```powershell
+PatchVice.exe /provision [/kind bios,driver,firmware,dock,software] [/nobios] [/timeout <minutes>] [/maxsize <MB>] [/log <file>]
+```
+
+- The kinds are BIOS, driver, firmware and dock; software only when `/kind` names it. A BIOS or firmware update waits for a restart that is already pending (unless the PC started less than 10 minutes ago), and one that cannot run for lack of power is skipped, not failed. A package that restarts the PC itself is skipped and left to Smart updates.
+- The time budget (30 minutes, `ProvisionTimeoutMinutes`) and the size of one item (1024 MB, `ProvisionMaxItemMB`) can be changed on the command line or by policy. When the time is used, the rest is skipped.
+- Exit codes: `0` done or partly done, or an unsupported make (a log line, so the setup does not fail); `3010` a restart is needed; `1` a BIOS or firmware update failed, or no administrator rights; `4` Windows PE.
+- The result is in `HKLM\SOFTWARE\PatchVice\Provision` (`Result`, `Installed`, `Failed`, `Skipped`, `Duration`, `Context`), and the log (CMTrace) is `PatchVice-Provision.log` in `%ProgramData%\Microsoft\IntuneManagementExtension\Logs`, else in `%ProgramData%\PatchVice\Logs`. Open it in LogVice. When `BiosSettingsEnforce` is 1, the BIOS settings are written before the restart is asked for.
+
+### Autopilot: a blocking app in the Enrollment Status Page
+
+1. Open **Packages > Provisioning app for Intune**, build the app and publish it. It uses the install command `powershell.exe -ExecutionPolicy Bypass -NoProfile -File Install-PatchViceProvision.ps1`, runs as System in 64 bit, maps `0` to success, `3010` to a soft restart and everything else to failed, and has a detection script on the registry key above.
+2. Assign the app **Required** to a device group (the group your Autopilot devices join) or to All devices. User assignments are not installed in the device phase.
+3. In the Intune admin center, Devices, Enrollment, Windows enrollment, open the Enrollment Status Page profile. Turn on **Show app and profile configuration progress** and under **Block device use until these required apps are installed** choose **Selected** and the app.
+4. Set **Show an error when installation takes longer than the specified number of minutes** higher than the run time of the app (60 by default; the app takes the time budget plus downloads, 30 minutes by default).
+5. The restart (3010) is done at the end of the device phase. Try a BIOS update with a pilot group first.
+
+### Configuration Manager task sequence
+
+Add a package with `PatchVice.exe`, and after the Windows setup step add **Run Command Line** with `PatchVice.exe /provision` and the success codes `0 3010`. Add a **Restart Computer** step after it with the condition: task sequence variable `SMSTSRebootRequested` equals `True`. The step must run in the full Windows part: in Windows PE it exits with 4. The Packages tab shows the same text.
+
+What `/provision` leaves over is installed later by Smart updates.
+
+## Roll back a driver
+
+When PatchVice installs a driver, dock or firmware package, it first notes the driver the device has, and copies it to `%ProgramData%\PatchVice\DriverBackup` (administrators only, 2048 MB in all, the oldest are deleted first; policies `DriverBackup` and `DriverBackupMaxMB`).
+
+1. On the **History** page, select the install and press **Roll back**. PatchVice asks first.
+2. Or, as administrator: `PatchVice.exe /rollback /list` shows the installs that can be rolled back, and `PatchVice.exe /rollback <id> /confirm` does it. Without `/confirm` nothing changes.
+3. The earlier driver goes back on **that device only**, the history gets a **Rolled back** line, the update is **held** on this PC so Smart updates does not install it again (release it with `/smartreset holds`), and PatchVice says when a restart is needed.
+
+An install from before 1.3 has no note and cannot be rolled back. A device added later may still take the newer driver. With the policy **AutoRollback** (off by default), the Smart updates agent does this by itself when the health check finds a device with a new problem after an install; it is logged and shown in the status. Rolling back is the one case in which PatchVice installs an older version, and only by a confirmation or this policy.
+
+## Service and tray
+
+The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, "PatchVice Service" in Services, delayed automatic start). It takes the place of the two scheduled tasks of Smart updates: it runs the agent on the schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours and after the PC wakes) and starts the PatchVice tray icon for every signed-in user, at sign-in and unlock, and again within a minute if it ends (at most 3 times an hour). On Windows Server and multi-session PCs it starts the icon only at sign-in.
+
+- The log is `C:\ProgramData\PatchVice\Logs\Service.log`. If the service stops, Windows starts it again after a minute.
+- On a PC with the service, **Smart updates** says that the service runs Smart updates and makes no tasks, and **Run now** asks the service. `/register` does nothing and removes old tasks; `/serviceconfig` (administrator, run by the MSI) sets the service options.
+- The tray and the service talk over a named pipe that only signed-in users and administrators can open. A user's choice (Restart now, tonight, later) goes the same way, and the status and choice files still work when the pipe does not.
+- **LockTray.** On managed PCs the icon menu has no Exit and shows a disabled line "Managed by your organization". It is on by default when Smart updates are set by policy; set `LockTray` to 0 or 1 to decide. **ServiceTray** = 0 stops the service from starting the icon.
+- The portable `PatchVice.exe` has no service: it uses `/register` and the tasks.
 
 ## Command palette and keyboard shortcuts
 

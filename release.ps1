@@ -11,14 +11,14 @@
     Then it builds PatchVice.exe with build.ps1, signs it, builds PatchVice.msi with WiX Toolset 3 around the
     signed exe (or takes an MSI built with package.sh, see -MsiPath), signs the MSI and checks both signatures.
     It writes SHA256SUMS.txt and release-notes.md to out\release\<version>: the top CHANGELOG.md entry and a
-    table of the files with their SHA-256. SHA256SUMS.txt has a "<hash>  <file>" line for PatchVice.msi and
-    PatchVice.exe, as sums.sh writes it. PatchVice checks an update against it.
+    table of the files with their SHA-256. SHA256SUMS.txt has a "<hash>  <file>" line for PatchVice.msi,
+    PatchVice.exe and PatchViceSvc.exe, as sums.sh writes it. PatchVice checks an update against it.
 
     Signing is optional. Give a certificate with -Thumbprint or -PfxPath, or Azure Trusted Signing
     with -TrustedSigningMetadata. Without any of them the files are not signed.
 
     With -Publish it creates the tag v<version> on the commit, pushes it, and creates the GitHub release with
-    PatchVice.exe, PatchVice.msi and SHA256SUMS.txt.
+    PatchVice.exe, PatchViceSvc.exe, PatchVice.msi and SHA256SUMS.txt.
 
     -WhatIf runs the checks and says what would be done, and changes nothing.
 
@@ -51,7 +51,7 @@
 
 .PARAMETER Publish
     Create the tag v<version> on the commit, push it, and create the GitHub release with gh, with
-    PatchVice.exe, PatchVice.msi and SHA256SUMS.txt. The commit must be pushed first.
+    PatchVice.exe, PatchViceSvc.exe, PatchVice.msi and SHA256SUMS.txt. The commit must be pushed first.
 
 .PARAMETER Prerelease
     With -Publish, mark the release as a pre-release. PatchVice does not offer a pre-release as an update.
@@ -441,7 +441,8 @@ if ($PSCmdlet.ShouldProcess($outDir, 'Write SHA256SUMS.txt and release-notes.md'
     # The order and the "<hash>  <file>" lines are those of sums.sh, which PatchVice reads (src/Net.Update.cs).
     $files = @(
         @{ Name = 'PatchVice.msi'; Path = $msi },
-        @{ Name = 'PatchVice.exe'; Path = $exe }
+        @{ Name = 'PatchVice.exe'; Path = $exe },
+        @{ Name = 'PatchViceSvc.exe'; Path = $svcExe }
     )
     $sums = @()
     $table = @('| File | SHA-256 |', '|---|---|')
@@ -480,7 +481,7 @@ if ($PSCmdlet.ShouldProcess($outDir, 'Write SHA256SUMS.txt and release-notes.md'
 # Publish.
 
 if ($Publish) {
-    $ghArgs = @('release', 'create', $tag, $exe, $msi, $sumsPath, '--title', "PatchVice $version", '--notes-file', $notesPath, '--verify-tag')
+    $ghArgs = @('release', 'create', $tag, $exe, $svcExe, $msi, $sumsPath, '--title', "PatchVice $version", '--notes-file', $notesPath, '--verify-tag')
     if ($Prerelease) {
         $ghArgs += '--prerelease'
     }

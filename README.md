@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.9" src="https://img.shields.io/badge/version-1.2.9-005fb8">
+  <img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -64,9 +64,17 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **History.** What PatchVice installed, when, and how it ended, with a log for each install.
 - **Reports.** **Copy for ticket**, an HTML report and CSV files. Logs and the history open in [LogVice](https://github.com/Baldissera88/LogVice).
 
+- **Security advisories (1.3).** Updates show the CVEs and advisories their notes mention, and for Intel drivers the Intel advisory the new version fixes, with the score and a mark when CISA lists it as known exploited. With a policy, a serious fix skips the ring wait.
+- **BIOS settings (1.3).** Secure Boot, virtualization, USB and network boot, Wake on LAN and more, against the values of your policy. A setting that differs is written after a confirmation, or right before a restart PatchVice makes anyway. The TPM, the BIOS password and the boot order are never changed.
+- **Driver rollback (1.3).** PatchVice notes and copies the driver it replaces. **Roll back** on the History page, or `/rollback`, puts it back on that one device, and the AutoRollback policy does it after a failed health check.
+- **Provisioning mode (1.3).** `PatchVice.exe /provision` brings BIOS, firmware and drivers current during Autopilot or a task sequence, with no questions and no restart of its own.
+- **PatchVice Service (1.3).** Runs Smart updates and keeps the tray icon on, see [Service and tray](#service-and-tray).
+
 **Administrators** (sign in to Intune; PatchVice reads and publishes only what you ask for)
 
 - **Fleet.** Windows devices of Intune by vendor and model, with the BIOS version each reports against the newest BIOS in the vendor catalog: how many are behind, up to date, or not checked. It only reads, and it exports models and devices to CSV.
+- **Security and BIOS settings in Fleet (1.3).** The Security tab shows how many PCs are exposed to each advisory, at most, known exploited first. The Smart updates tab has a column for the BIOS settings that differ.
+- **Provisioning app (1.3).** The Packages page builds and publishes the Intune app for `/provision`, and shows the Configuration Manager task sequence step.
 - **Driver approvals.** The Windows Update for Business driver and firmware profiles of your tenant: see which drivers Microsoft offers, and approve, decline or pause them, from a start date you choose.
 - **BIOS app for Intune.** Pick a model and a BIOS. PatchVice downloads the file, checks it against the vendor checksum, builds the package with install, uninstall, detection and model requirement scripts, makes the `.intunewin` file, and can **publish it to Intune**.
 - **Driver packs for OS deployment.** Download and extract a vendor driver pack for a model and Windows version, and get an import script for Configuration Manager and an install script for Intune or a task sequence step.
@@ -75,7 +83,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 **Everywhere**
 
 - **Command line** for Intune and Configuration Manager: `/scan`, `/detect` and `/install`, with a JSON report and exit codes, and the Smart updates switches.
-- **Policies** in an ADMX template: the Smart updates settings, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
+- **Policies** in an ADMX template: the Smart updates settings, security advisories, BIOS settings, rollback, provisioning, the service and tray, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
 - **Mirrors.** Read each vendor catalog from your own https mirror, for PCs behind a firewall.
 - **Read only mode.** One policy hides every install and publish button.
 - **Version and update check.** Home shows the installed version, how it was installed (MSI or portable), when PatchVice last checked GitHub, and a newer version with its release notes and an **Update** button. The check runs in the background when PatchVice opens, at most every 4 hours, and installs nothing until you press Update. The policy `DisableUpdateCheck` turns it off.
@@ -149,6 +157,12 @@ The rings wait this many days after the vendor's release date:
 
 The status is in `HKLM\SOFTWARE\PatchVice\Smart` and in `status.json`, and **Fleet > Smart updates** reads it for every PC through an Intune remediation. All the rules, the rollout with Intune and Configuration Manager, and how to avoid two update sources are in [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md).
 
+## Service and tray
+
+The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, delayed automatic start, runs as the local system). It runs Smart updates on their schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours, and 2 minutes after the PC wakes) and keeps the PatchVice notice icon running for everyone who is signed in: it starts it at sign-in and unlock, and again within a minute if it ends. It starts again by itself after a failure. Its log is `C:\ProgramData\PatchVice\Logs\Service.log`.
+
+On a PC with the service there are no scheduled tasks: `PatchVice.exe /register` says so and removes any old ones. The portable `PatchVice.exe` still uses `/register` and the tasks. The policy `LockTray` takes Exit out of the icon menu on managed PCs, and `ServiceTray` = 0 stops the service from starting the icon. The service never holds `PatchVice.exe`, so an update replaces it while it runs.
+
 ## Where updates come from
 
 PatchVice reads the same vendor catalogs as Lenovo Vantage and System Update, Dell Command Update and HP Image Assistant. It does not use Windows Update, which has a different driver set: Windows Update can offer a driver that the vendor does not list, and the other way round. Pick one source for each kind of update, and turn off the other (drivers in Windows Update, and the automatic updates of the vendor tool), or two tools install over each other and ask for restarts at different times. See [Avoid two update sources](docs/SMART-UPDATES.md#avoid-two-update-sources).
@@ -185,8 +199,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A} /qn` |
-| Detection | MSI product code `{6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A}` (version 1.2.9) |
+| Uninstall command | `msiexec /x {A422B36E-1D40-4CE9-B700-BF05549AEF95} /qn` |
+| Detection | MSI product code `{A422B36E-1D40-4CE9-B700-BF05549AEF95}` (version 1.3.0) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
@@ -253,6 +267,26 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `BlockVendorRestarts` | DWORD `1` | Take restart switches out of vendor install commands, read script wrappers first and stop a restart that an installer starts anyway. On by default |
 | `WarnUpdateSourceConflicts` | DWORD `1` | Look for other update tools on the PC and warn. Only `0` turns it off |
 
+**Security advisories, BIOS settings, rollback, provisioning and service** (new in 1.3). The first group is under `HKLM\SOFTWARE\Policies\PatchVice`, `SecurityFixesSkipWait`, `SecuritySkipWaitCvss` and `AutoRollback` under `\Smart`, and the BIOS settings under `\BiosSettings`.
+
+| Value | Type and data | Effect |
+|---|---|---|
+| `Advisories` | DWORD `1` | Show which updates mention or fix security problems. `0` shows none. On by default |
+| `AdvisoryOnline` | DWORD `1` | Look up Intel advisories, CVE scores and the CISA known exploited list. `0` uses only the vendor text. On by default |
+| `SecurityFixesSkipWait` | DWORD `1` | A fix for a known exploited problem, or with a score of `SecuritySkipWaitCvss` or more, skips the ring wait. A BIOS waits only as long as the Early ring. Restart rules never change. Off by default |
+| `SecuritySkipWaitCvss` | DWORD 1 to 10 | The score from which a fix skips the wait (9 by default) |
+| `BiosSettingsEnforce` | DWORD `1` | Write the BIOS settings of the policy right before a restart that PatchVice makes anyway. `0` only reports (default) |
+| `BiosPasswordFile` | text, a path | A text file with the BIOS password on its first line. Used only when only SYSTEM and administrators can read it. Never logged |
+| `SecureBoot`, `Virtualization`, `VtD`, `KernelDmaProtection`, `BootFromUsb`, `BootFromNetwork`, `WakeOnLan`, `ThunderboltSecurity` | text, `On`, `Off` or a vendor value | The wanted value of each BIOS setting. Empty means not set |
+| `Tpm`, `TpmActivation`, `AdminPasswordSet`, `BootOrder` | text | Only compared and reported. PatchVice never changes them |
+| `AutoRollback` | DWORD `1` | When the health check finds a problem after an install, put the earlier driver back. Off by default |
+| `DriverBackup` | DWORD `1` | Keep a copy of the driver that is replaced. `0` turns it off. On by default |
+| `DriverBackupMaxMB` | DWORD 64 to 20480 | The most disk space all driver backups may use (2048 by default) |
+| `ProvisionTimeoutMinutes` | DWORD 1 to 720 | The time budget of `/provision` (30 by default) |
+| `ProvisionMaxItemMB` | DWORD 1 to 102400 | The size cap of one item in `/provision` (1024 by default) |
+| `LockTray` | DWORD `1` | The tray icon has no Exit and shows "Managed by your organization". On by default when Smart updates are set by policy |
+| `ServiceTray` | DWORD `1` | `0` stops PatchVice Service from starting and watching the tray icon. On by default |
+
 The host of a mirror is trusted for catalogs and downloads, and downloads are still checked against the hash in the catalog. A mirror address that is not https is ignored. A setting that a policy fixes cannot be changed in Settings.
 
 ## Command line
@@ -278,6 +312,17 @@ PatchVice.exe /notify              the tray icon and notices, in a user's sessio
 PatchVice.exe /version             print the version, how it is installed and where it runs from, then exit 0
 PatchVice.exe /restartnotices      start the notices for the signed-in users (the MSI runs this after an install; administrator)
 PatchVice.exe /smartreset holds    clear the holds of the health check on this PC (administrator)
+```
+
+The switches of 1.3:
+
+```text
+PatchVice.exe /provision [/kind <list>] [/nobios] [/timeout <minutes>] [/maxsize <MB>] [/log <file>]   bring the PC current while Windows is set up (administrator)
+PatchVice.exe /rollback /list                 list the driver installs that can be rolled back
+PatchVice.exe /rollback <id> /confirm         put the earlier driver back on that device (administrator)
+PatchVice.exe /biossettings [/json [<file>]]  show the BIOS settings against the policy
+PatchVice.exe /biossettings /apply /confirm [/biospassword-file <file>]   write them for the next restart (administrator)
+PatchVice.exe /serviceconfig                  set the options of PatchVice Service and remove old tasks (administrator)
 ```
 
 | Switch | Meaning |

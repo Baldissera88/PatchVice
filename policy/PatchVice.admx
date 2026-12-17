@@ -10,11 +10,27 @@
       <definition name="SUPPORTED_PatchVice_1_0" displayName="$(string.SUPPORTED_PatchVice_1_0)" />
       <definition name="SUPPORTED_PatchVice_1_1" displayName="$(string.SUPPORTED_PatchVice_1_1)" />
       <definition name="SUPPORTED_PatchVice_1_2" displayName="$(string.SUPPORTED_PatchVice_1_2)" />
+      <definition name="SUPPORTED_PatchVice_1_3" displayName="$(string.SUPPORTED_PatchVice_1_3)" />
     </definitions>
   </supportedOn>
   <categories>
     <category name="PatchVice" displayName="$(string.PatchVice)" />
     <category name="PatchViceSmart" displayName="$(string.PatchViceSmart)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceAdvisories" displayName="$(string.PatchViceAdvisories)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceBios" displayName="$(string.PatchViceBios)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceRollback" displayName="$(string.PatchViceRollback)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceProvisioning" displayName="$(string.PatchViceProvisioning)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceService" displayName="$(string.PatchViceService)">
       <parentCategory ref="PatchVice" />
     </category>
   </categories>
@@ -483,6 +499,315 @@
     <policy name="WarnUpdateSourceConflicts" class="Machine" displayName="$(string.WarnUpdateSourceConflicts)" explainText="$(string.WarnUpdateSourceConflicts_Help)" key="Software\Policies\PatchVice\Smart" valueName="WarnUpdateSourceConflicts">
       <parentCategory ref="PatchViceSmart" />
       <supportedOn ref="SUPPORTED_PatchVice_1_2" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="Advisories" class="Machine" displayName="$(string.Advisories)" explainText="$(string.Advisories_Help)" key="Software\Policies\PatchVice" valueName="Advisories">
+      <parentCategory ref="PatchViceAdvisories" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AdvisoryOnline" class="Machine" displayName="$(string.AdvisoryOnline)" explainText="$(string.AdvisoryOnline_Help)" key="Software\Policies\PatchVice" valueName="AdvisoryOnline">
+      <parentCategory ref="PatchViceAdvisories" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="SecurityFixesSkipWait" class="Machine" displayName="$(string.SecurityFixesSkipWait)" explainText="$(string.SecurityFixesSkipWait_Help)" key="Software\Policies\PatchVice\Smart" valueName="SecurityFixesSkipWait">
+      <parentCategory ref="PatchViceAdvisories" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="SecuritySkipWaitCvss" class="Machine" displayName="$(string.SecuritySkipWaitCvss)" explainText="$(string.SecuritySkipWaitCvss_Help)" presentation="$(presentation.SecuritySkipWaitCvss)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceAdvisories" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <decimal id="SecuritySkipWaitCvss" valueName="SecuritySkipWaitCvss" required="true" minValue="1" maxValue="10" />
+      </elements>
+    </policy>
+    <policy name="SecureBoot" class="Machine" displayName="$(string.SecureBoot)" explainText="$(string.SecureBoot_Help)" presentation="$(presentation.SecureBoot)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="SecureBoot" valueName="SecureBoot" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Virtualization" class="Machine" displayName="$(string.Virtualization)" explainText="$(string.Virtualization_Help)" presentation="$(presentation.Virtualization)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="Virtualization" valueName="Virtualization" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="VtD" class="Machine" displayName="$(string.VtD)" explainText="$(string.VtD_Help)" presentation="$(presentation.VtD)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="VtD" valueName="VtD" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="KernelDmaProtection" class="Machine" displayName="$(string.KernelDmaProtection)" explainText="$(string.KernelDmaProtection_Help)" presentation="$(presentation.KernelDmaProtection)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="KernelDmaProtection" valueName="KernelDmaProtection" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="BootFromUsb" class="Machine" displayName="$(string.BootFromUsb)" explainText="$(string.BootFromUsb_Help)" presentation="$(presentation.BootFromUsb)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="BootFromUsb" valueName="BootFromUsb" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="BootFromNetwork" class="Machine" displayName="$(string.BootFromNetwork)" explainText="$(string.BootFromNetwork_Help)" presentation="$(presentation.BootFromNetwork)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="BootFromNetwork" valueName="BootFromNetwork" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="WakeOnLan" class="Machine" displayName="$(string.WakeOnLan)" explainText="$(string.WakeOnLan_Help)" presentation="$(presentation.WakeOnLan)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="WakeOnLan" valueName="WakeOnLan" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="Tpm" class="Machine" displayName="$(string.Tpm)" explainText="$(string.Tpm_Help)" presentation="$(presentation.Tpm)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="Tpm" valueName="Tpm" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="TpmActivation" class="Machine" displayName="$(string.TpmActivation)" explainText="$(string.TpmActivation_Help)" presentation="$(presentation.TpmActivation)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="TpmActivation" valueName="TpmActivation" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="AdminPasswordSet" class="Machine" displayName="$(string.AdminPasswordSet)" explainText="$(string.AdminPasswordSet_Help)" presentation="$(presentation.AdminPasswordSet)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <enum id="AdminPasswordSet" valueName="AdminPasswordSet" required="true">
+          <item displayName="$(string.BiosOn)">
+            <value>
+              <string>On</string>
+            </value>
+          </item>
+          <item displayName="$(string.BiosOff)">
+            <value>
+              <string>Off</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ThunderboltSecurity" class="Machine" displayName="$(string.ThunderboltSecurity)" explainText="$(string.ThunderboltSecurity_Help)" presentation="$(presentation.ThunderboltSecurity)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <text id="ThunderboltSecurity" valueName="ThunderboltSecurity" required="true" />
+      </elements>
+    </policy>
+    <policy name="BootOrder" class="Machine" displayName="$(string.BootOrder)" explainText="$(string.BootOrder_Help)" presentation="$(presentation.BootOrder)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <text id="BootOrder" valueName="BootOrder" required="true" />
+      </elements>
+    </policy>
+    <policy name="BiosSettingsEnforce" class="Machine" displayName="$(string.BiosSettingsEnforce)" explainText="$(string.BiosSettingsEnforce_Help)" key="Software\Policies\PatchVice\BiosSettings" valueName="BiosSettingsEnforce">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="BiosPasswordFile" class="Machine" displayName="$(string.BiosPasswordFile)" explainText="$(string.BiosPasswordFile_Help)" presentation="$(presentation.BiosPasswordFile)" key="Software\Policies\PatchVice\BiosSettings">
+      <parentCategory ref="PatchViceBios" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <text id="BiosPasswordFile" valueName="BiosPasswordFile" required="true" />
+      </elements>
+    </policy>
+    <policy name="AutoRollback" class="Machine" displayName="$(string.AutoRollback)" explainText="$(string.AutoRollback_Help)" key="Software\Policies\PatchVice\Smart" valueName="AutoRollback">
+      <parentCategory ref="PatchViceRollback" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DriverBackup" class="Machine" displayName="$(string.DriverBackup)" explainText="$(string.DriverBackup_Help)" key="Software\Policies\PatchVice" valueName="DriverBackup">
+      <parentCategory ref="PatchViceRollback" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DriverBackupMaxMB" class="Machine" displayName="$(string.DriverBackupMaxMB)" explainText="$(string.DriverBackupMaxMB_Help)" presentation="$(presentation.DriverBackupMaxMB)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceRollback" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <decimal id="DriverBackupMaxMB" valueName="DriverBackupMaxMB" required="true" minValue="64" maxValue="20480" />
+      </elements>
+    </policy>
+    <policy name="ProvisionTimeoutMinutes" class="Machine" displayName="$(string.ProvisionTimeoutMinutes)" explainText="$(string.ProvisionTimeoutMinutes_Help)" presentation="$(presentation.ProvisionTimeoutMinutes)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceProvisioning" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <decimal id="ProvisionTimeoutMinutes" valueName="ProvisionTimeoutMinutes" required="true" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+    <policy name="ProvisionMaxItemMB" class="Machine" displayName="$(string.ProvisionMaxItemMB)" explainText="$(string.ProvisionMaxItemMB_Help)" presentation="$(presentation.ProvisionMaxItemMB)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceProvisioning" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <elements>
+        <decimal id="ProvisionMaxItemMB" valueName="ProvisionMaxItemMB" required="true" minValue="1" maxValue="102400" />
+      </elements>
+    </policy>
+    <policy name="LockTray" class="Machine" displayName="$(string.LockTray)" explainText="$(string.LockTray_Help)" key="Software\Policies\PatchVice" valueName="LockTray">
+      <parentCategory ref="PatchViceService" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ServiceTray" class="Machine" displayName="$(string.ServiceTray)" explainText="$(string.ServiceTray_Help)" key="Software\Policies\PatchVice" valueName="ServiceTray">
+      <parentCategory ref="PatchViceService" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_3" />
       <enabledValue>
         <decimal value="1" />
       </enabledValue>

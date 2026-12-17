@@ -51,6 +51,7 @@ namespace PatchVice
                 FillAll();
             }
             if (sel == "smart") { ShotSmart(); return; }
+            if (sel == "security") { ShotSecurity(); return; }
             if (sel == "approvals" || sel == "automatic" || sel == "approve")
             {
                 tabs.Selected = 1;

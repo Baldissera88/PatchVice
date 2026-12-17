@@ -95,7 +95,7 @@ namespace PatchVice
             if (d == null) return "PatchVice: this PC has not been scanned yet." + nl;
             b.Append("PatchVice report for ").Append(d.ComputerName ?? "this PC").Append(nl);
             b.Append(PcText.ModelText(d));
-            if (!string.IsNullOrEmpty(d.SerialNumber)) b.Append(", serial ").Append(d.SerialNumber);
+            if (PcText.SerialText(d) != null) b.Append(", serial ").Append(PcText.SerialText(d));
             if (!string.IsNullOrEmpty(d.SystemId)) b.Append(", model id ").Append(d.SystemId);
             b.Append(nl);
             b.Append("BIOS ").Append(PcText.BiosText(d)).Append(nl);
@@ -221,7 +221,7 @@ namespace PatchVice
                 b.Append("</div>\n<h2>This PC</h2>\n<div class=\"card grid\">");
                 Field(b, "Computer", d.ComputerName);
                 Field(b, "Model", PcText.ModelText(d));
-                Field(b, "Serial number", d.SerialNumber);
+                Field(b, "Serial number", PcText.SerialText(d));
                 Field(b, "Model id", d.SystemId);
                 Field(b, "BIOS", PcText.BiosText(d));
                 Field(b, "Windows", PcText.WindowsText(d));

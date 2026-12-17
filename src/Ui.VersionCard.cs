@@ -152,6 +152,15 @@ namespace PatchVice
             return VersionStatus.Build(Facts());
         }
 
+        // A made-up newer version for the screenshot: the next minor version of the one that runs.
+        static string DemoNextVersion()
+        {
+            string[] p = (AppInfo.Version ?? "1.0.0").Split('.');
+            int major, minor;
+            if (p.Length < 2 || !int.TryParse(p[0], out major) || !int.TryParse(p[1], out minor)) return "9.9.9";
+            return major + "." + (minor + 1) + ".0";
+        }
+
         // The made-up states of a screenshot: version-uptodate, version-available, version-offline, version-off.
         public static VersionStatus DemoState(string select)
         {
@@ -169,9 +178,9 @@ namespace PatchVice
                 case "version-offline": f.Outcome = "failed"; break;
                 case "version-off": f.PolicyOff = true; f.LastTriedUtc = null; break;
                 default:
-                    f.Latest = "1.3.0";
+                    f.Latest = DemoNextVersion();
                     f.LatestIsNewer = true;
-                    f.Notes = "## PatchVice 1.3.0\n\n- **Signed files**: PatchVice.exe and PatchVice.msi are signed, and the updater checks the signature as well as the checksum.\n- Software updates from winget next to the vendor software.\n- Fixes for the Lenovo catalog on ThinkPad P16s.";
+                    f.Notes = "## PatchVice " + f.Latest + "\n\n- **Signed files**: PatchVice.exe and PatchVice.msi are signed, and the updater checks the signature as well as the checksum.\n- Software updates from winget next to the vendor software.\n- Fixes for the Lenovo catalog on ThinkPad P16s.";
                     break;
             }
             return VersionStatus.Build(f);

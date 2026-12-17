@@ -462,7 +462,7 @@ namespace PatchVice.Tests
             T.Equal("", SmartFleet.ConflictsText(l[1]), "no text for none");
             T.Equal("", SmartFleet.ConflictsText(l[3]), "no text without a status");
             string csv = SmartFleet.Csv(l, ",", now);
-            T.Check(csv.Contains("Health problems,Other update tools,Last run"), "csv column");
+            T.Check(csv.Contains("Health problems,Other update tools,BIOS settings differing,Open high advisories,Last run"), "csv column");
             T.Check(csv.Contains("\"Windows Update, Dell Command | Update\""), "csv cell, quoted");
             List<SmartDevice> sorted = new List<SmartDevice>(l);
             sorted.Sort(delegate (SmartDevice a, SmartDevice b) { return SmartFleet.Compare(a, b, 7, true); });

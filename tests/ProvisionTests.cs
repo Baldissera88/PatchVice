@@ -588,6 +588,52 @@ namespace PatchVice.Tests
             finally { TestKit.Delete(dir); }
         }
 
+        // 1.3: the BIOS settings of the policy are written right before the restart that exit code 3010 asks for.
+        public static void TestBiosSettingsBeforeTheRestartExit()
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                string dir = TestKit.TempDir();
+                try
+                {
+                    FakeSys sys = new FakeSys();
+                    FakeFetcher fetcher = new FakeFetcher();
+                    FakeRunner runner = new FakeRunner();
+                    FakeEnv env = new FakeEnv();
+                    FakeCatalog cat = new FakeCatalog();
+                    // pass 0: a BIOS (restart needed), pass 1: the hook fails, pass 2: only a driver without restart (hook not called).
+                    if (pass < 2) cat.Findings.Add(TestKit.Update(fetcher, "B1", UpdateKind.Bios, "two"));
+                    else cat.Findings.Add(TestKit.Update(fetcher, "D1", UpdateKind.Driver, "one"));
+                    History hist = new History(Path.Combine(dir, "h.jsonl"));
+                    ProvisionDeps d = new ProvisionDeps();
+                    d.Sys = sys;
+                    d.Cli = new CliDeps();
+                    d.Cli.ReadDevice = delegate { return TestKit.Device(); };
+                    d.Cli.Source = delegate { return new FakeSource(); };
+                    d.Cli.Scanner = delegate { Dictionary<Vendor, IVendorCatalog> m = new Dictionary<Vendor, IVendorCatalog>(); m[Vendor.Dell] = cat; return new Scanner(m); };
+                    d.Cli.Probe = delegate { return new FakeProbe(); };
+                    d.Cli.Policy = new CliPolicy();
+                    d.Installer = delegate { return new InstallerProvisionInstaller(new Installer(new Downloader(fetcher, Path.Combine(dir, "dl")), runner, env, hist)); };
+                    d.Say = delegate (string s) { };
+                    d.Version = "9.9.9";
+                    int calls = 0;
+                    int p2 = pass;
+                    d.BiosEnforce = delegate (DeviceInfo dev, Action<string> say)
+                    {
+                        calls++;
+                        if (p2 == 1) throw new InvalidOperationException("access denied");
+                        return "1 setting written";
+                    };
+                    int code = ProvisionRun.Run(new string[] { "/provision" }, d);
+                    if (pass == 0) { T.Equal(3010, code, "restart asked for"); T.Equal(1, calls, "settings written once, right before"); }
+                    else if (pass == 1) { T.Equal(3010, code, "a failing write does not change the exit code"); T.Equal(1, calls, "tried"); }
+                    else { T.Equal(0, code, "no restart"); T.Equal(0, calls, "no restart, no write"); }
+                    TestKit.Delete(sys.Pd);
+                }
+                finally { TestKit.Delete(dir); }
+            }
+        }
+
         public static void TestPolicyValues()
         {
             Func<string, object> old = Policy.Source;

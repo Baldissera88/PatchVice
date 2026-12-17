@@ -108,7 +108,7 @@ namespace PatchVice
                 dev.Name = AdminJson.Str(d, "deviceName");
                 dev.Manufacturer = AdminJson.Str(d, "manufacturer");
                 dev.Model = AdminJson.Str(d, "model");
-                dev.Serial = AdminJson.Str(d, "serialNumber");
+                dev.Serial = InventoryRules.CleanSerial(AdminJson.Str(d, "serialNumber"));
                 dev.User = AdminJson.Str(d, "userPrincipalName");
                 dev.OsVersion = AdminJson.Str(d, "osVersion");
                 dev.LastSync = AdminJson.Date(d, "lastSyncDateTime");

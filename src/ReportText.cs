@@ -400,10 +400,37 @@ namespace PatchVice
             return d.BiosDate.HasValue ? v + " from " + FormatDate(d.BiosDate) : v;
         }
 
+        // The notes of a scan that the Home page lists. For a PC of a make that PatchVice does not support the reason is already the headline of
+        // the status, so it is not listed a second time.
+        public static List<string> NotesOf(ScanResult scan)
+        {
+            List<string> l = new List<string>();
+            if (scan == null || scan.Warnings == null) return l;
+            foreach (string w in scan.Warnings)
+            {
+                if (string.IsNullOrWhiteSpace(w)) continue;
+                if (!scan.Supported && scan.UnsupportedReason != null && string.Equals(w.Trim(), scan.UnsupportedReason.Trim(), StringComparison.Ordinal)) continue;
+                l.Add(w);
+            }
+            return l;
+        }
+
+        // The serial number as shown: not a placeholder of the board. Null when there is none.
+        public static string SerialText(DeviceInfo d)
+        {
+            return d == null ? null : InventoryRules.CleanSerial(d.SerialNumber);
+        }
+
         public static string ModelText(DeviceInfo d)
         {
             if (d == null) return "";
             string model = !string.IsNullOrEmpty(d.FriendlyModel) ? d.FriendlyModel : d.Model;
+            // A PC of another make whose model is a placeholder ("System Product Name"): the board says what it is ("ASUS PRIME B650-PLUS").
+            if (string.IsNullOrEmpty(model) && d.Vendor == Vendor.Unknown)
+            {
+                string board = InventoryRules.BoardName(d.BaseBoardManufacturer ?? d.Manufacturer, d.BaseBoardProduct);
+                if (board != null) return board;
+            }
             string maker = d.Vendor != Vendor.Unknown ? Vendors.Name(d.Vendor) : (d.Manufacturer ?? "").Trim();
             if (string.IsNullOrEmpty(model)) return maker.Length > 0 ? maker + " PC" : "This PC";
             if (maker.Length > 0 && model.IndexOf(maker, StringComparison.OrdinalIgnoreCase) < 0) return maker + " " + model;

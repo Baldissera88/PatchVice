@@ -107,6 +107,7 @@ namespace PatchVice.Tests
         {
             public List<int> Restarts = new List<int>();
             public string RestartError;
+            public Action OnRestart;
             public int MarkerCleared;
             public List<string> History = new List<string>();
             public List<DateTime> Scheduled = new List<DateTime>();
@@ -115,7 +116,7 @@ namespace PatchVice.Tests
             public string CancelError = null;
             public DateTime Now { get { return SmartAgentTests.Now; } }
             public string CancelRestart() { Cancels++; return CancelError; }
-            public string StartRestart(int seconds, string comment) { Restarts.Add(seconds); return RestartError; }
+            public string StartRestart(int seconds, string comment) { if (OnRestart != null) OnRestart(); Restarts.Add(seconds); return RestartError; }
             public void ClearRebootMarker() { MarkerCleared++; }
             public void AddHistory(string title, string message) { History.Add(title); }
             public string ScheduleTonight(DateTime at) { Scheduled.Add(at); return null; }
@@ -166,6 +167,14 @@ namespace PatchVice.Tests
             public Func<bool> Asked;
             public ISmartPostpone Postpone = new MemoryPostpone();
             public Func<bool> NobodyNow;
+            // 1.3
+            public bool RealPlanner;
+            public Func<ScanResult, AdvisoryMap> Advisories;
+            public bool SkipWait;
+            public double Cvss = 9;
+            public Func<DeviceInfo, SmartBiosInfo> BiosInfo;
+            public Func<DeviceInfo, Action<string>, string> BiosEnforce;
+            public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
 
             public Rig()
             {
@@ -195,6 +204,13 @@ namespace PatchVice.Tests
                 if (WithWatch) d.NewWatch = delegate (Func<bool> asked, Action<string> stopped) { WatchMade = true; Asked = asked; StoppedCallback = stopped; return new RestartWatch(new NeverShutdown(), new NeverAbort(), asked, stopped); };
                 d.Postpone = Postpone;
                 d.NobodySignedInNow = NobodyNow;
+                if (RealPlanner) d.Planner = new SmartPlannerAdapter();
+                d.Advisories = Advisories;
+                d.SecurityFixesSkipWait = delegate { return SkipWait; };
+                d.SecuritySkipWaitCvss = delegate { return Cvss; };
+                d.BiosInfo = BiosInfo;
+                d.BiosEnforce = BiosEnforce;
+                d.AutoRollback = AutoRollback;
                 if (PlannerWindow) d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
                 return SmartAgent.RunCycle(d);
             }
@@ -1630,5 +1646,286 @@ namespace PatchVice.Tests
             nobody = false;
             T.Check(!ok(), "someone signed in during the run: no");
         }
-}
+
+        // ---------- 1.3 integration ----------
+
+        static AdvisoryMap Map(UpdateFinding f, double cvss, bool kev)
+        {
+            AdvisoryMap m = new AdvisoryMap();
+            Advisory a = new Advisory();
+            a.Id = "CVE-2026-1234"; a.Cves.Add("CVE-2026-1234"); a.Cvss = cvss; a.KnownExploited = kev; a.Vendor = Vendor.Dell;
+            m.ByUpdate[SmartKeys.Of(f.Update)] = new List<Advisory> { a };
+            return m;
+        }
+
+        // A driver released yesterday, Broad ring (7 days wait), a user signed in.
+        static Rig SecurityRig(out UpdateFinding f)
+        {
+            Rig r = new Rig();
+            r.RealPlanner = true;
+            r.Settings = SmartTestKit.S(Ring.Broad);
+            r.Settings.MinNoticesBeforeForce = 0; r.Settings.MinNoticeHoursBeforeForce = 0;
+            r.Signals.S.UserSignedIn = false;
+            r.Signals.S.OnAc = true;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            f = r.Add("D1", UpdateKind.Driver, false);
+            f.Update.ReleaseDate = Now.Date.AddDays(-1);
+            f.Update.Severity = Severity.Recommended;
+            return r;
+        }
+
+        public static void TestSecurityFixSkipsTheRingWaitInTheAgent()
+        {
+            UpdateFinding f;
+            Rig r = SecurityRig(out f);
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "without the policy the driver waits for its ring");
+            r = SecurityRig(out f);
+            UpdateFinding g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 9.8, false); };
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "advisory but the policy is off: still waits");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 9.8, false); };
+            r.SkipWait = true;
+            r.Run();
+            T.Equal(1, r.Installer.Runs, "policy on and CVSS 9.8: installs now");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("Security fix (CVE-2026-1234, CVSS 9.8): no ring wait")) said = true;
+            T.Check(said, "the reason is in the log");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 7.5, false); };
+            r.SkipWait = true;
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "7.5 is under the threshold 9: waits");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 7.5, false); };
+            r.SkipWait = true; r.Cvss = 7;
+            r.Run();
+            T.Equal(1, r.Installer.Runs, "threshold 7: installs");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 2.0, true); };
+            r.SkipWait = true;
+            r.Run();
+            T.Equal(1, r.Installer.Runs, "known exploited skips whatever the score");
+        }
+
+        public static void TestSecurityFixDoesNotBeatAHoldOrReportOnly()
+        {
+            UpdateFinding f;
+            Rig r = SecurityRig(out f);
+            UpdateFinding g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 9.8, true); };
+            r.SkipWait = true;
+            r.Settings.Holds.Add("D1");
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "a hold of the administrator wins");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 9.8, true); };
+            r.SkipWait = true;
+            r.Store.State.LocalHolds.Add("Dell:D1");
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "a hold of the health check wins");
+            r = SecurityRig(out f);
+            g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 9.8, true); };
+            r.SkipWait = true;
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Run();
+            T.Equal(0, r.Installer.Runs, "report only installs nothing");
+        }
+
+        public static void TestAdvisoryFailureNeverFailsTheRun()
+        {
+            UpdateFinding f;
+            Rig r = SecurityRig(out f);
+            r.Advisories = delegate (ScanResult s) { throw new InvalidOperationException("no network"); };
+            r.SkipWait = true;
+            T.Equal(0, r.Run(), "exit 0");
+            T.Check(r.Store.Status != null && r.Store.Status.LastError == null, "no error in the status");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("no network")) said = true;
+            T.Check(said, "logged");
+            T.Equal(-1, r.Registry.Values["Cves"], "cves not known");
+        }
+
+        public static void TestStatusCarriesCvesAndBios()
+        {
+            UpdateFinding f;
+            Rig r = SecurityRig(out f);
+            UpdateFinding g = f;
+            r.Advisories = delegate (ScanResult s) { return Map(g, 8.1, false); };
+            r.BiosInfo = delegate (DeviceInfo d) { SmartBiosInfo i = new SmartBiosInfo(); i.HasPolicy = true; i.Differing = 2; i.Changes = 2; return i; };
+            r.Run();
+            T.Equal(1, r.Registry.Values["Cves"], "one open high advisory");
+            T.Equal(2, r.Registry.Values["BiosDiffering"], "two BIOS settings differ");
+            T.Check(r.Store.Status.Summary.Contains("BIOS settings: 2 differ from the policy"), "report only text without the enforce policy");
+            r = SecurityRig(out f);
+            r.Run();
+            T.Equal(-1, r.Registry.Values["BiosDiffering"], "no BIOS policy: not known");
+            T.Equal(-1, r.Registry.Values["Cves"], "no advisories: not known");
+        }
+
+        static SmartBiosInfo Bios(int changes, bool enforce)
+        {
+            SmartBiosInfo i = new SmartBiosInfo();
+            i.HasPolicy = true; i.Differing = changes; i.Changes = changes; i.Enforce = enforce;
+            return i;
+        }
+
+        public static void TestBiosSettingsAreWrittenRightBeforeTheRestart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            List<string> order = new List<string>();
+            r.BiosEnforce = delegate (DeviceInfo d, Action<string> say) { order.Add("bios"); say("writing"); return "2 settings written"; };
+            r.System.OnRestart = delegate { order.Add("restart"); };
+            r.Run();
+            T.Equal("bios,restart", string.Join(",", order.ToArray()), "settings first, then the restart");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("BIOS settings: 2 settings written")) said = true;
+            T.Check(said, "outcome logged");
+        }
+
+        public static void TestBiosSettingsFailureNeverBlocksTheRestart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.BiosEnforce = delegate (DeviceInfo d, Action<string> say) { throw new InvalidOperationException("access denied"); };
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "the restart still starts");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("access denied")) said = true;
+            T.Check(said, "the failure is logged");
+        }
+
+        public static void TestNoRestartMeansNoBiosWrite()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Friday;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            int calls = 0;
+            r.BiosEnforce = delegate (DeviceInfo d, Action<string> say) { calls++; return null; };
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "no restart outside the window");
+            T.Equal(0, calls, "no BIOS write without a restart");
+            // Installing alone does not write them either.
+            r = new Rig();
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.Add("A", UpdateKind.Driver, false);
+            calls = 0;
+            r.BiosEnforce = delegate (DeviceInfo d, Action<string> say) { calls++; return null; };
+            r.Run();
+            T.Equal(0, calls, "not at install time");
+        }
+
+        public static void TestBiosSettingsRideTheWindowOnlyWhenEnforced()
+        {
+            // Enforced, window open, nothing else pending: the settings ask for the window restart like a BIOS update.
+            Rig r = new Rig();
+            r.PlannerWindow = true;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.Signals.S.UserSignedIn = true;
+            r.BiosInfo = delegate (DeviceInfo d) { return Bios(2, true); };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Check(r.Store.State.RestartPendingSince.HasValue, "enforced: the window restart is asked for");
+            T.Equal(Now, r.Store.State.LastRestartRequested, "the window is used");
+            // Not enforced: only shown.
+            r = new Rig();
+            r.PlannerWindow = true;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.BiosInfo = delegate (DeviceInfo d) { return Bios(2, false); };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Check(!r.Store.State.RestartPendingSince.HasValue, "not enforced: no restart for settings");
+            // Enforced but outside the window: no unscheduled restart.
+            r = new Rig();
+            r.PlannerWindow = true;
+            r.Settings.RestartDay = DayOfWeek.Friday;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.BiosInfo = delegate (DeviceInfo d) { return Bios(2, true); };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Check(!r.Store.State.RestartPendingSince.HasValue, "outside the window: no extra restart");
+            // Report only never asks for a restart.
+            r = new Rig();
+            r.PlannerWindow = true;
+            r.Settings.Mode = SmartMode.ReportOnly;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.BiosInfo = delegate (DeviceInfo d) { return Bios(2, true); };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Check(!r.Store.State.RestartPendingSince.HasValue, "report only: nothing");
+        }
+
+        static Rig RollbackRig()
+        {
+            Rig r = new Rig();
+            r.Signals.S.LastBoot = Now.AddMinutes(-20);
+            TouchedUpdate t = new TouchedUpdate { Vendor = Vendor.Dell, Id = "N1", Title = "Network driver", InstalledAt = Now.AddHours(-3), NeedsRestart = true };
+            r.Store.State.AwaitingCheck.Add(t);
+            r.Store.State.BootAtInstall = Now.AddDays(-1);
+            Pending(r.Store.State, Now.AddHours(-3), Now.AddHours(45));
+            r.Devices.Problems.Add(new ProblemDevice { Name = "Wi-Fi", Code = 43 });
+            r.Health.Result.Add(new HealthFinding { Update = t, CheckedAt = Now, Text = "Wi-Fi stopped working after Network driver." });
+            return r;
+        }
+
+        public static void TestAutoRollbackKeepsTheHoldInTheSavedState()
+        {
+            Rig r = RollbackRig();
+            int calls = 0;
+            r.AutoRollback = delegate (HealthFinding h, SmartState st)
+            {
+                calls++;
+                // The real hook adds the hold to this state object.
+                if (!st.LocalHolds.Contains("Dell:N1")) st.LocalHolds.Add("Dell:N1");
+                RollbackOutcome o = new RollbackOutcome();
+                o.Success = true; o.Message = "Network driver is back at 22.1.";
+                return o;
+            };
+            r.Run();
+            T.Equal(1, calls, "rolled back once");
+            T.Check(r.Store.State.LocalHolds.Contains("Dell:N1"), "the hold is in the saved state");
+            T.Check(r.Store.Status.Summary.Contains("Rolled back: Network driver is back at 22.1."), "in the status");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("Rolled back: Network driver")) said = true;
+            T.Check(said, "in the log");
+        }
+
+        public static void TestAutoRollbackOffOrFailingDoesNotStopTheRun()
+        {
+            Rig r = RollbackRig();
+            r.Run();
+            T.Check(r.Store.State.LocalHolds.Contains("Dell:N1"), "without the hook the hold of the health check stays");
+            r = RollbackRig();
+            r.AutoRollback = delegate (HealthFinding h, SmartState st) { throw new InvalidOperationException("driver store is busy"); };
+            int code = r.Run();
+            T.Check(code == 0 || code == 3010, "the run goes on (exit " + code + ")");
+            T.Check(r.Store.State.LocalHolds.Contains("Dell:N1"), "the health hold stays");
+            r = RollbackRig();
+            r.AutoRollback = delegate (HealthFinding h, SmartState st) { return null; };
+            r.Run();
+            T.Check(!r.Store.Status.Summary.Contains("Rolled back"), "nothing done, nothing said");
+        }
+    }
 }

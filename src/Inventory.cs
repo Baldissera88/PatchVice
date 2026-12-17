@@ -148,7 +148,7 @@ namespace PatchVice
             Each(Cimv2, "SELECT Version, IdentifyingNumber FROM Win32_ComputerSystemProduct", delegate (ManagementBaseObject o)
             {
                 productVersion = Str(o, "Version");
-                if (d.SerialNumber == null) d.SerialNumber = InventoryRules.CleanText(Str(o, "IdentifyingNumber"));
+                if (d.SerialNumber == null) d.SerialNumber = InventoryRules.CleanSerial(Str(o, "IdentifyingNumber"));
             });
             if (!d.HasBattery.HasValue && pcType.HasValue && (pcType.Value == 2 || pcType.Value == 8)) d.HasBattery = true;
             d.Vendor = Vendors.FromManufacturer(d.Manufacturer);
@@ -162,7 +162,7 @@ namespace PatchVice
                 d.BiosVersionRaw = InventoryRules.CleanText(Str(o, "SMBIOSBIOSVersion"));
                 d.BiosVersion = InventoryRules.BiosComparable(d.BiosVersionRaw);
                 d.BiosDate = Versions.ParseDate(Str(o, "ReleaseDate"));
-                string sn = InventoryRules.CleanText(Str(o, "SerialNumber"));
+                string sn = InventoryRules.CleanSerial(Str(o, "SerialNumber"));
                 if (sn != null) d.SerialNumber = sn;
                 d.EcVersion = InventoryRules.EcVersion(Int(o, "EmbeddedControllerMajorVersion"), Int(o, "EmbeddedControllerMinorVersion"));
             });
@@ -173,6 +173,7 @@ namespace PatchVice
             Each(Cimv2, "SELECT Product, Manufacturer FROM Win32_BaseBoard", delegate (ManagementBaseObject o)
             {
                 baseBoard = Str(o, "Product");
+                d.BaseBoardManufacturer = InventoryRules.CleanText(Str(o, "Manufacturer"));
                 if (d.Manufacturer == null) d.Manufacturer = InventoryRules.CleanText(Str(o, "Manufacturer"));
             });
         }

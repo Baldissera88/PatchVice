@@ -111,6 +111,11 @@ namespace PatchVice
             d.DefaultTimeoutMinutes = Policy.ProvisionTimeoutMinutes;
             d.DefaultMaxSizeMb = Policy.ProvisionMaxItemMb;
             d.Installer = delegate { return new InstallerProvisionInstaller(cli.Installer()); };
+            d.BiosEnforce = delegate (DeviceInfo device, Action<string> line)
+            {
+                BiosApplyOutcome o = BiosSettingsService.EnforceBeforeRestart(device != null ? device.Vendor : Vendor.Unknown, System.Threading.CancellationToken.None, line);
+                return o == null ? null : o.Text;
+            };
             d.Options = delegate (DeviceInfo device, ICatalogSource source)
             {
                 InstallOptions o = Wiring.NewInstallOptions(device, source);

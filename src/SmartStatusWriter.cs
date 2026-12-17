@@ -59,6 +59,10 @@ namespace PatchVice
             d["Conflicts"] = SmartConflicts.SourceList(s.Conflicts);
             d["ConflictCount"] = s.Conflicts == null ? 0 : s.Conflicts.Count;
             d["Mode"] = s.Mode.ToString();
+            // 1.3: open high advisories and differing BIOS settings. -1 means not known (advisories off, no BIOS policy).
+            int? cves = SmartSecurityStatus.Cves(s), bios = SmartSecurityStatus.Bios(s);
+            d["Cves"] = cves.HasValue ? cves.Value : -1;
+            d["BiosDiffering"] = bios.HasValue ? bios.Value : -1;
             d["ForceHeld"] = Cut(s.ForceHeldBecause ?? "", 300);
             d["BlockedVendorRestarts"] = s.BlockedVendorRestarts;
             d["LastError"] = Cut(s.LastError ?? "", 500);

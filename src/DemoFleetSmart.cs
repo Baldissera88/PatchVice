@@ -72,6 +72,8 @@ namespace PatchVice
                     if (s.RestartPending == true)
                         s.Deadline = i % 17 == 0 ? now.AddHours(-6 - i % 5) : now.AddHours(12 + (i % 5) * 9);
                     s.Conflicts = Conflicts(i, f.Manufacturer);
+                    s.Cves = i % 7 == 0 ? 2 : i % 5 == 0 ? 1 : 0;
+                    if (i % 3 != 0) s.Bios = i % 11 == 0 ? 2 : i % 8 == 0 ? 1 : 0;
                     s.Run = d.LastReport.Value.ToLocalTime().AddMinutes(-3);
                     if (i % 41 == 6) s.Error = "The Thunderbolt firmware could not be downloaded (0x80072EE7).";
                     s.Summary = s.Waiting + (s.Waiting == 1 ? " update waits" : " updates wait") + ", " + s.Installed + " installed." +

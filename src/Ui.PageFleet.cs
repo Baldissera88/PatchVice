@@ -54,6 +54,8 @@ namespace PatchVice
             BuildDevices();
             BuildApprovals();
             BuildSmart();
+            BuildSecurity();
+            Body.Controls.Add(securityView);
             Body.Controls.Add(smartView);
             Body.Controls.Add(approvalsView);
             Body.Controls.Add(devicesView);
@@ -87,10 +89,10 @@ namespace PatchVice
             Label perm = AdminUi.Note("The sign-in asks for DeviceManagementManagedDevices.Read.All (devices) and DeviceManagementConfiguration.ReadWrite.All (driver approvals). An administrator may have to consent to them once. Turn the box off to ask only for what publishing apps needs. It takes effect at the next sign-in.", wraps);
             signCard = Parts.CardOf("Sign in to Intune", why, new SignInStrip(), chkAdmin, perm);
             top.Add(signCard);
-            tabs.SetTabs("Devices by model", "Driver approvals", "Smart updates");
+            tabs.SetTabs("Devices by model", "Driver approvals", "Smart updates", "Security");
             tabs.AccessibleName = "Fleet sections";
             tabs.Dock = DockStyle.Fill;
-            tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); if (tabs.Selected == 1) MaybeReadProfiles(); if (tabs.Selected == 2) MaybeReadSmart(); };
+            tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); if (tabs.Selected == 1) MaybeReadProfiles(); if (tabs.Selected == 2) MaybeReadSmart(); if (tabs.Selected == 3) FillSecurity(); };
             top.Add(tabs);
         }
 
@@ -200,6 +202,7 @@ namespace PatchVice
             l.Add(new PageCommand("Fleet: devices by model", "Show the models and their devices", delegate { tabs.Selected = 0; }));
             l.Add(new PageCommand("Fleet: driver approvals", "Approve, decline or pause drivers of Windows Update for Business", delegate { tabs.Selected = 1; }));
             l.Add(new PageCommand("Fleet: Smart updates status", "Read the Smart updates status of every PC from the Intune remediation", delegate { tabs.Selected = 2; ReadSmartScripts(true); }));
+            l.Add(new PageCommand("Fleet: security advisories", "Show which advisories may still reach the PCs of the fleet (at most)", delegate { tabs.Selected = 3; }));
             l.Add(new PageCommand("Fleet: read the driver profiles", "Read the driver update profiles of Intune", delegate { tabs.Selected = 1; ReadProfiles(); }));
             return l;
         }
@@ -209,6 +212,7 @@ namespace PatchVice
             devicesView.Visible = i == 0;
             approvalsView.Visible = i == 1;
             smartView.Visible = i == 2;
+            securityView.Visible = i == 3;
             SyncAll();
         }
 
@@ -386,6 +390,7 @@ namespace PatchVice
             AdminShare.Fleet = fleet;
             FillSummary();
             FillModels();
+            if (tabs.Selected == 3) FillSecurity();
             SyncAll();
         }
 
@@ -506,7 +511,7 @@ namespace PatchVice
                 bool desc = deviceDescending;
                 shownDevices.Sort(delegate (FleetDevice a, FleetDevice b) { return FleetView.CompareDevices(a, b, col, desc); });
                 foreach (FleetDevice d in shownDevices)
-                    lvDevices.Items.Add(AdminUi.Row(d, d.Name ?? "", d.Serial ?? "", d.User ?? "", string.IsNullOrEmpty(d.BiosRaw) ? "Not reported" : d.BiosRaw, FleetView.When(d.LastSync), FleetView.StatusName(d.Status)));
+                    lvDevices.Items.Add(AdminUi.Row(d, d.Name ?? "", InventoryRules.CleanSerial(d.Serial) ?? "", d.User ?? "", string.IsNullOrEmpty(d.BiosRaw) ? "Not reported" : d.BiosRaw, FleetView.When(d.LastSync), FleetView.StatusName(d.Status)));
             }
             lvDevices.EndUpdate();
             lblDevicesHead.Text = current == null ? "Devices" : "Devices of " + ModelText(current) + (current.NewestBios != null ? " (newest BIOS " + current.NewestBios + ")" : "");

@@ -43,7 +43,8 @@ namespace PatchVice
             title = PcText.ModelText(d);
             List<string> sub = new List<string>();
             if (!string.IsNullOrEmpty(d.ComputerName)) sub.Add(d.ComputerName);
-            if (!string.IsNullOrEmpty(d.SerialNumber)) sub.Add("serial " + d.SerialNumber);
+            string serial = PcText.SerialText(d);
+            if (serial != null) sub.Add("serial " + serial);
             if (!string.IsNullOrEmpty(d.SystemId)) sub.Add("model id " + d.SystemId);
             subtitle = string.Join("  ·  ", sub.ToArray());
             Add("BIOS", PcText.BiosText(d));
