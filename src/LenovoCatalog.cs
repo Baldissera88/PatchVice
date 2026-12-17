@@ -150,7 +150,9 @@ namespace PatchVice
             }
             u.MetadataUrl = packageUrl;
             u.Category = category ?? "";
-            u.Title = TitleOf(root) ?? LenovoXml.Attr(root, "name") ?? u.Id;
+            string rawTitle = TitleOf(root) ?? LenovoXml.Attr(root, "name") ?? u.Id;
+            u.Title = FriendlyTitle(rawTitle);
+            if (u.Title != rawTitle) u.Extra["RawTitle"] = rawTitle;
             u.Description = DescOf(LenovoXml.Child(root, "Description"));
             u.Version = LenovoXml.Value(root, "Version") ?? "";
             u.ReleaseDate = Versions.ParseDate(LenovoXml.Value(root, "ReleaseDate"));
@@ -240,6 +242,14 @@ namespace PatchVice
             if (u.Kind == UpdateKind.Bios) u.CompareVersion = Versions.BiosComparable(u.Version);
             u.Family = Vendors.KindName(u.Kind) + ":" + Regex.Replace((u.Title ?? "").ToLowerInvariant(), @"[^a-z]+", " ").Trim();
             return u;
+        }
+
+        // "Intel HID Event Filter Driver - 11" and "Lenovo Base Utility - 10 (1607 or Later)/11" without the Windows suffix.
+        public static string FriendlyTitle(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return title;
+            string t = Regex.Replace(title, @"\s+-\s+(?:10|11)(?:\s*\([^)]*\))?(?:\s*/\s*(?:10|11)(?:\s*\([^)]*\))?)*\s*$", "");
+            return t.Trim().Length == 0 ? title : t.Trim();
         }
 
         static string TitleOf(XmlElement root)
@@ -382,7 +392,56 @@ namespace PatchVice
                 }
                 list.Add(f);
             }
-            return list;
+            return Dedupe(list);
+        }
+
+        // The same package listed twice (for example one entry per Windows release): the newest one stays.
+        // Packages that look for other hardware, or run other detection, are different packages and all stay.
+        static List<UpdateFinding> Dedupe(List<UpdateFinding> list)
+        {
+            Dictionary<string, UpdateFinding> best = new Dictionary<string, UpdateFinding>();
+            HashSet<UpdateFinding> drop = new HashSet<UpdateFinding>();
+            foreach (UpdateFinding f in list)
+            {
+                if (f.State == UpdateState.NotApplicable) continue;
+                string key = TargetKey(f.Update);
+                UpdateFinding old;
+                if (!best.TryGetValue(key, out old)) { best[key] = f; continue; }
+                if (IsNewer(f.Update, old.Update)) { drop.Add(old); best[key] = f; }
+                else drop.Add(f);
+            }
+            if (drop.Count == 0) return list;
+            List<UpdateFinding> kept = new List<UpdateFinding>();
+            foreach (UpdateFinding f in list) if (!drop.Contains(f)) kept.Add(f);
+            return kept;
+        }
+
+        static bool IsNewer(CatalogUpdate a, CatalogUpdate b)
+        {
+            int? c = Versions.TryCompare(a.Version, b.Version);
+            if (c.HasValue && c.Value != 0) return c.Value > 0;
+            if (a.ReleaseDate.HasValue && b.ReleaseDate.HasValue && a.ReleaseDate.Value != b.ReleaseDate.Value) return a.ReleaseDate.Value > b.ReleaseDate.Value;
+            return false;
+        }
+
+        // Kind, name without the Windows suffix and version, and what the package detects (hardware ids, else its rules
+        // without the Windows release conditions).
+        static string TargetKey(CatalogUpdate u)
+        {
+            string name = Regex.Replace(FriendlyTitle(u.Title ?? "").ToLowerInvariant(), @"[^a-z]+", " ").Trim();
+            List<string> ids = new List<string>(u.HardwareIds);
+            ids.Sort(StringComparer.Ordinal);
+            string target;
+            if (ids.Count > 0) target = string.Join(",", ids.ToArray());
+            else target = Strip(Rule(u, "DetectInstall")) + "|" + Strip(Rule(u, "Dependencies"));
+            return u.Kind + "|" + name + "|" + target;
+        }
+
+        static string Strip(string xml)
+        {
+            if (string.IsNullOrEmpty(xml)) return "";
+            string s = Regex.Replace(xml, @"<(_OS|_WindowsBuildVersion|_OSLang|_CPUAddressWidth)\b[^>]*?(/>|>.*?</\1>)", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            return Regex.Replace(s, @"\s+", "");
         }
 
         static string Rule(CatalogUpdate u, string key)
@@ -452,6 +511,12 @@ namespace PatchVice
                 f.State = UpdateState.UpToDate;
                 f.Reason = "Lenovo's check says it is installed. " + det.Explanation;
             }
+            else if (det != null && det.Value == RuleValue.False && det.NoDevice && u.Kind != UpdateKind.Bios)
+            {
+                f.State = UpdateState.NotApplicable;
+                f.Reason = "Not for this PC: " + det.Explanation;
+                return f;
+            }
             else if (det != null && det.Value == RuleValue.False)
             {
                 f.State = UpdateState.Available;
@@ -489,8 +554,33 @@ namespace PatchVice
                 }
             }
 
+            // Never an older or the same driver, whatever Lenovo's install check says (it often tests only a date).
+            if (f.State == UpdateState.Available && u.Kind == UpdateKind.Driver && f.MatchedDriver != null && f.MatchRank >= 2)
+            {
+                string cand = u.CompareVersion;
+                if (string.IsNullOrEmpty(cand)) cand = u.Version;
+                string inst = f.MatchedDriver.DriverVersion;
+                {
+                    int? c = string.IsNullOrEmpty(inst) || string.IsNullOrEmpty(cand) ? (int?)null : Versions.TryCompare(inst, cand);
+                    if (c.HasValue && c.Value >= 0)
+                    {
+                        f.State = UpdateState.UpToDate;
+                        f.Reason = "A newer or the same driver is installed (" + inst + "). This is " + VersionText(u) + When(u.ReleaseDate) + ".";
+                        f.Selected = false;
+                        return f;
+                    }
+                    if (!c.HasValue)
+                    {
+                        f.State = UpdateState.Unknown;
+                        f.Reason = "PatchVice cannot tell whether " + VersionText(u) + " is newer than the installed " + (string.IsNullOrEmpty(inst) ? "driver (its version is not known)" : inst) + ", so it does not offer it.";
+                        f.Selected = false;
+                        return f;
+                    }
+                }
+            }
+
             // Drivers for hardware this PC does not have are not for it.
-            if ((f.State == UpdateState.Available || f.State == UpdateState.Unknown) && f.MatchedDriver == null && u.HardwareIds.Count > 0
+            if ((f.State == UpdateState.Available || f.State == UpdateState.Unknown) && (f.MatchedDriver == null || f.MatchRank < 2) && u.HardwareIds.Count > 0
                 && (u.Kind == UpdateKind.Driver || u.Kind == UpdateKind.Firmware || u.Kind == UpdateKind.Dock)
                 && device.Drivers != null && device.Drivers.Count > 0)
             {

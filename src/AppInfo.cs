@@ -27,8 +27,18 @@ namespace PatchVice
             }
         }
 
-        // The full path of the program file.
+        // Set when this process runs from a shadow copy (PatchVice-agent-*.exe, PatchVice-notify-*.exe): the installed PatchVice.exe
+        // that the copy was made from. Location then names the installed file, which is what the scheduled tasks and the page must use.
+        public static string OriginOverride;
+
+        // The full path of the program file, or of the installed file when this is a shadow copy.
         public static string Location
+        {
+            get { return string.IsNullOrEmpty(OriginOverride) ? RunningLocation : OriginOverride; }
+        }
+
+        // The full path of the file this process runs from (the shadow copy when it is one).
+        public static string RunningLocation
         {
             get
             {

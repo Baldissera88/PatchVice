@@ -41,7 +41,7 @@ namespace PatchVice
     //   "warnings": [ "..." ]
     // }
     // "updates" holds the findings that match /kind and /severity, Available ones first.
-    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset }
+    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices }
 
     public enum CliSeverity { All, Recommended, Critical }
 
@@ -61,6 +61,9 @@ namespace PatchVice
         // What /smartreset clears: "holds".
         public string ResetTarget;
         public string LogFile;
+        // /fromshadow: this process is the shadow copy of the installed PatchVice.exe, whose path follows (may be null).
+        public bool FromShadow;
+        public string ShadowOrigin;
         // A problem with the command line, in plain words.
         public string Error;
     }
@@ -138,6 +141,12 @@ namespace PatchVice
                         a.ResetTarget = inline == null ? null : inline.Trim().ToLowerInvariant();
                         if (a.ResetTarget != "holds") { a.Error = "/smartreset needs what to clear. Use /smartreset holds."; return a; }
                         break;
+                    case "restartnotices": if (!SetMode(a, CliMode.RestartNotices)) return a; break;
+                    case "fromshadow":
+                        a.FromShadow = true;
+                        if (inline == null && i + 1 < args.Length && !(args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) && !(args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)) inline = args[++i];
+                        if (!string.IsNullOrWhiteSpace(inline)) a.ShadowOrigin = inline.Trim();
+                        break;
                     case "noreboot": a.NoReboot = true; break;
                     case "refresh": a.Refresh = true; break;
                     case "dryrun": a.DryRun = true; break;
@@ -181,7 +190,7 @@ namespace PatchVice
         {
             if (a.Mode != CliMode.None && a.Mode != CliMode.Help && a.Mode != m)
             {
-                a.Error = "Use only one mode (/scan, /detect, /install, /agent, /register, /unregister, /smartstatus or /smartreset).";
+                a.Error = "Use only one mode (/scan, /detect, /install, /agent, /register, /unregister, /smartstatus, /smartreset or /restartnotices).";
                 return false;
             }
             a.Mode = m;
@@ -244,6 +253,7 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /register      make the scheduled tasks (PatchVice must be under Program Files)");
             sb.AppendLine("  PatchVice.exe /unregister    remove them");
             sb.AppendLine("  PatchVice.exe /smartstatus   show the last status");
+            sb.AppendLine("  PatchVice.exe /restartnotices   start the notices (tray) for the users who are signed in; the MSI runs this after an install (administrator)");
             sb.AppendLine("  PatchVice.exe /smartreset holds   clear the holds of the health check on this PC (administrator)");
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");
             sb.AppendLine("Exit codes: 0 done or nothing to do, 1 updates found, 2 failed, 3010 restart needed, 4 PC not supported.");
@@ -317,7 +327,7 @@ namespace PatchVice
             }
             if (a.Mode == CliMode.Help) { say(Usage()); return ExitOk; }
             if (a.Mode == CliMode.None) { say(Usage()); return ExitFailed; }
-            if (a.Mode == CliMode.Agent || a.Mode == CliMode.Register || a.Mode == CliMode.Unregister || a.Mode == CliMode.SmartStatus || a.Mode == CliMode.SmartReset)
+            if (a.Mode == CliMode.Agent || a.Mode == CliMode.Register || a.Mode == CliMode.Unregister || a.Mode == CliMode.SmartStatus || a.Mode == CliMode.SmartReset || a.Mode == CliMode.RestartNotices)
             {
                 if (deps.Smart == null) { say("Smart updates are not available here."); return ExitFailed; }
                 return deps.Smart(a.Mode);

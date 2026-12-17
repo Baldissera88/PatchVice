@@ -10,67 +10,77 @@ Released in 1.0.0: BIOS, driver, firmware, dock and vendor software updates for 
 
 Wishes are welcome: [Discussions](https://github.com/Baldissera88/PatchVice/discussions) or an issue on GitHub. The order below is not a promise.
 
-## 1. Signed exe and MSI
+## 1. Next release: installed version and update check on start, the same in every Vice app
+
+The same for PatchVice, LogVice, TrackVice, PolicyVice, PxeVice, NotifyVice and PackVice, so they look and behave alike.
+
+- The start page shows the installed version (for example "PatchVice 1.2.1"), how it was installed (MSI or portable), and when it last checked for updates.
+- When a Vice app opens, it checks GitHub in the background for a newer release. Nothing blocks the start, and nothing is installed without the person choosing it.
+- When there is a newer version, the start page shows it with its release notes and an Update button that uses the existing updater (checksum checked, the app closes, installs and starts again).
+- `DisableUpdateCheck` (policy) still turns the check off, for example when Intune or ConfigMgr deploys the updates. The start page then says so.
+- No network, or GitHub not reachable: a quiet "Could not check for updates" with a Try again link, never an error box.
+
+## 2. Signed exe and MSI
 
 Today SmartScreen says "Unknown publisher" on a downloaded PatchVice.msi, and AppLocker or WDAC need your own certificate.
 
 - Sign PatchVice.exe and PatchVice.msi with SignPath, with a timestamp, from the GitHub workflow.
 - The updater checks the signature of a downloaded file as well as its checksum.
 
-## 2. Software updates with winget
+## 3. Software updates with winget
 
 PatchVice updates the software that the PC maker provides. Browsers, runtimes and tools are not covered.
 
 - Show updates from winget next to the vendor software, with the same reasons, the same checks and the same history.
 - Respect `AllowedKinds` and read only mode like every other kind.
 
-## 3. Offline and air-gapped catalog bundle
+## 4. Offline and air-gapped catalog bundle
 
 For PCs that cannot reach the vendors, even through a mirror.
 
 - Export the catalogs and the files for chosen models into one folder or share, with their hashes.
 - Point PatchVice to that folder, and scan and install from it, with the same checks as from the internet.
 
-## 4. Notice of critical updates
+## 5. Notice of critical updates
 
 - Tell the user with a Windows notification when something critical is new, also when Smart updates are off.
 - Settings and a policy for who is told. Nothing is installed without the person choosing it.
 
-## 5. Deeper links with TrackVice and LogVice
+## 6. Deeper links with TrackVice and LogVice
 
 - From a failed install in History, open the install log in LogVice at the failing line.
 - From TrackVice, open PatchVice on the device that is being provisioned, to see which BIOS and driver updates are waiting.
 
-## 6. BIOS settings, not only updates
+## 7. BIOS settings, not only updates
 
 - Read and set BIOS settings through the vendors' own interfaces: Dell, HP and Lenovo each have one for settings such as Secure Boot, TPM and boot order.
 - A BIOS password is handled the same way as for updates: given for the run, never saved or logged.
 
-## 7. Microsoft Surface
+## 8. Microsoft Surface
 
 - Find Surface firmware and driver updates from Microsoft's own sources, with the same states, reasons and checks.
 
-## 8. Better dock detection
+## 9. Better dock detection
 
 - Find more docks and their firmware, and say which dock is attached, so an update is not offered for a dock that is not there.
 
-## 9. Intune remediation reporting
+## 10. Intune remediation reporting
 
 - A view in Fleet of how remediations ran: how many devices found updates, how many installed them, and which ones failed or are waiting for a restart.
 
-## 10. Rings by model and BIOS in Fleet
+## 11. Rings by model and BIOS in Fleet
 
 - Set the ring per model, or per BIOS version, in Fleet, and see which ring each PC is in and what it waits for.
 - Show which model has not got a Pilot PC yet.
 
-## 11. Teams presence
+## 12. Teams presence
 
 - Read the presence of the user from Microsoft Graph (in a call, presenting, do not disturb) as well as the microphone, camera and full-screen checks on the PC.
 
-## 12. Maintenance windows from Intune and ConfigMgr
+## 13. Maintenance windows from Intune and ConfigMgr
 
 - Read the maintenance window of the PC from Configuration Manager or Intune, and use it as the restart window.
 
-## 13. Report to TrackVice
+## 14. Report to TrackVice
 
 - Send the Smart updates status of a PC to TrackVice, so a new PC shows what was installed and what waits.

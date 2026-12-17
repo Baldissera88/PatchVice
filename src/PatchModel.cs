@@ -102,6 +102,8 @@ namespace PatchVice
         public string ComputerName;
         public string OsCaption;
         public int OsBuild;
+        // Windows update revision (UBR, the part after the build number); null when not known.
+        public int? OsRevision;
         // "23H2", "24H2", "25H2"; null when not known.
         public string OsDisplayVersion;
         public bool IsWindows11;

@@ -14,6 +14,8 @@ namespace PatchVice
     {
         public RuleValue Value;
         public string Explanation;
+        // True when the rule is false because this PC has no such device at all (not because something is not installed).
+        public bool NoDevice;
 
         public RuleResult(RuleValue value, string explanation)
         {
@@ -74,6 +76,16 @@ namespace PatchVice
                 foreach (string id in Ctx.IdsOf(e, "HardwareID")) AddId(ids, id);
                 return;
             }
+            if (n == "_firmware")
+            {
+                foreach (XmlNode ch in e.ChildNodes)
+                {
+                    XmlElement ce = ch as XmlElement;
+                    if (ce != null && (ce.LocalName.Equals("HardwareIDs", StringComparison.OrdinalIgnoreCase) || ce.LocalName.Equals("HardwareID", StringComparison.OrdinalIgnoreCase)))
+                        foreach (string id in Regex.Split(ce.InnerText, @"[\s;]+")) if (id.Length > 0) AddId(ids, id);
+                }
+                return;
+            }
             if (n == "_pnpid")
             {
                 foreach (string id in Ctx.IdsOf(e, "HardwareID")) AddId(ids, id);
@@ -117,9 +129,19 @@ namespace PatchVice
         public static string DescribeSpec(string spec)
         {
             string s = (spec ?? "").Trim();
+            int mid = s.IndexOf('^');
+            if (mid > 0 && mid < s.Length - 1 && s.IndexOf('^', mid + 1) < 0) return s.Substring(0, mid).Trim() + " or newer, and " + s.Substring(mid + 1).Trim() + " or older";
             if (s.StartsWith("^")) return s.Substring(1).Trim() + " or older";
             if (s.EndsWith("^")) return s.Substring(0, s.Length - 1).Trim() + " or newer";
             return "exactly " + s;
+        }
+
+        // Words for a date rule: a plain date means that day or newer.
+        public static string DescribeDate(string spec)
+        {
+            string s = (spec ?? "").Trim();
+            if (s.IndexOf('^') < 0) return s + " or newer";
+            return DescribeSpec(s);
         }
 
         sealed class Ctx
@@ -146,11 +168,15 @@ namespace PatchVice
                     case "_fileversion": return FileVersion(e);
                     case "_registrykey": return RegKey(e);
                     case "_registrykeyvalue": return RegValue(e);
+                    case "_windowsbuildversion": return BuildVersion(e);
+                    case "_firmware": return Firmware(e);
                     case "_externaldetection":
                         return new RuleResult(RuleValue.Unsupported, "Lenovo uses its own detection program here, and PatchVice does not run vendor programs.");
                 }
                 List<XmlElement> kids = Kids(e);
                 if (kids.Count > 0 && !n.StartsWith("_")) return Or(kids);
+                if (kids.Count == 0 && n == "detectinstall") return new RuleResult(RuleValue.Unsupported, "Lenovo gives no install check for this package.");
+                if (kids.Count == 0 && n == "dependencies") return new RuleResult(RuleValue.Unsupported, "Lenovo gives no conditions for this package.");
                 return new RuleResult(RuleValue.Unsupported, "A check named " + e.LocalName + " is not known to PatchVice.");
             }
 
@@ -185,15 +211,25 @@ namespace PatchVice
             {
                 if (kids.Count == 0) return new RuleResult(RuleValue.Unsupported, "An empty rule group.");
                 RuleResult unsupported = null, falseOne = null;
+                bool allNoDevice = true;
                 foreach (XmlElement k in kids)
                 {
                     RuleResult r = Eval(k);
                     if (r.Value == RuleValue.True) return r;
                     if (r.Value == RuleValue.Unsupported) { if (unsupported == null) unsupported = r; }
-                    else if (falseOne == null) falseOne = r;
+                    else
+                    {
+                        if (falseOne == null) falseOne = r;
+                        if (!r.NoDevice) allNoDevice = false;
+                    }
                 }
                 if (unsupported != null) return unsupported;
-                if (kids.Count > 1 && falseOne != null) return new RuleResult(RuleValue.False, "None of the checks match. " + falseOne.Explanation);
+                if (kids.Count > 1 && falseOne != null)
+                {
+                    RuleResult none = new RuleResult(RuleValue.False, "None of the checks match. " + falseOne.Explanation);
+                    none.NoDevice = allNoDevice;
+                    return none;
+                }
                 return falseOne;
             }
 
@@ -291,28 +327,64 @@ namespace PatchVice
                 return new RuleResult(v, what + " " + installed + (v == RuleValue.True ? " is " : " is not ") + LenovoRules.DescribeSpec(spec) + ".");
             }
 
-            // ^x installed at most x; x^ installed at least x; x equal. Not comparable: Unsupported.
+            // As LSUClient (Test-VersionPattern): "a" is exactly a, "a^" at least a, "^b" at most b, "a^b" from a to b.
+            // Not comparable: Unsupported.
             static RuleValue CheckVersion(string installed, string spec)
             {
-                string s = (spec ?? "").Trim();
-                bool le = s.StartsWith("^"), ge = s.EndsWith("^");
-                if (le && ge) return RuleValue.Unsupported;
-                s = s.Replace("^", "").Trim();
-                int? c = Versions.TryCompare(installed, s);
-                if (!c.HasValue) return RuleValue.Unsupported;
-                bool ok = le ? c.Value <= 0 : ge ? c.Value >= 0 : c.Value == 0;
+                string s = (spec ?? "").Trim().Replace(" ", "");
+                string lo, hi;
+                bool range;
+                if (!SplitSpec(s, out lo, out hi, out range)) return RuleValue.Unsupported;
+                if (!range)
+                {
+                    int? e = Versions.TryCompare(installed, lo);
+                    return !e.HasValue ? RuleValue.Unsupported : e.Value == 0 ? RuleValue.True : RuleValue.False;
+                }
+                bool ok = true;
+                if (lo.Length > 0)
+                {
+                    int? c = Versions.TryCompare(installed, lo);
+                    if (!c.HasValue) return RuleValue.Unsupported;
+                    if (c.Value < 0) ok = false;
+                }
+                if (hi.Length > 0)
+                {
+                    int? c = Versions.TryCompare(installed, hi);
+                    if (!c.HasValue) return RuleValue.Unsupported;
+                    if (c.Value > 0) ok = false;
+                }
                 return ok ? RuleValue.True : RuleValue.False;
             }
 
+            // lo and hi are the parts around the one caret; a spec with two carets or nothing but a caret cannot be read.
+            static bool SplitSpec(string s, out string lo, out string hi, out bool range)
+            {
+                lo = s; hi = ""; range = false;
+                int i = s.IndexOf('^');
+                if (i < 0) return s.Length > 0;
+                if (s.IndexOf('^', i + 1) >= 0) return false;
+                lo = s.Substring(0, i); hi = s.Substring(i + 1); range = true;
+                return lo.Length > 0 || hi.Length > 0;
+            }
+
+            // Lenovo date checks: a plain date means the installed driver is that day or newer (LSUClient: DriverDate -ge Date).
+            // "d^" the same, "^d" at most that day, "a^b" between.
             static RuleValue CheckDate(DateTime installed, string spec)
             {
-                string s = (spec ?? "").Trim();
-                bool le = s.StartsWith("^"), ge = s.EndsWith("^");
-                if (le && ge) return RuleValue.Unsupported;
-                DateTime? d = Versions.ParseDate(s.Replace("^", "").Trim());
-                if (!d.HasValue) return RuleValue.Unsupported;
-                int c = installed.Date.CompareTo(d.Value.Date);
-                bool ok = le ? c <= 0 : ge ? c >= 0 : c == 0;
+                string s = (spec ?? "").Trim().Replace(" ", "");
+                string lo, hi;
+                bool range;
+                if (!SplitSpec(s, out lo, out hi, out range)) return RuleValue.Unsupported;
+                DateTime? dl = null, dh = null;
+                if (!range) { dl = Versions.ParseDate(lo); if (!dl.HasValue) return RuleValue.Unsupported; }
+                else
+                {
+                    if (lo.Length > 0) { dl = Versions.ParseDate(lo); if (!dl.HasValue) return RuleValue.Unsupported; }
+                    if (hi.Length > 0) { dh = Versions.ParseDate(hi); if (!dh.HasValue) return RuleValue.Unsupported; }
+                }
+                bool ok = true;
+                if (dl.HasValue && installed.Date < dl.Value.Date) ok = false;
+                if (dh.HasValue && installed.Date > dh.Value.Date) ok = false;
                 return ok ? RuleValue.True : RuleValue.False;
             }
 
@@ -325,7 +397,7 @@ namespace PatchVice
                 if (Device.Drivers == null || Device.Drivers.Count == 0) return new RuleResult(RuleValue.Unsupported, "The driver list of this PC could not be read.");
                 string vspec = FirstText(e, "Version"), dspec = FirstText(e, "Date");
                 List<InstalledDriver> found = HardwareMatch.All(ids, Device.Drivers, 1);
-                if (found.Count == 0) return new RuleResult(RuleValue.False, "This PC has no device with the hardware id " + ids[0] + ".");
+                if (found.Count == 0) { RuleResult nd = new RuleResult(RuleValue.False, "This PC has no device with the hardware id " + ids[0] + "."); nd.NoDevice = true; return nd; }
                 bool anyUnsupported = false;
                 RuleResult firstFalse = null, firstUnsupported = null;
                 foreach (InstalledDriver d in found)
@@ -350,7 +422,7 @@ namespace PatchVice
                         {
                             dv = CheckDate(d.DriverDate.Value, dspec);
                             why = dv == RuleValue.Unsupported ? "The driver date rule " + dspec + " cannot be read."
-                                : "Driver date " + Day(d.DriverDate.Value) + (dv == RuleValue.True ? " is " : " is not ") + LenovoRules.DescribeSpec(dspec) + ".";
+                                : "Driver date " + Day(d.DriverDate.Value) + (dv == RuleValue.True ? " is " : " is not ") + LenovoRules.DescribeDate(dspec) + ".";
                         }
                     }
                     RuleValue all = (vv == RuleValue.False || dv == RuleValue.False) ? RuleValue.False
@@ -376,7 +448,9 @@ namespace PatchVice
                 int rank; string matched;
                 InstalledDriver d = HardwareMatch.Best(ids, Device.Drivers, out rank, out matched);
                 if (d != null && rank >= 2) return new RuleResult(RuleValue.True, "This PC has the device " + Name(d) + ".");
-                return new RuleResult(RuleValue.False, "This PC has no device with the hardware id " + ids[0] + ".");
+                RuleResult nd = new RuleResult(RuleValue.False, "This PC has no device with the hardware id " + ids[0] + ".");
+                nd.NoDevice = true;
+                return nd;
             }
 
             string DeviceFamily()
@@ -433,6 +507,130 @@ namespace PatchVice
                         if (p.Length > 0 && (p.Equals(lang, StringComparison.OrdinalIgnoreCase) || p.Equals(neutral, StringComparison.OrdinalIgnoreCase)))
                             return new RuleResult(RuleValue.True, "Windows language is " + lang + ".");
                 return new RuleResult(RuleValue.False, "Windows language is " + lang + ", not " + string.Join(", ", langs.ToArray()) + ".");
+            }
+
+            // LSUClient: the version of Windows is 10.0.<build>.<UBR>. A spec that starts with 10 and has three parts or more
+            // is compared as such; a shorter one (or one starting at 1000 or more) is a build number.
+            RuleResult BuildVersion(XmlElement e)
+            {
+                List<string> specs = Values(e, "Version");
+                if (specs.Count == 0) return new RuleResult(RuleValue.Unsupported, "A Windows build check without a version.");
+                if (Device.OsBuild <= 0) return new RuleResult(RuleValue.Unsupported, "The Windows build of this PC is not known.");
+                bool anyUnsupported = false;
+                string firstFalse = null;
+                foreach (string raw in specs)
+                {
+                    string spec = raw.Replace(" ", "");
+                    string lo, hi; bool range;
+                    if (!SplitSpec(spec, out lo, out hi, out range)) { anyUnsupported = true; continue; }
+                    bool unknown = false;
+                    bool ok = true;
+                    if (!range) ok = BuildCmp(lo, ref unknown) == 0;
+                    else
+                    {
+                        if (lo.Length > 0) { int c = BuildCmp(lo, ref unknown); if (c < 0) ok = false; }
+                        if (hi.Length > 0) { int c = BuildCmp(hi, ref unknown); if (c > 0) ok = false; }
+                    }
+                    if (unknown && ok) { anyUnsupported = true; continue; }
+                    if (ok) return new RuleResult(RuleValue.True, "Windows build " + Device.OsBuild + " is " + LenovoRules.DescribeSpec(raw) + ".");
+                    if (firstFalse == null) firstFalse = "Windows build " + Device.OsBuild + " is not " + LenovoRules.DescribeSpec(raw) + ".";
+                }
+                if (anyUnsupported) return new RuleResult(RuleValue.Unsupported, "The Windows build rule " + specs[0] + " cannot be checked fully on this PC.");
+                return new RuleResult(RuleValue.False, firstFalse ?? "Windows build does not match.");
+            }
+
+            // Windows against one part of a build rule: negative, 0, positive. Without the update revision a tie on the
+            // build number alone is "unknown" when the rule asks for a revision above 0; then unknown is set and 0 returned.
+            int BuildCmp(string rule, ref bool unknown)
+            {
+                List<long> want = new List<long>();
+                foreach (string p in rule.Split('.'))
+                {
+                    long n;
+                    if (!long.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out n)) { unknown = true; return 0; }
+                    want.Add(n);
+                }
+                bool full = want.Count >= 3 && want[0] == 10;
+                if (!full)
+                {
+                    if (want.Count > 1 && want[0] < 1000) { unknown = true; return 0; }
+                    return Device.OsBuild.CompareTo((int)Math.Min(want[0], int.MaxValue));
+                }
+                long[] have = new long[] { 10, 0, Device.OsBuild, Device.OsRevision.HasValue ? Device.OsRevision.Value : 0 };
+                for (int i = 0; i < 4; i++)
+                {
+                    long w = i < want.Count ? want[i] : 0;
+                    if (i == 3 && !Device.OsRevision.HasValue)
+                    {
+                        // Revision not known: only a rule of "revision 0 or more" is certain.
+                        if (w != 0) unknown = true;
+                        return 0;
+                    }
+                    if (have[i] != w) return have[i] < w ? -1 : 1;
+                }
+                return 0;
+            }
+
+            // LSUClient: the firmware revision is what follows &REV_ in the first hardware id of the device whose ids contain one
+            // of the ids of the rule exactly. Hex2dec says the numbers are hexadecimal.
+            RuleResult Firmware(XmlElement e)
+            {
+                List<string> ids = new List<string>();
+                foreach (XmlElement k in Kids(e))
+                    if (k.LocalName.Equals("HardwareIDs", StringComparison.OrdinalIgnoreCase) || k.LocalName.Equals("HardwareID", StringComparison.OrdinalIgnoreCase))
+                        foreach (string p in Regex.Split(k.InnerText, @"[\s;]+")) if (p.Length > 0) ids.Add(HardwareMatch.Normalize(p));
+                XmlElement ve = null;
+                foreach (XmlElement k in Kids(e)) if (k.LocalName.Equals("Version", StringComparison.OrdinalIgnoreCase)) { ve = k; break; }
+                if (ids.Count == 0 || ve == null || ve.InnerText.Trim().Length == 0) return new RuleResult(RuleValue.Unsupported, "A firmware check without a hardware id or version.");
+                if (Device.Drivers == null || Device.Drivers.Count == 0) return new RuleResult(RuleValue.Unsupported, "The device list of this PC could not be read.");
+                bool hex = string.Equals(ve.GetAttribute("hex2dec"), "True", StringComparison.OrdinalIgnoreCase);
+                string spec = ve.InnerText.Trim();
+                foreach (InstalledDriver d in Device.Drivers)
+                {
+                    bool match = false;
+                    foreach (string h in d.HardwareIds) if (ids.Contains(HardwareMatch.Normalize(h))) match = true;
+                    if (!match) continue;
+                    string first = d.HardwareIds.Count > 0 ? HardwareMatch.Normalize(d.HardwareIds[0]) : "";
+                    int r = first.IndexOf("&REV_", StringComparison.Ordinal);
+                    if (r < 0) return new RuleResult(RuleValue.Unsupported, "Lenovo checks the " + Name(d) + " firmware version, which PatchVice can't read yet.");
+                    string rev = first.Substring(r + 5);
+                    int amp = rev.IndexOf('&'); if (amp >= 0) rev = rev.Substring(0, amp);
+                    int bs = rev.IndexOf('\\'); if (bs >= 0) rev = rev.Substring(0, bs);
+                    RuleValue v = FirmwareCheck(rev, spec, hex);
+                    if (v == RuleValue.Unsupported) return new RuleResult(v, "Lenovo checks the " + Name(d) + " firmware version, which PatchVice can't read yet.");
+                    return new RuleResult(v, "Firmware revision " + rev + (v == RuleValue.True ? " is " : " is not ") + LenovoRules.DescribeSpec(spec) + ".");
+                }
+                RuleResult nd = new RuleResult(RuleValue.False, "This PC has no device with the hardware id " + ids[0] + ".");
+                nd.NoDevice = true;
+                return nd;
+            }
+
+            // The device revision is hexadecimal; Lenovo's version is decimal unless hex2dec is set or it has hex letters.
+            static RuleValue FirmwareCheck(string revHex, string spec, bool hexSpec)
+            {
+                string s = spec.Replace(" ", "");
+                string lo, hi; bool range;
+                if (!SplitSpec(s, out lo, out hi, out range)) return RuleValue.Unsupported;
+                uint have;
+                if (!uint.TryParse(revHex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out have)) return RuleValue.Unsupported;
+                bool dec = !hexSpec && Regex.IsMatch(s, @"^[0-9.]*\^?[0-9.]*$");
+                long wl = -1, wh = -1;
+                if (lo.Length > 0 && !FwNumber(lo, dec, out wl)) return RuleValue.Unsupported;
+                if (hi.Length > 0 && !FwNumber(hi, dec, out wh)) return RuleValue.Unsupported;
+                if (!range) return have == wl ? RuleValue.True : RuleValue.False;
+                if (lo.Length > 0 && have < wl) return RuleValue.False;
+                if (hi.Length > 0 && have > wh) return RuleValue.False;
+                return RuleValue.True;
+            }
+
+            static bool FwNumber(string part, bool dec, out long n)
+            {
+                n = 0;
+                if (dec) return part.IndexOf('.') < 0 && long.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out n);
+                uint w;
+                if (!uint.TryParse(part, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out w)) return false;
+                n = w;
+                return true;
             }
 
             RuleResult Width(XmlElement e)

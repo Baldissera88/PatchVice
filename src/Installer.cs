@@ -53,6 +53,9 @@ namespace PatchVice
         // For the vendor hooks (HP reads the CVA through it).
         public ICatalogSource Source;
         public Dictionary<Vendor, IVendorInstallPrep> Prep = new Dictionary<Vendor, IVendorInstallPrep>();
+        // Reads the installed version again right before each item runs (never install an older or the same version).
+        // Null: the real Windows reader is used when the environment is the real one, no check in tests with fake environments.
+        public IInstalledVersionReader VersionReader;
     }
 
     public sealed class InstallProgress
@@ -308,6 +311,21 @@ namespace PatchVice
             }
             if (string.IsNullOrEmpty(u.InstallCommand))
                 return Finish(r, f, oc, InstallResult.Failed, 0, "The catalog gives no install command for this update.", true);
+
+            // PatchVice only ever installs a strictly higher version: read what is installed now and compare once more.
+            IInstalledVersionReader reader = o.VersionReader ?? (env as IInstalledVersionReader);
+            if (reader == null) r.Log.Info("Version check before the install: not available here.");
+            else
+            {
+                string now = null;
+                try { now = reader.Read(f); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { r.Log.Warn("The installed version could not be read again: " + ex.Message); }
+                string note;
+                string refuse = NeverOlder.Check(f, now, out note);
+                if (note != null) r.Log.Info(note);
+                if (refuse != null) return Finish(r, f, oc, InstallResult.Skipped, 0, refuse, false);
+            }
 
             string logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(r.Log.FilePath)), Downloader.SafeName(Vendors.Name(u.Vendor) + "-" + u.Id, "update") + "-" + env.Now.ToString("HHmmss", CultureInfo.InvariantCulture) + ".log");
 

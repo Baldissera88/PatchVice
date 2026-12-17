@@ -860,6 +860,9 @@ namespace PatchVice
         // Each of these can be replaced in the tests. They return what went wrong, or null.
         public Func<string> Close, Install;
         public Func<string> StartAgain;
+        // Asks the user's own notifier (the tray program of Smart updates) to leave, so that it does not hold PatchVice.exe or Windows
+        // Installer. It comes back by itself: the MSI starts it again for the signed-in users, and so does StartAgain.
+        public Action AskNotifier;
         public Action OpenReleasePage;
         // Forgets the version the install was started for, so that the next start does not say it was installed.
         public Action ForgetExpected;
@@ -882,6 +885,7 @@ namespace PatchVice
             Close = ClosePatchVice;
             Install = delegate { return Msi ? InstallMsi() : ReplaceExe(); };
             StartAgain = StartPatchVice;
+            AskNotifier = delegate { NotifierExit.AskThisSession(); };
             OpenReleasePage = delegate { try { System.Diagnostics.Process.Start(Updates.ReleasesUrl); } catch (Exception) { } };
             ForgetExpected = delegate { Settings.Remove(Updates.ExpectedPref); };
         }
@@ -896,6 +900,7 @@ namespace PatchVice
         {
             ui.Step(UpdateStep.Closing, UpdateSteps.Text(UpdateStep.Closing, Version, Msi));
             try { Close(); } catch (Exception) { }
+            try { if (AskNotifier != null) AskNotifier(); } catch (Exception) { }
             string problem;
             while (true)
             {
@@ -942,7 +947,21 @@ namespace PatchVice
             start.UseShellExecute = false;
             start.WorkingDirectory = Path.GetDirectoryName(Target);
             System.Diagnostics.Process.Start(start);
+            // The notices of Smart updates are back at once (this does nothing when they run or are not wanted).
+            try { StartNotices(); } catch (Exception) { }
             return null;
+        }
+
+        // The notifier that was asked to leave: started again from the installed file. It does nothing when one runs already.
+        void StartNotices()
+        {
+            if (!Msi || !System.IO.File.Exists(Target)) return;
+            if (!SmartTasks.ForThisPc().Status().Notices) return;
+            System.Diagnostics.ProcessStartInfo n = new System.Diagnostics.ProcessStartInfo(Target, "/notify");
+            n.UseShellExecute = false;
+            n.WorkingDirectory = Path.GetDirectoryName(Target);
+            System.Diagnostics.Process p = System.Diagnostics.Process.Start(n);
+            if (p != null) p.Dispose();
         }
 
         // Other windows of the same PatchVice.exe, which would keep the file in use.

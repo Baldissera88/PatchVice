@@ -531,7 +531,13 @@ namespace PatchVice.Tests
             Eq(RuleValue.True, Rule("<_Driver>" + id + "<Date>^2025-02-01</Date></_Driver>"), "date at most");
             Eq(RuleValue.False, Rule("<_Driver>" + id + "<Date>^2025-01-09</Date></_Driver>"), "date at most, too old");
             Eq(RuleValue.True, Rule("<_Driver>" + id + "<Version>31.0.101.4502</Version><Date>2025-01-10</Date></_Driver>"), "version and date");
-            Eq(RuleValue.False, Rule("<_Driver>" + id + "<Version>31.0.101.4502</Version><Date>2024-01-10</Date></_Driver>"), "date fails");
+            Eq(RuleValue.False, Rule("<_Driver>" + id + "<Version>31.0.101.4502</Version><Date>2025-06-01</Date></_Driver>"), "date fails");
+            // Changed from exact to LSUClient's meaning: a plain Lenovo date is satisfied by the same or a newer installed driver date.
+            Eq(RuleValue.True, Rule("<_Driver>" + id + "<Date>2024-01-10</Date></_Driver>"), "plain date: installed is newer");
+            Eq(RuleValue.True, Rule("<_Driver>" + id + "<Version>31.0.101.4502</Version><Date>2024-01-10</Date></_Driver>"), "version and an older date");
+            Eq(RuleValue.True, Rule("<_Driver>" + id + "<Version>31.0.101.1^31.0.101.9999</Version></_Driver>"), "version range");
+            Eq(RuleValue.False, Rule("<_Driver>" + id + "<Version>31.0.101.5000^31.0.101.9999</Version></_Driver>"), "version range, too old");
+            Eq(RuleValue.True, Rule("<_Driver>" + id + "<Date>2024-01-01^2025-06-01</Date></_Driver>"), "date range");
             Eq(RuleValue.False, Rule("<_Driver>" + id + "<Version>31.0.101.9999</Version><Date>2025-01-10</Date></_Driver>"), "version fails");
             Eq(RuleValue.False, Rule("<_Driver><HardwareID>PCI\\VEN_10DE&amp;DEV_1234</HardwareID><Version>1^</Version></_Driver>"), "no such device");
             Eq(RuleValue.True, Rule("<_Driver><HardwareID>PCI\\VEN_10DE&amp;DEV_1234</HardwareID><HardwareID>PCI\\VEN_8086&amp;DEV_46A6</HardwareID></_Driver>"), "any of several ids");

@@ -6,11 +6,43 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.0** (latest) | No unintended restarts. Smart updates get a Mode (Off, Report only, On) and a restart rule (Remind or Deadline). A forced restart happens only outside active hours, after proof that the user was told (2 notices, 24 hours), never while the user is typing, never during a call or a presentation (grace 72 hours), can be postponed once by 1 hour, and only when the status is fresh. With nobody signed in the restart takes 60 seconds, an unknown user or idle time holds it, and with another user signed in no one can choose Restart now. A countdown is stopped when the policy turns off. Vendor self-restarts are blocked: HP -r and its variants, Dell /r, Lenovo reboot type 1 and 4 only when nobody is signed in, msiexec /norestart REBOOT=ReallySuppress, Inno /NORESTART, script wrappers read before they run, and a restart watch. PatchVice also finds other update tools on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) and shows them on the PC, on Home, in the status, in the PV1 line (`conflicts=`) and in a Fleet column. The PV1 line also carries `mode=` | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| **1.2.1** (latest) | PatchVice never installs an older or the same version: checked when it scans and again right before each install, for Dell, HP and Lenovo and every kind. Lenovo checks now follow Lenovo's own rules (driver date and version, Windows build, firmware revision), a package for hardware the PC doesn't have is not for this PC, duplicate packages are merged, and titles are shorter | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| 1.2.0 | No unintended restarts. Smart updates get a Mode (Off, Report only, On) and a restart rule (Remind or Deadline). A forced restart happens only outside active hours, after proof that the user was told (2 notices, 24 hours), never while the user is typing, never during a call or a presentation (grace 72 hours), can be postponed once by 1 hour, and only when the status is fresh. With nobody signed in the restart takes 60 seconds, an unknown user or idle time holds it, and with another user signed in no one can choose Restart now. A countdown is stopped when the policy turns off. Vendor self-restarts are blocked: HP -r and its variants, Dell /r, Lenovo reboot type 1 and 4 only when nobody is signed in, msiexec /norestart REBOOT=ReallySuppress, Inno /NORESTART, script wrappers read before they run, and a restart watch. PatchVice also finds other update tools on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) and shows them on the PC, on Home, in the status, in the PV1 line (`conflicts=`) and in a Fleet column. The PV1 line also carries `mode=` | |
 | 1.1.0 | Smart updates: drivers, firmware and BIOS installed in the background in rings, with one restart window instead of a restart every day, notices the user can answer, a health check after the restart, and a Fleet and Packages view for administrators | |
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.1
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{DB694FFB-F3CF-4E25-A34A-5DC68144AF93}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Never older
+
+- An update is new only when its version is higher than the installed one. The same or a newer version installed means up to date; versions that can't be compared mean "cannot tell", which is never installed. This holds even when the vendor's own check says "not installed".
+- Right before each install, PatchVice reads the installed version again (driver from the device, BIOS, app from the uninstall list) and skips the update when it is not lower: "A newer or the same version is already installed". This covers the Updates page, `/install` and Smart updates.
+
+### Lenovo
+
+- A Lenovo driver date check means "this date or newer", as in Lenovo's own tools. Before, a newer driver could look like a missing one and an older package was offered.
+- A package for a device the PC doesn't have is shown as not for this PC.
+- New checks: Windows build (`_WindowsBuildVersion`) and firmware revision (`_Firmware`). An empty install check says "Lenovo gives no install check for this package".
+- Duplicate packages for the same device are merged into the newest. Titles no longer carry the Windows version list.
+
+### Updates while PatchVice runs
+
+- **No more locked PatchVice.exe.** The Smart updates agent (`/agent`, SYSTEM) and the notices in the tray (`/notify`, all day) now run from a copy of PatchVice.exe, so an update (the MSI by hand, Intune, or the updater of the app) can replace the installed file at any time. The agent's copy is `%ProgramData%\PatchVice\Smart\Run\PatchVice-agent-<version>.exe` (SYSTEM and Administrators only; a link or a folder made by someone else is refused). The notifier's copy is `%LocalAppData%\PatchVice\Run\PatchVice-notify-<version>.exe`. The hash of a copy must equal the hash of the installed file before it starts. If a copy cannot be made, PatchVice runs in place as before, and a cycle never fails because of it. Copies of other versions are removed on the next run. The scheduled tasks still point at the installed file.
+- **The notices follow the update.** The notifier looks at the installed PatchVice.exe once a minute. When the version changes and the file has been unchanged for 30 seconds, it starts the new version's notifier and leaves; when the file has been gone for 30 seconds (PatchVice was removed) it leaves.
+- **After an install the notices start for signed-in users.** The MSI runs `PatchVice.exe /restartnotices` after an install or upgrade (not at removal). When the notices task is registered, it starts `/notify` in each active user session. It takes 10 seconds at most and can never fail the install.
+- **The updater of the app** asks the user's own notifier to leave before Windows Installer runs, then starts it again.
+- **Restart Manager.** The notifier and PatchVice answer Windows' request to close (`WM_QUERYENDSESSION`, `WM_ENDSESSION` with `ENDSESSION_CLOSEAPP`) at once, without a question. Both register for a restart after an update (`RegisterApplicationRestart`, not after a crash, a hang or a restart of Windows). The MSI forces no restart.
+- **Upgrading from 1.2.0.** A 1.2.0 notifier runs from the installed file and still holds it. Windows Installer asks it to close (Restart Manager) and, if that does not work, the file is replaced at the next restart or after the user signs out. This is needed once: from 1.2.1 on the notifier no longer holds the file.
 
 ## PatchVice 1.2.0
 
@@ -169,16 +201,17 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.1 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {B2E87172-0ED7-4BDA-8376-08D186CD227A} /qn` |
+| Uninstall command | `msiexec /x {DB694FFB-F3CF-4E25-A34A-5DC68144AF93} /qn` |
+| Product code (1.2.1) | `{DB694FFB-F3CF-4E25-A34A-5DC68144AF93}` |
 | Product code (1.2.0) | `{B2E87172-0ED7-4BDA-8376-08D186CD227A}` |
 | Product code (1.1.0) | `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` |
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.1 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

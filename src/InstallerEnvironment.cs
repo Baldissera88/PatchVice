@@ -22,8 +22,11 @@ namespace PatchVice
         void MarkRebootPending(string reason);
     }
 
-    public sealed class WindowsInstallEnvironment : IInstallEnvironment
+    public sealed class WindowsInstallEnvironment : IInstallEnvironment, IInstalledVersionReader
     {
+        readonly WindowsInstalledVersions versions = new WindowsInstalledVersions();
+        public string Read(UpdateFinding f) { return versions.Read(f); }
+
         public PowerState ReadPower() { return Power.Read(); }
 
         public bool? BitLockerOn()

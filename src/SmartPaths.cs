@@ -21,6 +21,13 @@ namespace PatchVice
         public static string StatusFile { get { return Path.Combine(Root, "status.json"); } }
         public static string TonightFile { get { return Path.Combine(Root, "tonight.json"); } }
         public static string UsersFolder { get { return Path.Combine(Root, "Users"); } }
+        // The shadow copy of PatchVice.exe that the agent runs from (SYSTEM and Administrators only, nobody else can read or change it).
+        public static string RunFolder { get { return RunFolderFor(Root); } }
+
+        public static string RunFolderFor(string smartRoot)
+        {
+            return Path.Combine(smartRoot, "Run");
+        }
 
         // A SID looks like S-1-5-21-1-2-3-1001. Anything else is refused, so a name cannot reach out of the folder.
         public static bool IsSid(string sid)
@@ -61,6 +68,25 @@ namespace PatchVice
                     warnings.Add(UsersFolder + " was a link to another folder and was removed.");
                 }
                 Directory.CreateDirectory(UsersFolder);
+                if (windowsAdmin && Directory.Exists(RunFolder) && (File.GetAttributes(RunFolder) & FileAttributes.ReparsePoint) != 0)
+                {
+                    Directory.Delete(RunFolder, false);
+                    warnings.Add(RunFolder + " was a link to another folder and was removed.");
+                }
+                // A Run folder that someone else than an administrator made holds files that cannot be trusted: SYSTEM would start them.
+                if (windowsAdmin && Directory.Exists(RunFolder))
+                {
+                    string runOwner = OwnerOf(RunFolder);
+                    string who = null;
+                    try { using (WindowsIdentity id = WindowsIdentity.GetCurrent()) who = id.User == null ? null : id.User.Value; }
+                    catch (Exception) { }
+                    if (!ProgramDataAcl.IsTrustedOwner(runOwner, who))
+                    {
+                        Directory.Delete(RunFolder, true);
+                        warnings.Add(RunFolder + " was not made by an administrator and was removed.");
+                    }
+                }
+                Directory.CreateDirectory(RunFolder);
             }
             catch (Exception ex) { warnings.Add("Could not create " + Root + ": " + ex.Message); return warnings; }
             if (!windowsAdmin) return warnings;
@@ -73,6 +99,7 @@ namespace PatchVice
             bool tainted = rootOwner != null && !ProgramDataAcl.IsTrustedOwner(rootOwner, me);
             SecureRoot(Root, warnings);
             SecureUsers(UsersFolder, warnings);
+            SecureRun(RunFolder, warnings);
             if (tainted) RemoveUntrustedFiles(Root, me, warnings);
             return warnings;
         }
@@ -134,6 +161,24 @@ namespace PatchVice
                 ds.AddAccessRule(new FileSystemAccessRule(Sid(WellKnownSidType.BuiltinAdministratorsSid), FileSystemRights.FullControl, inh, PropagationFlags.None, AccessControlType.Allow));
                 // Users may open the folder and list it, nothing more, and this does not flow to the files in it.
                 ds.AddAccessRule(new FileSystemAccessRule(Sid(WellKnownSidType.BuiltinUsersSid), FileSystemRights.ReadAndExecute, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
+                Directory.SetAccessControl(dir, ds);
+                DirectorySecurity o = new DirectorySecurity();
+                o.SetOwner(Sid(WellKnownSidType.BuiltinAdministratorsSid));
+                Directory.SetAccessControl(dir, o);
+            }
+            catch (Exception ex) { warnings.Add("Could not restrict access to " + dir + ": " + ex.Message); }
+        }
+
+        // SYSTEM and Administrators only: not even read access for users, so the copy that SYSTEM starts cannot be read or swapped.
+        static void SecureRun(string dir, List<string> warnings)
+        {
+            try
+            {
+                DirectorySecurity ds = new DirectorySecurity();
+                ds.SetAccessRuleProtection(true, false);
+                InheritanceFlags inh = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+                ds.AddAccessRule(new FileSystemAccessRule(Sid(WellKnownSidType.LocalSystemSid), FileSystemRights.FullControl, inh, PropagationFlags.None, AccessControlType.Allow));
+                ds.AddAccessRule(new FileSystemAccessRule(Sid(WellKnownSidType.BuiltinAdministratorsSid), FileSystemRights.FullControl, inh, PropagationFlags.None, AccessControlType.Allow));
                 Directory.SetAccessControl(dir, ds);
                 DirectorySecurity o = new DirectorySecurity();
                 o.SetOwner(Sid(WellKnownSidType.BuiltinAdministratorsSid));

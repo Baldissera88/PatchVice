@@ -635,6 +635,13 @@ namespace PatchVice
         {
             base.OnFormClosing(e);
             if (e.Cancel) return;
+            // Windows closes the program for an update (Restart Manager) or ends the session: no question, nothing may hold that back.
+            if (e.CloseReason == CloseReason.WindowsShutDown)
+            {
+                closing = true;
+                Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreference;
+                return;
+            }
             foreach (ToolPage p in made)
             {
                 bool ok = true;
@@ -665,6 +672,26 @@ namespace PatchVice
             closing = true;
             if (!IsShot && active != null && active.Id != PageIds.Settings) Settings.Set(PrefKeys.LastPage, active.Id);
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreference;
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (IsShot) return;
+            try { RestartRegistration.RegisterMain(RestartRegistration.Real, active == null ? null : active.Id); }
+            catch (Exception) { }
+        }
+
+        // Registers the restart: after Windows closed the program for an update it comes back on the page it showed. WinForms answers
+        // WM_QUERYENDSESSION and WM_ENDSESSION itself (FormClosing with WindowsShutDown, see OnFormClosing).
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == EndSessionRules.WM_QUERYENDSESSION && !IsShot)
+            {
+                try { RestartRegistration.RegisterMain(RestartRegistration.Real, active == null ? null : active.Id); }
+                catch (Exception) { }
+            }
+            base.WndProc(ref m);
         }
 
         protected override void Dispose(bool disposing)

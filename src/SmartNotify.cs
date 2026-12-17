@@ -80,16 +80,35 @@ namespace PatchVice
         static extern bool SetProcessDPIAware();
 
         // Returns the exit code.
+        // From the installed PatchVice.exe this only makes a copy in %LocalAppData%\PatchVice\Run and starts it (so that an update can
+        // replace the installed file while the notifier runs all day), then leaves. If the copy cannot be made, the notifier runs in place.
         public static int Run(string[] args)
         {
+            NotifyArgs a = NotifyArgs.Parse(args);
+            string running = AppInfo.RunningLocation;
+            bool isCopy = ShadowRules.IsRunningCopy(running);
+            string origin = null;
+            if (isCopy)
+            {
+                // A copy that Windows started again after an update has no /fromshadow: the registry says where PatchVice is installed.
+                origin = NotifyOrigin.Resolve(ShadowRules.TrustedOrigin(running, a.Origin), NotifyProbe.InstalledFromRegistry());
+                if (origin != null) AppInfo.OriginOverride = origin;
+            }
+            else
+            {
+                if (!a.Handoff && NotifyMutexGate.IsRunning()) return 0;
+                if (NotifyShadow.TryStartHere(running, a.Handoff)) return 0;
+            }
             bool created;
             using (Mutex mutex = new Mutex(false, MutexName, out created))
             {
-                bool owned = false;
-                try { owned = mutex.WaitOne(0); }
-                catch (AbandonedMutexException) { owned = true; }
+                bool owned = NotifyMutexGate.Acquire(delegate (int wait)
+                {
+                    try { return mutex.WaitOne(wait); }
+                    catch (AbandonedMutexException) { return true; }
+                }, a.Handoff);
                 if (!owned) return 0;
-                try { return Loop(); }
+                try { return Loop(origin, running); }
                 finally { try { mutex.ReleaseMutex(); } catch (ApplicationException) { } }
             }
         }
@@ -100,7 +119,7 @@ namespace PatchVice
             catch (Exception) { return null; }
         }
 
-        static int Loop()
+        static int Loop(string origin, string running)
         {
             try { SetProcessDPIAware(); } catch (Exception) { }
             Application.EnableVisualStyles();
@@ -111,6 +130,20 @@ namespace PatchVice
             }
             catch (Exception) { }
             Fonts.Init();
+            // The updater sets this event to ask the notifier to leave before Windows Installer runs. The mutex is ours here, so an old
+            // signal from the last notifier is stale.
+            EventWaitHandle exitSignal = null;
+            try
+            {
+                exitSignal = new EventWaitHandle(false, EventResetMode.ManualReset, RealNotifierControl.ExitEventName);
+                exitSignal.Reset();
+            }
+            catch (Exception) { exitSignal = null; }
+            // Windows (Restart Manager, shutdown) asks the program to leave; and may start it again after an update.
+            EndSessionWindow endSession = new EndSessionWindow(delegate { Application.ExitThread(); }, null);
+            try { endSession.Open(); } catch (Exception) { }
+            try { RestartRegistration.RegisterNotifier(RestartRegistration.Real); } catch (Exception) { }
+            NotifyWatch watch = origin == null ? null : new NotifyWatch(NotifyProbe.VersionOf(running));
             string sid = SmartChoiceFile.OwnSid();
             if (!SmartChoiceFile.ValidSid(sid)) return 2;
             WindowsPresenceProbes probes = new WindowsPresenceProbes();
@@ -195,12 +228,18 @@ namespace PatchVice
                 try { engine.Tick(); }
                 catch (Exception) { }
                 tray.Text = Shorten("PatchVice: " + SmartNotifyText.TrayLine(engine.Status, DateTime.Now));
+                try { if (watch != null && WatchInstalled(watch, origin)) Application.ExitThread(); }
+                catch (Exception) { }
             };
             minute.Start();
             // Once a second: a notice that was on screen for 5 seconds counts as seen.
             System.Windows.Forms.Timer second = new System.Windows.Forms.Timer();
             second.Interval = 1000;
-            second.Tick += delegate { try { engine.Observe(); } catch (Exception) { } };
+            second.Tick += delegate
+            {
+                try { engine.Observe(); } catch (Exception) { }
+                try { if (exitSignal != null && exitSignal.WaitOne(0)) Application.ExitThread(); } catch (Exception) { }
+            };
             second.Start();
             try { engine.Tick(); } catch (Exception) { }
             tray.Text = Shorten("PatchVice: " + SmartNotifyText.TrayLine(engine.Status, DateTime.Now));
@@ -209,9 +248,21 @@ namespace PatchVice
             second.Stop();
             tray.Visible = false;
             tray.Dispose();
+            try { endSession.DestroyHandle(); } catch (Exception) { }
+            if (exitSignal != null) exitSignal.Close();
             host.Dispose();
             probes.Dispose();
             return 0;
+        }
+
+        // Once a minute: true when this notifier should leave, because the installed PatchVice.exe is gone, or because a new version is
+        // there and the new notifier was started (it waits for the mutex, which this one releases when it leaves).
+        static bool WatchInstalled(NotifyWatch watch, string origin)
+        {
+            WatchAction a = watch.Check(DateTime.Now, NotifyProbe.Read(origin));
+            if (a == WatchAction.Exit) return true;
+            if (a == WatchAction.Handoff) return NotifyShadow.StartInstalled(origin);
+            return false;
         }
 
         // A choice from the tray menu: nothing may throw on the UI thread.
@@ -256,7 +307,7 @@ namespace PatchVice
 
         static void OpenPage()
         {
-            try { Process.Start(Application.ExecutablePath, "--page smart"); }
+            try { Process.Start(AppInfo.Location, "--page smart"); }
             catch (Exception) { }
         }
     }

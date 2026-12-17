@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="B2E87172-0ED7-4BDA-8376-08D186CD227A" Name="PatchVice" Language="1033"
-           Version="1.2.0" Manufacturer="Daniel L. Baldissera"
+  <Product Id="DB694FFB-F3CF-4E25-A34A-5DC68144AF93" Name="PatchVice" Language="1033"
+           Version="1.2.1" Manufacturer="Daniel L. Baldissera"
            UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
+    <!-- Upgrade over the same upgrade code. Windows Restart Manager is used for files in use (its setting is left at the default)
+         and nothing here forces a restart (no scheduled or forced reboot action, no reboot property). The agent and the notifier
+         run from copies, so they do not hold PatchVice.exe; see CHANGELOG 1.2.1, Updates while PatchVice runs. -->
     <MajorUpgrade DowngradeErrorMessage="A newer version of PatchVice is already installed." />
     <Media Id="1" Cabinet="patchvice.cab" EmbedCab="yes" />
     <Property Id="NETFX4RELEASE">
@@ -23,7 +26,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="PatchVice">
           <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
-            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.0.0">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.1.0">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>
@@ -41,9 +44,12 @@
     <Property Id="SMARTUPDATES" Value="0" />
     <CustomAction Id="SmartRegister" FileKey="PatchViceExe" ExeCommand="/register" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="SmartUnregister" FileKey="PatchViceExe" ExeCommand="/unregister" Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- After an install or upgrade (not a removal): start the notices for the users who are signed in. Quick (10 s at most), never fails the install. -->
+    <CustomAction Id="RestartNotices" FileKey="PatchViceExe" ExeCommand="/restartnotices" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="SmartUnregister" Sequence="3400">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
       <Custom Action="SmartRegister" Sequence="4001">SMARTUPDATES="1" AND NOT REMOVE</Custom>
+      <Custom Action="RestartNotices" Sequence="4002">NOT REMOVE</Custom>
     </InstallExecuteSequence>
 
     <Feature Id="Main" Title="PatchVice" Level="1">

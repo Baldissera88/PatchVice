@@ -229,6 +229,8 @@ namespace PatchVice
                     {
                         object v = k.GetValue("DisplayVersion");
                         if (v != null) dv = v.ToString();
+                        object ubr = k.GetValue("UBR");
+                        if (ubr is int) d.OsRevision = (int)ubr;
                         object r = k.GetValue("ReleaseId");
                         if (r != null) rid = r.ToString();
                     }

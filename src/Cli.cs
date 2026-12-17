@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset" };
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices" };
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)
@@ -56,6 +56,16 @@ namespace PatchVice
             {
                 Say("Your administrator allows no kind of update (AllowedKinds), so there is nothing to do.");
                 return PatchCli.ExitOk;
+            }
+            if (parsed.Error == null && parsed.Mode == CliMode.Agent)
+            {
+                // From the installed file, the agent runs from a copy, so that an update can replace PatchVice.exe while a cycle runs.
+                if (parsed.FromShadow) AppInfo.OriginOverride = ShadowRules.TrustedOrigin(AppInfo.RunningLocation, parsed.ShadowOrigin);
+                else if (Wiring.IsAdmin)
+                {
+                    int shadowCode;
+                    if (AgentShadow.TryRelaunchHere(args, out shadowCode)) { Flush(); return shadowCode; }
+                }
             }
             int code = PatchCli.Run(args, deps);
             Flush();

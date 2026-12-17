@@ -1,0 +1,134 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Management;
+    using System.Text;
+    using System.Text.RegularExpressions;
+    using Microsoft.Win32;
+
+    // Reads what is installed right now for the target of an update: the driver of the matched device (by device id),
+    // the BIOS, or the app. Null: cannot be read.
+    public interface IInstalledVersionReader
+    {
+        string Read(UpdateFinding f);
+    }
+
+    // The rule that PatchVice only ever installs a strictly higher version, checked again right before an install runs.
+    public static class NeverOlder
+    {
+        // The version the update brings, in a form that can be compared with what is installed.
+        public static string Offered(CatalogUpdate u)
+        {
+            if (u == null) return null;
+            string v = string.IsNullOrEmpty(u.CompareVersion) ? u.Version : u.CompareVersion;
+            if (u.Kind == UpdateKind.Bios && !string.IsNullOrEmpty(v)) v = Versions.BiosComparable(v);
+            return v;
+        }
+
+        // Null: go on. Otherwise the reason for a Skipped result. note: what to write in the log either way.
+        public static string Check(UpdateFinding f, string installedNow, out string note)
+        {
+            note = null;
+            string offered = Offered(f.Update);
+            if (string.IsNullOrEmpty(installedNow))
+            {
+                bool proven = false;
+                if (!string.IsNullOrEmpty(f.InstalledVersion) && f.State == UpdateState.Available)
+                {
+                    int? c0 = Versions.TryCompare(offered, f.InstalledVersion);
+                    proven = c0.HasValue && c0.Value > 0;
+                }
+                if (proven) { note = "The installed version could not be read again; the check at scan time showed " + f.InstalledVersion + " is older than " + offered + "."; return null; }
+                if (string.IsNullOrEmpty(f.InstalledVersion)) { note = "Nothing installed was found for this update, so there is nothing to be older than."; return null; }
+                return "The installed version (" + f.InstalledVersion + ") could not be read again and the scan did not prove it older; PatchVice never installs an older version.";
+            }
+            int? c = Versions.TryCompare(offered, installedNow);
+            if (!c.HasValue)
+                return "PatchVice cannot compare the installed " + installedNow + " with " + offered + ", so it does not install it (it never installs an older version).";
+            if (c.Value <= 0)
+                return "A newer or the same version is already installed (" + installedNow + "); PatchVice never installs an older version.";
+            note = "Version check: installed " + installedNow + ", this is " + offered + ".";
+            return null;
+        }
+    }
+
+    public sealed class WindowsInstalledVersions : IInstalledVersionReader
+    {
+        public string Read(UpdateFinding f)
+        {
+            try
+            {
+                CatalogUpdate u = f.Update;
+                if (u.Kind == UpdateKind.Bios) return ReadBios();
+                if (u.Kind == UpdateKind.Software) return ReadApp(u.Title, f.InstalledVersion);
+                if (f.MatchedDriver != null && !string.IsNullOrEmpty(f.MatchedDriver.DeviceId)) return ReadDriver(f.MatchedDriver.DeviceId);
+            }
+            catch (Exception ex)
+            {
+                if (ex is OutOfMemoryException) throw;
+            }
+            return null;
+        }
+
+        static string ReadBios()
+        {
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\cimv2", "SELECT SMBIOSBIOSVersion FROM Win32_BIOS"))
+                foreach (ManagementBaseObject o in s.Get())
+                {
+                    object v = o["SMBIOSBIOSVersion"];
+                    if (v != null) return Versions.BiosComparable(v.ToString());
+                }
+            return null;
+        }
+
+        static string ReadDriver(string deviceId)
+        {
+            string q = "SELECT DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceID='" + deviceId.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\cimv2", q))
+                foreach (ManagementBaseObject o in s.Get())
+                {
+                    object v = o["DriverVersion"];
+                    if (v != null && v.ToString().Trim().Length > 0) return v.ToString().Trim();
+                }
+            return null;
+        }
+
+        static string Key(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string s = Regex.Replace(name.ToLowerInvariant(), @"\bv?[0-9]+(?:\.[0-9]+)+\b", " ");
+            StringBuilder b = new StringBuilder();
+            foreach (char ch in s) b.Append(char.IsLetterOrDigit(ch) ? ch : ' ');
+            return Regex.Replace(b.ToString(), @"\s+", " ").Trim();
+        }
+
+        static string ReadApp(string title, string evaluated)
+        {
+            string want = Key(title);
+            if (want.Length == 0) return null;
+            string best = null;
+            string[] paths = { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" };
+            foreach (string path in paths)
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey root = hklm.OpenSubKey(path))
+                {
+                    if (root == null) continue;
+                    foreach (string n in root.GetSubKeyNames())
+                        using (RegistryKey k = root.OpenSubKey(n))
+                        {
+                            if (k == null) continue;
+                            object dn = k.GetValue("DisplayName"), dv = k.GetValue("DisplayVersion");
+                            if (dn == null || dv == null) continue;
+                            string have = Key(dn.ToString());
+                            if (have.Length == 0 || !(have == want || have.StartsWith(want + " ", StringComparison.Ordinal))) continue;
+                            string v = dv.ToString().Trim();
+                            if (v.Length == 0) continue;
+                            int? c = best == null ? (int?)1 : Versions.TryCompare(v, best);
+                            if (c.HasValue && c.Value > 0) best = v;
+                        }
+                }
+            return best;
+        }
+    }
+}

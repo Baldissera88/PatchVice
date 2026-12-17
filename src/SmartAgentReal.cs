@@ -303,6 +303,11 @@ namespace PatchVice
                         say("Tasks: agent " + (t.Agent ? "registered" : "not registered") + ", notices " + (t.Notices ? "registered" : "not registered") + ".");
                         return PatchCli.ExitOk;
                     }
+                case CliMode.RestartNotices:
+                    {
+                        if (!Wiring.IsAdmin) { say("Starting the notices needs administrator rights."); return PatchCli.ExitFailed; }
+                        return SmartRestartNotices.RunHere(say);
+                    }
                 case CliMode.SmartReset:
                     {
                         if (!Wiring.IsAdmin) { say("Releasing the holds needs administrator rights."); return PatchCli.ExitFailed; }
