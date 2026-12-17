@@ -21,6 +21,9 @@ namespace PatchVice
         public int ExitCode;
         public string Message;
         public string LogFile;
+        // 1.3: a stable id for /rollback, and the driver that was there before (for drivers only; null otherwise).
+        public string EntryId;
+        public RollbackRecord Rollback;
     }
 
     // What PatchVice installed, one JSON line per update in %ProgramData%\PatchVice\History.jsonl. Append only.
