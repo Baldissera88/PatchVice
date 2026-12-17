@@ -27,7 +27,10 @@ namespace PatchVice
         const string Stamp = "yyyy-MM-ddTHH:mm:ss";
 
         // The security descriptor of the pipe: SYSTEM and Administrators full, Interactive users read and write, the network denied.
-        public const string Sddl = "D:(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)";
+        // Users get 0x12019b (FILE_GENERIC_READ | FILE_GENERIC_WRITE without FILE_CREATE_PIPE_INSTANCE, which is the same bit as
+        // FILE_APPEND_DATA in GW): with GW a user could make server instances of this pipe while the service runs.
+        public const string UserRights = "0x12019b";
+        public const string Sddl = "D:(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;" + UserRights + ";;;IU)";
 
         // Null and an error sentence when the line is not a valid request.
         public static PipeRequest Parse(string line, out string error)

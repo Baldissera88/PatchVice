@@ -141,7 +141,13 @@ namespace PatchVice
         readonly Dictionary<int, DateTime> due = new Dictionary<int, DateTime>();
         readonly Dictionary<int, List<DateTime>> restarts = new Dictionary<int, List<DateTime>>();
         readonly HashSet<int> loggingOff = new HashSet<int>();
+        // Sessions where a tray ran (started by the service or seen by the watchdog) since the logon.
+        readonly HashSet<int> hadTray = new HashSet<int>();
         DateTime? lastWatch;
+
+        // LockTray. When it is off, the menu has "Exit for this session": a tray that ran in a session and is gone was ended by the
+        // user and is not started again until the next logon or unlock. When it is on (or not given), the watchdog brings it back.
+        public Func<bool> Locked;
 
         public SvcTrayWatch(ISvcSessionApi api, string exe, bool multiSession, Func<bool> wanted, Func<string, bool> exeIsSafe, Action<string> log)
         {
@@ -174,15 +180,20 @@ namespace PatchVice
                     loggingOff.Add(sessionId);
                     due.Remove(sessionId);
                     restarts.Remove(sessionId);
+                    hadTray.Remove(sessionId);
                     return;
                 }
                 if (reason == SvcTrayRules.ReasonLogon)
                 {
                     loggingOff.Remove(sessionId);
+                    hadTray.Remove(sessionId);
                     due[sessionId] = now.AddSeconds(SvcTrayRules.LogonDelaySeconds);
                 }
                 else if (reason == SvcTrayRules.ReasonUnlock && !multiSession && !loggingOff.Contains(sessionId))
+                {
+                    hadTray.Remove(sessionId);
                     due[sessionId] = now.AddSeconds(SvcTrayRules.LogonDelaySeconds);
+                }
             }
         }
 
@@ -220,6 +231,10 @@ namespace PatchVice
             try { sessions = api.Sessions(); procs = api.Processes(); }
             catch (Exception ex) { log("The sessions could not be read: " + ex.Message); return 0; }
             List<int> active = SvcTrayRules.Candidates(sessions);
+            bool locked = SafeLocked();
+            lock (gate)
+                foreach (int id in active)
+                    if (SvcTrayRules.HasTray(procs, id, installDir)) hadTray.Add(id);
             int started = 0;
             foreach (int id in logon)
             {
@@ -230,6 +245,7 @@ namespace PatchVice
                 foreach (int id in active)
                 {
                     if (logon.Contains(id) || IsLoggingOff(id) || SvcTrayRules.HasTray(procs, id, installDir)) continue;
+                    if (!locked && HadTray(id)) continue;
                     if (!TakeRestart(id, now)) { log("The tray of session " + id + " was not started again: 3 restarts in the last hour."); continue; }
                     if (Start(id)) started++;
                 }
@@ -240,6 +256,19 @@ namespace PatchVice
         {
             try { return wanted(); }
             catch (Exception) { return false; }
+        }
+
+        bool SafeLocked()
+        {
+            Func<bool> f = Locked;
+            if (f == null) return true;
+            try { return f(); }
+            catch (Exception) { return true; }
+        }
+
+        bool HadTray(int id)
+        {
+            lock (gate) return hadTray.Contains(id);
         }
 
         bool IsLoggingOff(int id)
@@ -265,6 +294,7 @@ namespace PatchVice
             bool ok = false;
             try { ok = api.StartTray(id, exe); }
             catch (Exception ex) { log("The tray could not be started in session " + id + ": " + ex.Message); return false; }
+            if (ok) lock (gate) hadTray.Add(id);
             log(ok ? "Started the tray in session " + id + "." : "The tray could not be started in session " + id + ".");
             return ok;
         }

@@ -126,6 +126,29 @@ namespace PatchVice.Tests
 
         // ---------- history: capture, JSON ----------
 
+        // The SetupAPI structs must have the native sizes, or SetupDi* refuses the cbSize: x64 32/584/1568, x86 28/556/1564.
+        public static void TestSetupApiLayouts()
+        {
+            int devinfo = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DriverStoreNative.SP_DEVINFO_DATA));
+            int install = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DriverStoreNative.SP_DEVINSTALL_PARAMS));
+            int drv = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DriverStoreNative.SP_DRVINFO_DATA));
+            long date = System.Runtime.InteropServices.Marshal.OffsetOf(typeof(DriverStoreNative.SP_DRVINFO_DATA), "DriverDate").ToInt64();
+            if (IntPtr.Size == 8)
+            {
+                T.Equal(32, devinfo, "setupapi x64: SP_DEVINFO_DATA");
+                T.Equal(584, install, "setupapi x64: SP_DEVINSTALL_PARAMS_W");
+                T.Equal(1568, drv, "setupapi x64: SP_DRVINFO_DATA_V2_W");
+                T.Equal(1552L, date, "setupapi x64: DriverDate offset");
+            }
+            else
+            {
+                T.Equal(28, devinfo, "setupapi x86: SP_DEVINFO_DATA");
+                T.Equal(556, install, "setupapi x86: SP_DEVINSTALL_PARAMS_W");
+                T.Equal(1564, drv, "setupapi x86: SP_DRVINFO_DATA_V2_W");
+                T.Equal(1548L, date, "setupapi x86: DriverDate offset");
+            }
+        }
+
         public static void TestRecordRoundTripAndOldLines()
         {
             string t = TestKit.TempDir();

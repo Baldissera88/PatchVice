@@ -2,6 +2,7 @@ namespace PatchVice.Tests
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Threading;
 
     public static class SmartAgentTests
@@ -175,6 +176,7 @@ namespace PatchVice.Tests
             public Func<DeviceInfo, SmartBiosInfo> BiosInfo;
             public Func<DeviceInfo, Action<string>, string> BiosEnforce;
             public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
+            public Func<string, bool> BiosMayAsk;
 
             public Rig()
             {
@@ -211,6 +213,7 @@ namespace PatchVice.Tests
                 d.BiosInfo = BiosInfo;
                 d.BiosEnforce = BiosEnforce;
                 d.AutoRollback = AutoRollback;
+                d.BiosMayAskRestart = BiosMayAsk;
                 if (PlannerWindow) d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
                 return SmartAgent.RunCycle(d);
             }
@@ -1875,6 +1878,40 @@ namespace PatchVice.Tests
             r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
             r.Run();
             T.Check(!r.Store.State.RestartPendingSince.HasValue, "report only: nothing");
+        }
+
+        public static void TestBiosSettingsThatNeverTakeStopAskingForRestarts()
+        {
+            int c;
+            T.Check(SmartBiosAsks.Decide(null, 0, "SecureBoot=Enabled", out c) && c == 1, "bios asks: first ask");
+            T.Check(SmartBiosAsks.Decide("SecureBoot=Enabled", 1, "SecureBoot=Enabled", out c) && c == 2, "bios asks: second ask");
+            T.Check(!SmartBiosAsks.Decide("SecureBoot=Enabled", 2, "SecureBoot=Enabled", out c), "bios asks: the same changes do not ask a third time");
+            T.Check(SmartBiosAsks.Decide("SecureBoot=Enabled", 2, "SecureBoot=Enabled;WakeOnLan=Enabled", out c) && c == 1, "bios asks: other changes start again");
+            string dir = Path.Combine(Path.GetTempPath(), "pv-biosasks-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string f = Path.Combine(dir, SmartBiosAsks.FileName);
+                T.Check(SmartBiosAsks.Take(f, "A=1") && SmartBiosAsks.Take(f, "A=1") && !SmartBiosAsks.Take(f, "A=1"), "bios asks: the file keeps the count");
+                T.Check(SmartBiosAsks.Take(f, "A=2"), "bios asks: a new plan may ask");
+            }
+            finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
+
+            // The agent: window open, enforced, but the same changes already asked twice: no restart of their own.
+            Rig r = new Rig();
+            r.PlannerWindow = true;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.Signals.S.UserSignedIn = true;
+            r.BiosInfo = delegate (DeviceInfo d) { return Bios(2, true); };
+            r.BiosMayAsk = delegate (string sig) { return false; };
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.Run();
+            T.Check(!r.Store.State.RestartPendingSince.HasValue, "bios asks: no restart for changes that did not take");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("no longer ask for a restart")) said = true;
+            T.Check(said, "bios asks: logged");
         }
 
         static Rig RollbackRig()

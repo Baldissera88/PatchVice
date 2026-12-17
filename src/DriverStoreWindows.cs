@@ -95,6 +95,8 @@ namespace PatchVice
                 long size = DriverStoreRules.FolderSize(record.StoreFolder);
                 if (size > maxBytes) { error = "The driver is " + (size / (1024 * 1024)) + " MB, more than the backup limit."; return null; }
                 string parent = Path.GetDirectoryName(folder);
+                // A link (junction) made by a user before PatchVice would send the copy, and the access rules below, somewhere else.
+                if (IsLink(parent) || IsLink(Path.GetDirectoryName(parent))) { error = parent + " is a link to another folder, so no backup was made."; return null; }
                 Directory.CreateDirectory(parent);
                 SecureFolder(parent);
                 Directory.CreateDirectory(folder);
@@ -107,6 +109,12 @@ namespace PatchVice
                 return folder;
             }
             catch (Exception ex) { error = ex.Message; return null; }
+        }
+
+        static bool IsLink(string dir)
+        {
+            try { return !string.IsNullOrEmpty(dir) && Directory.Exists(dir) && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0; }
+            catch (Exception) { return true; }
         }
 
         // SYSTEM and Administrators only (as the Cache folder), no inheritance. Windows administrators only.

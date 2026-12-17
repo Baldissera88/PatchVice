@@ -215,8 +215,16 @@ namespace PatchVice
 
     public static class BiosPasswordFile
     {
-        // SIDs that must not be able to read the file: Everyone, Users, Authenticated Users, Domain Users, Guests.
-        static readonly string[] Wide = { "S-1-1-0", "S-1-5-32-545", "S-1-5-11", "S-1-5-32-546" };
+        // SIDs that must not be able to read the file: Everyone, Users, Authenticated Users, Guests, Interactive, and Domain Users
+        // (any S-1-5-21-...-513, see IsWide).
+        static readonly string[] Wide = { "S-1-1-0", "S-1-5-32-545", "S-1-5-11", "S-1-5-32-546", "S-1-5-4" };
+
+        public static bool IsWide(string sid)
+        {
+            if (string.IsNullOrEmpty(sid)) return false;
+            if (Array.IndexOf(Wide, sid) >= 0) return true;
+            return sid.StartsWith("S-1-5-21-", StringComparison.Ordinal) && (sid.EndsWith("-513", StringComparison.Ordinal) || sid.EndsWith("-514", StringComparison.Ordinal));
+        }
 
         // Reads the password from a text file (first line). strict: from the policy, so the owner must be SYSTEM, the Administrators or
         // TrustedInstaller and no wide group may read it. Returns null and a plain reason when it must not be used. The reason never
@@ -247,7 +255,7 @@ namespace PatchVice
                     List<string> readers = acl.Readers(p);
                     if (readers != null)
                         foreach (string sid in readers)
-                            if (Array.IndexOf(Wide, sid) >= 0) { problem = "Users can read the BIOS password file, so it is not used. Let only administrators and SYSTEM read it."; return null; }
+                            if (IsWide(sid)) { problem = "Users can read the BIOS password file, so it is not used. Let only administrators and SYSTEM read it."; return null; }
                 }
             }
             string text;

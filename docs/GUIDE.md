@@ -339,12 +339,12 @@ An install from before 1.3 has no note and cannot be rolled back. A device added
 
 ## Service and tray
 
-The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, "PatchVice Service" in Services, delayed automatic start). It takes the place of the two scheduled tasks of Smart updates: it runs the agent on the schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours and after the PC wakes) and starts the PatchVice tray icon for every signed-in user, at sign-in and unlock, and again within a minute if it ends (at most 3 times an hour). On Windows Server and multi-session PCs it starts the icon only at sign-in.
+The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, "PatchVice Service" in Services, delayed automatic start). It takes the place of the two scheduled tasks of Smart updates: it runs the agent on the schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours and after the PC wakes) and starts the PatchVice tray icon for every signed-in user, at sign-in and unlock, and, when the icon is locked (LockTray), again within a minute if it ends (at most 3 times an hour). On Windows Server and multi-session PCs it starts the icon only at sign-in.
 
 - The log is `C:\ProgramData\PatchVice\Logs\Service.log`. If the service stops, Windows starts it again after a minute.
 - On a PC with the service, **Smart updates** says that the service runs Smart updates and makes no tasks, and **Run now** asks the service. `/register` does nothing and removes old tasks; `/serviceconfig` (administrator, run by the MSI) sets the service options.
 - The tray and the service talk over a named pipe that only signed-in users and administrators can open. A user's choice (Restart now, tonight, later) goes the same way, and the status and choice files still work when the pipe does not.
-- **LockTray.** On managed PCs the icon menu has no Exit and shows a disabled line "Managed by your organization". It is on by default when Smart updates are set by policy; set `LockTray` to 0 or 1 to decide. **ServiceTray** = 0 stops the service from starting the icon.
+- **LockTray.** On managed PCs the icon menu has no Exit and shows a disabled line "Managed by your organization". It is on by default when Smart updates are set by policy; set `LockTray` to 0 or 1 to decide. The service starts a locked icon again within a minute if it ends; an unlocked icon that the user exits stays closed until the next sign-in or unlock. **ServiceTray** = 0 stops the service from starting the icon.
 - The portable `PatchVice.exe` has no service: it uses `/register` and the tasks.
 
 ## Command palette and keyboard shortcuts

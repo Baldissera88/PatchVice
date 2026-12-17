@@ -140,6 +140,22 @@ namespace PatchVice.Tests
             T.Equal(1, w.Tick(T0.AddMinutes(62)), "tray: again when the hour has passed");
         }
 
+        public static void TestUnlockedTrayThatTheUserEndedStaysGone()
+        {
+            FakeApi api = new FakeApi();
+            api.Sess.Add(S(2, 0));
+            bool locked = false;
+            SvcTrayWatch w = Watch(api, false, null);
+            w.Locked = delegate { return locked; };
+            T.Equal(1, w.Tick(T0), "tray unlocked: a session that never had a tray gets one");
+            // The user chose Exit for this session: the tray is gone.
+            T.Equal(0, w.Tick(T0.AddMinutes(2)), "tray unlocked: Exit for this session is kept");
+            w.OnSessionChange(SvcTrayRules.ReasonUnlock, 2, T0.AddMinutes(3));
+            T.Equal(1, w.Tick(T0.AddMinutes(3).AddSeconds(10)), "tray unlocked: the next unlock starts it again");
+            locked = true;
+            T.Equal(1, w.Tick(T0.AddMinutes(6)), "tray locked: the watchdog brings it back");
+        }
+
         public static void TestNoStartDuringLogoff()
         {
             FakeApi api = new FakeApi();

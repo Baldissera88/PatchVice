@@ -38,7 +38,7 @@
             <ServiceInstall Id="PatchViceSvcInstall" Name="PatchViceSvc" DisplayName="PatchVice Service"
                             Description="Runs the PatchVice Smart updates schedule and keeps the PatchVice tray running for signed-in users."
                             Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal" Vital="yes" />
-            <ServiceControl Id="PatchViceSvcControl" Name="PatchViceSvc" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+            <ServiceControl Id="PatchViceSvcControl" Name="PatchViceSvc" Stop="both" Remove="uninstall" Wait="yes" />
           </Component>
           <Component Id="Registration" Guid="F381C051-03F5-4661-93C9-10BDF5516E1C" Win64="yes">
             <RegistryValue Root="HKLM" Key="SOFTWARE\PatchVice" Name="InstallDir" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />

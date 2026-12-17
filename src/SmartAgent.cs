@@ -100,6 +100,9 @@ namespace PatchVice
         public Func<DeviceInfo, Action<string>, string> BiosEnforce;
         // Policy AutoRollback: rolls back the driver behind a new health finding, with the hold added to the state. Null result: nothing done.
         public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
+        // Enforced BIOS settings may ask for a restart of their own (signature of the changes): false when the same changes already
+        // asked SmartBiosAsks.MaxAsks times and did not take. Null: always (tests of 1.3.0).
+        public Func<string, bool> BiosMayAskRestart;
     }
 
     public static class SmartAgent
@@ -389,6 +392,11 @@ namespace PatchVice
             if (!reportOnly && !readOnly && bios != null && bios.Enforce && bios.Changes > 0 && !state.RestartPendingSince.HasValue && !RestartOnItsWay(d, previous, now))
             {
                 bool windowForBios = (d.InWindow != null ? d.InWindow(now, settings, state) : SmartRestart.InWindow(now, settings)) && SmartPlanner.RuleOk(now, settings, state);
+                if (windowForBios && d.BiosMayAskRestart != null && !SafeMayAsk(d, bios.Signature))
+                {
+                    windowForBios = false;
+                    Log(d, "BIOS settings: the same changes did not take after " + SmartBiosAsks.MaxAsks + " restarts, so they no longer ask for a restart of their own. They are written at the next restart PatchVice makes for an update.");
+                }
                 if (windowForBios)
                 {
                     state.RestartPendingSince = now;
@@ -798,6 +806,12 @@ namespace PatchVice
                 }
                 catch (Exception ex) { Log(d, "AutoRollback stopped: " + ex.Message); }
             }
+        }
+
+        static bool SafeMayAsk(SmartAgentDeps d, string signature)
+        {
+            try { return d.BiosMayAskRestart(signature); }
+            catch (Exception) { return false; }
         }
 
         // The advisories of the scan. Never fails the run.

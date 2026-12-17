@@ -36,6 +36,69 @@ namespace PatchVice
         // Settings that can be written at the next restart.
         public int Changes;
         public bool Enforce;
+        // The planned changes ("Name=Value;..."), so that the same changes that never take do not ask for a restart again and again.
+        public string Signature;
+    }
+
+    // How often the same BIOS settings changes asked for a restart of their own (in the restart window). A change that does not take
+    // (a wrong password, a BIOS that refuses, a confirmation at the PC that nobody gives) would otherwise ask for a restart in every
+    // window. After MaxAsks the changes only ride along with restarts that PatchVice makes anyway. Kept in Smart\biossettings.json.
+    public static class SmartBiosAsks
+    {
+        public const int MaxAsks = 2;
+        public const string FileName = "biossettings.json";
+
+        // Pure: may these changes ask (again)? count is the new number of asks to keep when the answer is yes.
+        public static bool Decide(string lastSignature, int lastCount, string signature, out int count)
+        {
+            string sig = signature ?? "";
+            if (!string.Equals(lastSignature ?? "", sig, StringComparison.Ordinal)) { count = 1; return true; }
+            if (lastCount < MaxAsks) { count = lastCount + 1; return true; }
+            count = lastCount;
+            return false;
+        }
+
+        // Reads the file, decides and, when yes, writes the new count. A file that cannot be read counts as none.
+        public static bool Take(string path, string signature)
+        {
+            string last = null;
+            int n = 0;
+            try
+            {
+                System.IO.FileInfo fi = new System.IO.FileInfo(path);
+                if (fi.Exists && fi.Length <= 16384)
+                {
+                    bool complete;
+                    Dictionary<string, object> d = Json.Parse(System.IO.File.ReadAllText(path), out complete) as Dictionary<string, object>;
+                    if (d != null && complete)
+                    {
+                        last = Json.Get(d, "signature") as string;
+                        long? c = Json.Long(Json.Get(d, "asks"));
+                        n = c.HasValue && c.Value > 0 && c.Value < 1000 ? (int)c.Value : 0;
+                    }
+                }
+            }
+            catch (Exception) { last = null; n = 0; }
+            int count;
+            if (!Decide(last, n, signature, out count)) return false;
+            try
+            {
+                JsonWriter w = new JsonWriter(true);
+                w.Begin(null).Str("signature", signature ?? "").Num("asks", count).End();
+                SafeIo.WriteAtomic(path, new System.Text.UTF8Encoding(false).GetBytes(w.ToString() + "\n"));
+            }
+            catch (Exception) { }
+            return true;
+        }
+
+        public static string SignatureOf(BiosPlan plan)
+        {
+            if (plan == null) return "";
+            List<string> l = new List<string>();
+            foreach (BiosChange c in plan.Changes) l.Add((c.VendorName ?? c.Name) + "=" + (c.VendorValue ?? ""));
+            l.Sort(StringComparer.Ordinal);
+            return string.Join(";", l.ToArray());
+        }
     }
 
     public static class SmartSecurityRules

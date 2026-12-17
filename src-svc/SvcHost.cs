@@ -48,6 +48,7 @@ namespace PatchVice
                 SvcWorkerDeps d = new SvcWorkerDeps();
                 d.SmartEnabled = TrayLockRules.SmartEnabled;
                 d.TrayWanted = delegate { return TrayLockRules.TrayWanted(Policy.ServiceTray, TrayLockRules.SmartEnabled(), Policy.LockTrayPolicy); };
+                d.TrayLocked = delegate { return Policy.LockTray; };
                 d.Store = new SvcFileStore(Path.Combine(SmartPaths.Root, "service.json"));
                 d.Agent = new SvcAgentProcess(exe, pf);
                 d.Sessions = new SvcWindowsSessions();

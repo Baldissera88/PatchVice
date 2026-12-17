@@ -170,6 +170,13 @@ namespace PatchVice.Tests
             T.Check(problem.Contains("Users"), "pwfile: says why");
             T.Equal("My-Pass 1", BiosPasswordFile.Read(@"C:\x\pw.txt", false, acl, content, out problem), "pwfile: the wide read check is for the policy file only");
             acl.ReaderSids.Clear();
+            acl.ReaderSids.Add("S-1-5-21-111-222-333-513");
+            T.Equal(null, BiosPasswordFile.Read(@"C:\x\pw.txt", true, acl, content, out problem), "pwfile: readable by Domain Users is not used");
+            acl.ReaderSids.Clear();
+            acl.ReaderSids.Add("S-1-5-4");
+            T.Equal(null, BiosPasswordFile.Read(@"C:\x\pw.txt", true, acl, content, out problem), "pwfile: readable by Interactive is not used");
+            T.Check(!BiosPasswordFile.IsWide("S-1-5-21-111-222-333-512") && !BiosPasswordFile.IsWide("S-1-5-32-544"), "pwfile: Domain Admins and Administrators are fine");
+            acl.ReaderSids.Clear();
             T.Equal(null, BiosPasswordFile.Read(@"C:\x\pw.bin", true, acl, content, out problem), "pwfile: .bin is not used");
             T.Equal(null, BiosPasswordFile.Read("", true, acl, content, out problem), "pwfile: no path");
             T.Equal(null, BiosPasswordFile.Read(@"C:\x\pw.txt", true, acl, delegate (string p) { return "\r\n  \r\n"; }, out problem), "pwfile: empty");

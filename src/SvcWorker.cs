@@ -3,6 +3,7 @@ namespace PatchVice
     using System;
     using System.Diagnostics;
     using System.IO;
+    using System.Runtime.InteropServices;
     using System.Security.AccessControl;
     using System.Security.Principal;
     using System.Threading;
@@ -170,18 +171,38 @@ namespace PatchVice
             return r;
         }
 
-        // The file is the user's to change again (the tray writes the same file), as when the user made it.
+        // The file is the user's to change again (the tray writes the same file), as when the user made it. The rule is set through
+        // a handle of the file this service just wrote, and only when it is a plain file with one name: a user who could swap the name
+        // for a link (or a hard link to a system file) between the write and this call must not get write access to another file.
         static void GiveToUser(string path, string sid)
         {
             if (Path.DirectorySeparatorChar != '\\') return;
             try
             {
-                FileSecurity fs = File.GetAccessControl(path);
-                fs.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.Modify, AccessControlType.Allow));
-                File.SetAccessControl(path, fs);
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return;
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileSystemRights.ReadPermissions | FileSystemRights.ChangePermissions | FileSystemRights.ReadAttributes,
+                    FileShare.Read, 4096, FileOptions.None))
+                {
+                    ByHandleFileInformation info;
+                    if (!GetFileInformationByHandle(fs.SafeFileHandle, out info) || info.NumberOfLinks != 1 || (info.Attributes & (uint)FileAttributes.ReparsePoint) != 0) return;
+                    FileSecurity sec = fs.GetAccessControl();
+                    sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.Modify, AccessControlType.Allow));
+                    fs.SetAccessControl(sec);
+                }
             }
             catch (Exception) { }
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct ByHandleFileInformation
+        {
+            public uint Attributes;
+            public uint CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+            public uint VolumeSerial, SizeHigh, SizeLow, NumberOfLinks, IndexHigh, IndexLow;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out ByHandleFileInformation info);
     }
 
     public sealed class SvcWorkerDeps
@@ -189,6 +210,8 @@ namespace PatchVice
         public Func<DateTime> Now = delegate { return DateTime.Now; };
         public Func<bool> SmartEnabled;
         public Func<bool> TrayWanted;
+        // LockTray: the watchdog brings back a tray that the user ended only when it is on. Null: always (as 1.3.0).
+        public Func<bool> TrayLocked;
         public ISvcStore Store;
         public ISvcAgent Agent;
         public ISvcSessionApi Sessions;
@@ -217,6 +240,7 @@ namespace PatchVice
             DateTime now = d.Now();
             state = SvcSchedule.NewState(now, SvcSchedule.ChooseMinutes(d.Store, d.Random));
             tray = new SvcTrayWatch(d.Sessions, d.TrayExe, d.MultiSession, d.TrayWanted, delegate (string exe) { return SvcTrayRules.IsSafeExe(exe, d.ProgramFiles); }, d.Log);
+            tray.Locked = d.TrayLocked;
         }
 
         public SvcSchedState State { get { return state; } }
@@ -312,8 +336,14 @@ namespace PatchVice
             }
             else
             {
-                // Try again in 10 minutes rather than every pass.
-                lock (gate) { state.LastRun = now.AddMinutes(10 - SvcSchedule.EveryMinutes); state.RunNowAsked = false; }
+                // Try again in 10 minutes rather than every pass. The trigger counts as served (a Startup or Daily trigger would
+                // otherwise stay due and be tried, and logged, every 2 seconds); the 2-hour rule brings the retry.
+                lock (gate)
+                {
+                    SvcSchedule.Started(state, now);
+                    state.LastRun = now.AddMinutes(10 - SvcSchedule.EveryMinutes);
+                    state.RunNowAsked = false;
+                }
                 d.Log("The agent could not be started (" + t + "): " + error);
             }
         }

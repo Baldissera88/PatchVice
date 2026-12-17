@@ -82,7 +82,7 @@ namespace PatchVice.Tests
             T.Equal("normal", si.GetAttribute("ErrorControl"), "msi: error control normal");
             T.Equal("ownProcess", si.GetAttribute("Type"), "msi: own process");
             T.Equal("PatchViceSvc", sc.GetAttribute("Name"), "msi: control name");
-            T.Equal("install", sc.GetAttribute("Start"), "msi: start on install");
+            T.Equal("", sc.GetAttribute("Start"), "msi: the MSI does not start the service (/serviceconfig does, and a failed start is ignored)");
             T.Equal("both", sc.GetAttribute("Stop"), "msi: stop on install and uninstall");
             T.Equal("uninstall", sc.GetAttribute("Remove"), "msi: remove on uninstall");
             T.Equal("yes", sc.GetAttribute("Wait"), "msi: wait");
@@ -125,7 +125,13 @@ namespace PatchVice.Tests
 
         static SvcWorker Worker(Agent a, bool enabled, DateTime[] clock, Store store)
         {
+            return Worker(a, enabled, clock, store, null);
+        }
+
+        static SvcWorker Worker(Agent a, bool enabled, DateTime[] clock, Store store, Action<string> log)
+        {
             SvcWorkerDeps d = new SvcWorkerDeps();
+            if (log != null) d.Log = log;
             d.Now = delegate { return clock[0]; };
             d.SmartEnabled = delegate { return enabled; };
             d.TrayWanted = delegate { return false; };
@@ -187,6 +193,26 @@ namespace PatchVice.Tests
             clock[0] = clock[0].AddMinutes(1);
             w.Step();
             T.Equal(1, a.Starts, "worker: and is not tried every pass");
+        }
+
+        public static void TestWorkerStartupFailureIsNotTriedEveryPass()
+        {
+            DateTime[] clock = new DateTime[] { new DateTime(2026, 12, 18, 9, 0, 0) };
+            Agent a = new Agent();
+            a.Ok = false;
+            int logged = 0;
+            SvcWorker w = Worker(a, true, clock, null, delegate (string s) { if (s.Contains("could not be started")) logged++; });
+            clock[0] = clock[0].AddMinutes(6);
+            w.Step();
+            clock[0] = clock[0].AddSeconds(2);
+            w.Step();
+            clock[0] = clock[0].AddSeconds(2);
+            w.Step();
+            T.Equal(1, logged, "worker: a startup trigger that fails is tried once, not every pass");
+            a.Ok = true;
+            clock[0] = clock[0].AddMinutes(11);
+            w.Step();
+            T.Equal(1, a.Starts, "worker: and again after 10 minutes");
         }
 
         public static void TestWorkerKeepsTheDailyTime()

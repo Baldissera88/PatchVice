@@ -7,7 +7,6 @@ namespace PatchVice
     // SetupAPI and newdev calls for the driver store and the rollback. Windows only; every call is made inside a try.
     internal static class DriverStoreNative
     {
-        public const uint DIGCF_PRESENT = 0x2, DIGCF_ALLCLASSES = 0x4;
         public const uint DI_ENUMSINGLEINF = 0x00010000;
         public const uint DI_FLAGSEX_ALLOWEXCLUDEDDRVS = 0x00000800;
         public const uint SPDIT_COMPATDRIVER = 2;
@@ -38,7 +37,9 @@ namespace PatchVice
             public string DriverPath;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 8)]
+        // SP_DRVINFO_DATA_V2_W. Pack 4 gives the native size on both: 1568 bytes for x64 (setupapi.h packs 8) and 1564 for x86
+        // (setupapi.h packs 1 there); with Pack 8 a 32-bit process got 1568 and SetupDiEnumDriverInfo refused the cbSize.
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
         public struct SP_DRVINFO_DATA
         {
             public uint cbSize;
@@ -83,6 +84,15 @@ namespace PatchVice
         public static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
 
         [DllImport("setupapi.dll", SetLastError = true)]
+        public static extern IntPtr SetupDiCreateDeviceInfoList(IntPtr classGuid, IntPtr hwnd);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiOpenDeviceInfoW")]
+        public static extern bool SetupDiOpenDeviceInfo(IntPtr set, string instanceId, IntPtr hwnd, uint flags, ref SP_DEVINFO_DATA data);
+
+        [DllImport("cfgmgr32.dll")]
+        public static extern int CM_Get_DevNode_Status(out uint status, out uint problem, uint devInst, uint flags);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
         public static extern bool SetupDiEnumDeviceInfo(IntPtr set, uint index, ref SP_DEVINFO_DATA data);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiGetDeviceInstanceIdW")]
@@ -119,27 +129,26 @@ namespace PatchVice
         public static extern bool DiRollbackDriver(IntPtr set, ref SP_DEVINFO_DATA data, IntPtr hwnd, uint flags, [MarshalAs(UnmanagedType.Bool)] out bool needReboot);
 
         // Opens the device with this instance id in a new device list. The caller destroys the list. False when it is not present.
+        // SetupDiOpenDeviceInfo is the documented way to open one instance id (SetupDiGetClassDevs takes an instance id as the
+        // enumerator only together with DIGCF_DEVICEINTERFACE); CM_Get_DevNode_Status tells a present device from a phantom one.
         public static bool OpenDevice(string instanceId, out IntPtr set, out SP_DEVINFO_DATA data)
         {
             data = new SP_DEVINFO_DATA();
             data.cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA));
-            set = SetupDiGetClassDevs(IntPtr.Zero, instanceId, IntPtr.Zero, DIGCF_ALLCLASSES | DIGCF_PRESENT);
-            if (set == InvalidHandle || set == IntPtr.Zero) { set = IntPtr.Zero; return false; }
-            for (uint i = 0; ; i++)
-            {
-                SP_DEVINFO_DATA d = new SP_DEVINFO_DATA();
-                d.cbSize = data.cbSize;
-                if (!SetupDiEnumDeviceInfo(set, i, ref d)) break;
-                StringBuilder sb = new StringBuilder(512);
-                uint req;
-                if (SetupDiGetDeviceInstanceId(set, ref d, sb, (uint)sb.Capacity, out req) && string.Equals(sb.ToString(), instanceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    data = d;
-                    return true;
-                }
-            }
-            SetupDiDestroyDeviceInfoList(set);
             set = IntPtr.Zero;
+            if (string.IsNullOrEmpty(instanceId)) return false;
+            IntPtr list = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
+            if (list == InvalidHandle || list == IntPtr.Zero) return false;
+            SP_DEVINFO_DATA d = new SP_DEVINFO_DATA();
+            d.cbSize = data.cbSize;
+            uint status, problem;
+            if (SetupDiOpenDeviceInfo(list, instanceId, IntPtr.Zero, 0, ref d) && CM_Get_DevNode_Status(out status, out problem, d.DevInst, 0) == 0)
+            {
+                set = list;
+                data = d;
+                return true;
+            }
+            SetupDiDestroyDeviceInfoList(list);
             return false;
         }
 

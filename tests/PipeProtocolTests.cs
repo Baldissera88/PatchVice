@@ -203,7 +203,12 @@ namespace PatchVice.Tests
             string s = PipeProtocol.Sddl;
             T.Check(s.StartsWith("D:(D;;GA;;;NU)", StringComparison.Ordinal), "pipe: the network is denied first");
             T.Check(s.Contains("(A;;GA;;;SY)") && s.Contains("(A;;GA;;;BA)"), "pipe: SYSTEM and Administrators have full access");
-            T.Check(s.Contains("(A;;GRGW;;;IU)"), "pipe: interactive users read and write");
+            T.Check(s.Contains("(A;;0x12019b;;;IU)"), "pipe: interactive users read and write");
+            T.Check(!s.Contains("GW;;;IU") && !s.Contains("GA;;;IU"), "pipe: users cannot make instances of the pipe (no FILE_CREATE_PIPE_INSTANCE)");
+            long mask = Convert.ToInt64(PipeProtocol.UserRights.Substring(2), 16);
+            T.Equal(0L, mask & 0x4, "pipe: FILE_CREATE_PIPE_INSTANCE is not in the user rights");
+            T.Equal(0x120089L, mask & 0x120089, "pipe: FILE_GENERIC_READ is");
+            T.Equal(0x2L, mask & 0x2, "pipe: FILE_WRITE_DATA is");
             T.Check(!s.Contains("WD") && !s.Contains(";;;AU)") && !s.Contains(";;;BU)"), "pipe: nobody else");
             T.Equal(@"\\.\pipe\PatchVice", PipeProtocol.PipeName, "pipe: the name");
         }

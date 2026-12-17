@@ -18,6 +18,9 @@ namespace PatchVice
         public const uint PIPE_TYPE_BYTE = 0, PIPE_READMODE_BYTE = 0, PIPE_WAIT = 0, PIPE_REJECT_REMOTE_CLIENTS = 8;
         public const int ERROR_PIPE_CONNECTED = 535;
         public const uint GENERIC_READ = 0x80000000, GENERIC_WRITE = 0x40000000, OPEN_EXISTING = 3;
+        // The client asks for read and FILE_WRITE_DATA only: GENERIC_WRITE holds FILE_APPEND_DATA (= FILE_CREATE_PIPE_INSTANCE),
+        // which the pipe's descriptor does not give users (PipeProtocol.Sddl), so a user's GENERIC_WRITE open would be refused.
+        public const uint FILE_WRITE_DATA = 0x2;
         public const uint SECURITY_SQOS_PRESENT = 0x00100000, SECURITY_IDENTIFICATION = 0x00010000;
         public static readonly IntPtr Invalid = new IntPtr(-1);
 
@@ -265,7 +268,7 @@ namespace PatchVice
             DateTime end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             while (true)
             {
-                h = PipeApi.CreateFile(PipeProtocol.PipeName, PipeApi.GENERIC_READ | PipeApi.GENERIC_WRITE, 0, IntPtr.Zero, PipeApi.OPEN_EXISTING,
+                h = PipeApi.CreateFile(PipeProtocol.PipeName, PipeApi.GENERIC_READ | PipeApi.FILE_WRITE_DATA, 0, IntPtr.Zero, PipeApi.OPEN_EXISTING,
                     PipeApi.SECURITY_SQOS_PRESENT | PipeApi.SECURITY_IDENTIFICATION, IntPtr.Zero);
                 if (h != PipeApi.Invalid) return true;
                 int err = Marshal.GetLastWin32Error();

@@ -159,7 +159,7 @@ The status is in `HKLM\SOFTWARE\PatchVice\Smart` and in `status.json`, and **Fle
 
 ## Service and tray
 
-The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, delayed automatic start, runs as the local system). It runs Smart updates on their schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours, and 2 minutes after the PC wakes) and keeps the PatchVice notice icon running for everyone who is signed in: it starts it at sign-in and unlock, and again within a minute if it ends. It starts again by itself after a failure. Its log is `C:\ProgramData\PatchVice\Logs\Service.log`.
+The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, delayed automatic start, runs as the local system). It runs Smart updates on their schedule (a random time between 10:00 and 15:00, 5 minutes after the PC starts, every 2 hours, and 2 minutes after the PC wakes) and keeps the PatchVice notice icon running for everyone who is signed in: it starts it at sign-in and unlock, and, when the icon is locked (`LockTray`), again within a minute if it ends. It starts again by itself after a failure. Its log is `C:\ProgramData\PatchVice\Logs\Service.log`.
 
 On a PC with the service there are no scheduled tasks: `PatchVice.exe /register` says so and removes any old ones. The portable `PatchVice.exe` still uses `/register` and the tasks. The policy `LockTray` takes Exit out of the icon menu on managed PCs, and `ServiceTray` = 0 stops the service from starting the icon. The service never holds `PatchVice.exe`, so an update replaces it while it runs.
 

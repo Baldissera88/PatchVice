@@ -131,7 +131,9 @@ namespace PatchVice
             IntPtr env = IntPtr.Zero;
             try
             {
-                if (!CreateEnvironmentBlock(out env, token, false)) env = IntPtr.Zero;
+                // Without the user's block, CREATE_UNICODE_ENVIRONMENT with a null block would give the tray the service's own
+                // (SYSTEM) environment: its TEMP, APPDATA and USERPROFILE. No tray is better than one with the wrong profile.
+                if (!CreateEnvironmentBlock(out env, token, false)) { env = IntPtr.Zero; return false; }
                 StartupInfo si = new StartupInfo();
                 si.cb = Marshal.SizeOf(typeof(StartupInfo));
                 si.lpDesktop = @"winsta0\default";

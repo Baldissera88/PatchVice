@@ -52,6 +52,8 @@ namespace PatchVice
     {
         const uint SC_MANAGER_CONNECT = 0x1;
         const uint SERVICE_CHANGE_CONFIG = 0x2;
+        // ChangeServiceConfig2 with SC_ACTION_RESTART in the failure actions needs SERVICE_START on the handle too.
+        const uint SERVICE_START = 0x10;
         const int SERVICE_CONFIG_DELAYED_AUTO_START_INFO = 3;
         const int SERVICE_CONFIG_FAILURE_ACTIONS = 2;
 
@@ -77,11 +79,16 @@ namespace PatchVice
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern IntPtr OpenService(IntPtr manager, string name, uint access);
 
-        [DllImport("advapi32.dll", SetLastError = true)]
+        [DllImport("advapi32.dll", SetLastError = true, EntryPoint = "ChangeServiceConfig2W")]
         static extern bool ChangeServiceConfig2(IntPtr service, int infoLevel, IntPtr info);
 
         [DllImport("advapi32.dll", SetLastError = true)]
         static extern bool CloseServiceHandle(IntPtr handle);
+
+        [DllImport("advapi32.dll", SetLastError = true, EntryPoint = "StartServiceW")]
+        static extern bool StartService(IntPtr service, int argc, IntPtr argv);
+
+        const int ERROR_SERVICE_ALREADY_RUNNING = 1056;
 
         // Returns null when it worked, else a sentence.
         public static string Apply()
@@ -91,11 +98,17 @@ namespace PatchVice
             {
                 scm = OpenSCManager(null, null, SC_MANAGER_CONNECT);
                 if (scm == IntPtr.Zero) return "The service manager could not be opened (error " + Marshal.GetLastWin32Error() + ").";
-                svc = OpenService(scm, SvcConfig.ServiceName, SERVICE_CHANGE_CONFIG);
+                svc = OpenService(scm, SvcConfig.ServiceName, SERVICE_CHANGE_CONFIG | SERVICE_START);
                 if (svc == IntPtr.Zero) return "The service " + SvcConfig.ServiceName + " is not installed or cannot be changed (error " + Marshal.GetLastWin32Error() + ").";
                 string problem = null;
                 if (!Delayed(svc)) problem = "Delayed start could not be set (error " + Marshal.GetLastWin32Error() + "). ";
-                if (!Failure(svc)) problem = (problem ?? "") + "The failure actions could not be set (error " + Marshal.GetLastWin32Error() + ").";
+                if (!Failure(svc)) problem = (problem ?? "") + "The failure actions could not be set (error " + Marshal.GetLastWin32Error() + "). ";
+                // The MSI does not start the service itself, so a service that can't start never fails a silent install.
+                if (!StartService(svc, 0, IntPtr.Zero))
+                {
+                    int e = Marshal.GetLastWin32Error();
+                    if (e != ERROR_SERVICE_ALREADY_RUNNING) problem = (problem ?? "") + "The service could not be started (error " + e + ").";
+                }
                 return problem == null ? null : problem.Trim();
             }
             catch (Exception ex) { return "The service settings could not be set: " + ex.Message; }
@@ -156,12 +169,13 @@ namespace PatchVice
         {
             if (!ProgramDataAcl.IsAdmin()) { say("Setting the service options needs administrator rights."); return PatchCli.ExitFailed; }
             string err = SvcConfigNative.Apply();
-            if (err != null) { say(err); return PatchCli.ExitFailed; }
-            say("The service " + SvcConfig.ServiceName + " starts with delay and restarts after a failure.");
-            // The service runs the schedule: the tasks of an older version would start a second agent.
-            string left = SmartTasks.ForThisPc().Unregister();
+            if (err != null) say(err);
+            else say("The service " + SvcConfig.ServiceName + " starts with delay and restarts after a failure.");
+            // The service runs the schedule: the tasks of an older version would start a second agent. They go also when the options
+            // could not be set (the MSI runs this after an upgrade from 1.2, and the service starts the agent either way).
+            string left = SvcInstall.IsInstalled() ? SmartTasks.ForThisPc().Unregister() : null;
             if (left != null) say(left);
-            return PatchCli.ExitOk;
+            return err != null ? PatchCli.ExitFailed : PatchCli.ExitOk;
         }
     }
 }

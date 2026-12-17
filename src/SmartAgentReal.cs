@@ -219,6 +219,7 @@ namespace PatchVice
                 BiosApplyOutcome o = BiosSettingsService.EnforceBeforeRestart(device != null ? device.Vendor : Vendor.Unknown, CancellationToken.None, say);
                 return o == null ? null : o.Text;
             };
+            d.BiosMayAskRestart = delegate (string signature) { return SmartBiosAsks.Take(System.IO.Path.Combine(SmartPaths.Root, SmartBiosAsks.FileName), signature); };
             d.AutoRollback = delegate (HealthFinding h, SmartState state)
             {
                 if (!Policy.AutoRollback) return null;
@@ -240,6 +241,7 @@ namespace PatchVice
             i.Differing = rep.Differing;
             i.Changes = rep.Plan != null ? rep.Plan.Changes.Count : 0;
             i.Enforce = rep.Enforce;
+            i.Signature = SmartBiosAsks.SignatureOf(rep.Plan);
             return i;
         }
 
