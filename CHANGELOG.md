@@ -6,7 +6,7 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.7** (latest) | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | | |
+| **1.2.7** (latest) | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | |
 | 1.2.6 | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
 | 1.2.5 | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
 | 1.2.4 | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | |
