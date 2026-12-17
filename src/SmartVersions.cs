@@ -153,6 +153,22 @@ namespace PatchVice
             return l;
         }
 
+        // Adds the notifier of this user's own file when the folder listing did not find it (same version and time = same file).
+        public static void AddOwn(List<RunningVersion> list, string ownFile, Func<string, UserChoice> read)
+        {
+            if (list == null || string.IsNullOrEmpty(ownFile)) return;
+            UserChoice c = null;
+            try { c = read(ownFile); }
+            catch (Exception) { }
+            if (c == null || string.IsNullOrEmpty(c.NotifierVersion)) return;
+            foreach (RunningVersion r in list)
+                if (r.Version == c.NotifierVersion && r.At == c.WrittenAt) return;
+            RunningVersion n = new RunningVersion();
+            n.Version = c.NotifierVersion;
+            n.At = c.WrittenAt;
+            list.Add(n);
+        }
+
         // The view for this PC: the installed file and when it was put there, the last status and the choice files.
         public static SmartVersionView ReadHere(SmartStatus status)
         {
@@ -170,6 +186,12 @@ namespace PatchVice
                 v.AgentAt = status.WrittenAt;
             }
             v.Notifiers = ReadNotifiers(SmartPaths.UsersFolder, delegate (string f) { return SmartChoiceFile.Read(f); });
+            // Users may create their own file in that folder but not list it, so a window without administrator rights sees no files.
+            // Its own file it can read by name.
+            string own = null;
+            try { own = SmartChoiceFile.FileFor(SmartPaths.UsersFolder, System.Security.Principal.WindowsIdentity.GetCurrent().User.Value); }
+            catch (Exception) { }
+            AddOwn(v.Notifiers, own, delegate (string f) { return SmartChoiceFile.Read(f); });
             return v;
         }
     }

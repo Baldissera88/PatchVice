@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="9394E078-1A29-45B3-BE6E-63B0664A3D4F" Name="PatchVice" Language="1033"
-           Version="1.2.6" Manufacturer="Daniel L. Baldissera"
+  <Product Id="9910354B-B93B-4CE2-BF7E-20FCB8312FB7" Name="PatchVice" Language="1033"
+           Version="1.2.7" Manufacturer="Daniel L. Baldissera"
            UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
@@ -26,7 +26,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="PatchVice">
           <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
-            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.6.0">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.7.0">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>

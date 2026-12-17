@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.6** (latest) | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
+| **1.2.7** (latest) | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | | |
+| 1.2.6 | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
 | 1.2.5 | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
 | 1.2.4 | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | |
 | 1.2.3 | Fixes "Illegal characters in path" on every install and dry run on Windows | |
@@ -17,6 +18,20 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.7
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{9910354B-B93B-4CE2-BF7E-20FCB8312FB7}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Fixed
+
+- **PatchVice on this PC** on the Smart updates page said the tray notifier was "not seen running" when the window was opened without administrator rights. Users may create their own file in the folder the notifiers write to, but not list it, so the page found no files. It now also reads the user's own file by name.
 
 ## PatchVice 1.2.6
 
@@ -314,13 +329,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.6 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.7 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {9394E078-1A29-45B3-BE6E-63B0664A3D4F} /qn` |
+| Uninstall command | `msiexec /x {9910354B-B93B-4CE2-BF7E-20FCB8312FB7} /qn` |
+| Product code (1.2.7) | `{9910354B-B93B-4CE2-BF7E-20FCB8312FB7}` |
 | Product code (1.2.6) | `{9394E078-1A29-45B3-BE6E-63B0664A3D4F}` |
 | Product code (1.2.5) | `{7373DF4A-54B7-42AF-931B-CF732DD62C48}` |
 | Product code (1.2.4) | `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` |
@@ -332,4 +348,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.6 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.7 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
