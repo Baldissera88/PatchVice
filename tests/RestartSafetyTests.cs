@@ -642,14 +642,14 @@ namespace PatchVice.Tests
         {
             string dsid = "S-1-5-21-9-8-7-1001";
             List<string> asked = new List<string>();
-            Func<string, string> ok = delegate (string n) { asked.Add(n); return n == "AzureAD\\dlb" ? dsid : null; };
-            SessionRow r = Row(2, 0, "dlb", null);
+            Func<string, string> ok = delegate (string n) { asked.Add(n); return n == "AzureAD\\pilotuser" ? dsid : null; };
+            SessionRow r = Row(2, 0, "pilotuser", null);
             r.Domain = "AzureAD";
             List<SessionRow> rows = new List<SessionRow>();
             rows.Add(r);
             List<string> l = SmartSignalRules.SignedInUsers(rows, ok);
             T.Check(l.Count == 1 && l[0] == dsid, "no token (elevated console, not SYSTEM): the user is found by name and domain");
-            T.Check(asked.Count == 1 && asked[0] == "AzureAD\\dlb", "domain\\user is asked first");
+            T.Check(asked.Count == 1 && asked[0] == "AzureAD\\pilotuser", "domain\\user is asked first");
             l = SmartSignalRules.SignedInUsers(rows, delegate { return null; });
             T.Check(l.Count == 1 && l[0] == SmartSignalRules.UnknownUser, "a name that cannot be translated stays unknown (fail-safe)");
             l = SmartSignalRules.SignedInUsers(rows, delegate { throw new InvalidOperationException(); });

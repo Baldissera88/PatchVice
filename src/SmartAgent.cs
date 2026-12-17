@@ -628,6 +628,7 @@ namespace PatchVice
         {
             SmartStatus s = new SmartStatus();
             SmartStatusExtra.SetOtherUsers(s, others);
+            SmartStatusExtra.SetAgentVersion(s, AppInfo.Version);
             s.WrittenAt = now;
             s.Enabled = true;
             s.Ring = settings.Ring;

@@ -86,7 +86,32 @@ namespace PatchVice
                 Environment.ExitCode = cliCode;
                 return;
             }
-            Options = StartOptions.Parse(args);
+            // From the installed PatchVice.exe (Program Files) the window runs from a copy in the user's own folder, so that an update can
+            // replace the installed file while the window is open. Any problem: the window runs in place, as before. The portable exe
+            // (not under Program Files) runs in place.
+            AppLaunch launch = AppLaunch.Parse(args);
+            Options = StartOptions.Parse(launch.Args);
+            // Run as administrator, the copy is made in the admin folder (%ProgramData%\PatchVice\Smart\Run), never in the user's folder.
+            string[] programFiles = AppShadow.ProgramFilesFolders();
+            bool elevated = ShadowSafety.IsElevated();
+            AppShadowWhy why = AppShadowRules.Decide(args, AppInfo.RunningLocation, programFiles, Options.Shot != null);
+            if (AppShadowRules.MakesCopy(why))
+            {
+                string copyPath;
+                if (AppShadow.TryRelaunchHere(launch.Args, elevated, out copyPath)) return;
+            }
+            else if (why == AppShadowWhy.AlreadyCopy)
+            {
+                // A copy of the user's folder started as an administrator: the installed exe takes over, this one leaves.
+                if (ShadowSafety.IsMisplacedElevatedCopy(elevated, AppInfo.RunningLocation, ShadowSafety.AdminFolder))
+                {
+                    if (!AppShadow.StartInstalledInstead(launch.Args))
+                        MessageBox.Show("This copy of PatchVice is in your own folder and does not run as administrator. Start PatchVice from the Start menu.", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                // The installed file is what Location names: the updater, the tasks, the shortcuts and the links use it.
+                AppInfo.OriginOverride = AppShadowRules.Origin(AppInfo.RunningLocation, launch.Origin, NotifyProbe.InstalledFromRegistry(), programFiles);
+            }
             // A screenshot run changes nothing: no setting is written.
             Settings.ReadOnly = Options.Shot != null;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { Updates.CleanUp(); });

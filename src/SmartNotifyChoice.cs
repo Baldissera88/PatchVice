@@ -145,6 +145,8 @@ namespace PatchVice
             w.Str("snoozeUntil", c.SnoozeUntil.HasValue ? c.SnoozeUntil.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
             w.Str("noticePendingSince", c.NoticePendingSince.HasValue ? c.NoticePendingSince.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
             w.Num("noticesSeen", (long)Math.Max(0, Math.Min(MaxNotices, c.NoticesSeen)));
+            string nv = SmartStatusExtra.CleanVersion(c.NotifierVersion);
+            if (nv != null) w.Str("notifierVersion", nv);
             w.Str("firstNoticeSeenAt", c.FirstNoticeSeenAt.HasValue ? c.FirstNoticeSeenAt.Value.ToString(Stamp, CultureInfo.InvariantCulture) : null);
             w.End();
             return w.ToString() + "\n";
@@ -193,6 +195,7 @@ namespace PatchVice
             long? seen = Json.Long(Json.Get(d, "noticesSeen"));
             if (seen.HasValue && seen.Value >= 0 && seen.Value <= MaxNotices) c.NoticesSeen = (int)seen.Value;
             c.FirstNoticeSeenAt = Time(Json.Get(d, "firstNoticeSeenAt"));
+            c.NotifierVersion = SmartStatusExtra.CleanVersion(Json.Get(d, "notifierVersion"));
             return c;
         }
 
@@ -233,6 +236,7 @@ namespace PatchVice
             this.now = now ?? delegate { return DateTime.Now; };
             path = SmartChoiceFile.FileFor(folder, sid);
             choice.Sid = sid;
+            choice.NotifierVersion = AppInfo.Version;
             UserChoice old = SmartChoiceFile.Read(path);
             DateTime t = this.now();
             // An answer that is still valid is kept after /notify starts again.
@@ -268,6 +272,7 @@ namespace PatchVice
                 c.NoticePendingSince = choice.NoticePendingSince;
                 c.NoticesSeen = choice.NoticesSeen;
                 c.FirstNoticeSeenAt = choice.FirstNoticeSeenAt;
+                c.NotifierVersion = choice.NotifierVersion;
                 return c;
             }
         }

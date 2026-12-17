@@ -320,6 +320,7 @@ namespace PatchVice
             NDate(w, "RestartPendingSince", s.RestartPendingSince);
             w.Num("BlockedVendorRestarts", s.BlockedVendorRestarts);
             w.Bool(SmartStatusExtra.OtherUsersKey, SmartStatusExtra.OtherUsers(s));
+            if (SmartStatusExtra.AgentVersion(s) != null) w.Str(SmartStatusExtra.AgentVersionKey, SmartStatusExtra.AgentVersion(s));
             w.End();
             return w.ToString();
         }
@@ -380,6 +381,7 @@ namespace PatchVice
             s.RestartPendingSince = Date(d, "RestartPendingSince");
             s.BlockedVendorRestarts = Math.Max(0, Int(d, "BlockedVendorRestarts", 0));
             SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
+            SmartStatusExtra.SetAgentVersion(s, SmartStatusExtra.ReadAgentVersion(d));
             return s;
         }
 
@@ -400,6 +402,8 @@ namespace PatchVice
             NDate(w, "NoticePendingSince", c.NoticePendingSince);
             w.Num("NoticesSeen", c.NoticesSeen);
             NDate(w, "FirstNoticeSeenAt", c.FirstNoticeSeenAt);
+            string nv = SmartStatusExtra.CleanVersion(c.NotifierVersion);
+            if (nv != null) w.Str("NotifierVersion", nv);
             w.End();
             return w.ToString();
         }
@@ -485,6 +489,12 @@ namespace PatchVice
                 DateTime? t = ParseDate(v);
                 if (!t.HasValue || t.Value > now.AddMinutes(5)) { error = "Bad FirstNoticeSeenAt."; return null; }
                 c.FirstNoticeSeenAt = t;
+            }
+            v = Json.Get(d, "NotifierVersion");
+            if (v != null)
+            {
+                c.NotifierVersion = SmartStatusExtra.CleanVersion(v);
+                if (c.NotifierVersion == null) { error = "Bad NotifierVersion."; return null; }
             }
             return c;
         }

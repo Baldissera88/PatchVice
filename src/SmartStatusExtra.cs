@@ -23,7 +23,44 @@ namespace PatchVice
             return s.RestartDeadline.HasValue && s.RestartDeadline.Value <= now ? OthersMessageOverdue : OthersMessage;
         }
 
+        // The version of PatchVice that wrote the status (the agent), for /smartstatus and the Smart updates page. Optional.
+        public const string AgentVersionKey = "AgentVersion";
+
         sealed class Box { public bool OtherUsers; }
+        sealed class VersionBox { public string Version; }
+
+        static readonly ConditionalWeakTable<SmartStatus, VersionBox> versions = new ConditionalWeakTable<SmartStatus, VersionBox>();
+
+        // A version as it is written in the files: 2 to 4 numbers separated by dots, at most 15 characters. Else null (not used).
+        public static string CleanVersion(object v)
+        {
+            string s = v as string;
+            if (s == null || s.Length > 15 || !System.Text.RegularExpressions.Regex.IsMatch(s, "^[0-9]{1,5}(\\.[0-9]{1,5}){1,3}$")) return null;
+            return s;
+        }
+
+        public static string AgentVersion(SmartStatus s)
+        {
+            VersionBox b;
+            return s != null && versions.TryGetValue(s, out b) ? b.Version : null;
+        }
+
+        public static void SetAgentVersion(SmartStatus s, string version)
+        {
+            if (s == null) return;
+            versions.Remove(s);
+            string v = CleanVersion(version);
+            if (v != null) versions.Add(s, new VersionBox { Version = v });
+        }
+
+        // Missing or not a version (damaged or planted): null, and the rest of the status is used as it is.
+        public static string ReadAgentVersion(Dictionary<string, object> status)
+        {
+            if (status == null) return null;
+            foreach (KeyValuePair<string, object> kv in status)
+                if (string.Equals(kv.Key, AgentVersionKey, StringComparison.OrdinalIgnoreCase)) return CleanVersion(kv.Value);
+            return null;
+        }
 
         static readonly ConditionalWeakTable<SmartStatus, Box> table = new ConditionalWeakTable<SmartStatus, Box>();
 

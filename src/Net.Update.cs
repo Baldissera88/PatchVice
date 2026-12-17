@@ -794,20 +794,65 @@ namespace PatchVice
             return t.Length == 0 || t.EndsWith(":", StringComparison.Ordinal) ? p : t;
         }
 
-        // Starts a copy of this exe from the work folder as the helper. It closes PatchVice, installs and starts it again.
+        public const string AdminHelperPrefix = "PatchVice-updater-";
+
+        // The helper in the admin folder: PatchVice-updater-<32 hex>.exe.
+        public static bool IsAdminHelperName(string name)
+        {
+            return name != null && Regex.IsMatch(name, "^" + AdminHelperPrefix + "[0-9a-f]{32}\\.exe$", RegexOptions.IgnoreCase);
+        }
+
+        // Where the helper is copied to. Not elevated: the work folder in the user's profile, as before. Elevated (it inherits the rights
+        // of the window): the admin folder only, so nothing at the user's level can swap it or put a DLL next to it; null when that folder
+        // could not be made safe (then Windows Installer is started directly).
+        public static string HelperFolder(bool elevated, string workFolder, string adminFolder, bool adminFolderSafe)
+        {
+            if (!elevated) return workFolder;
+            return adminFolderSafe && !string.IsNullOrEmpty(adminFolder) ? adminFolder : null;
+        }
+
+        static System.Diagnostics.Process StartHelper(string file, string hash, string[] reopen)
+        {
+            string dir = Path.GetDirectoryName(file);
+            bool elevated = ShadowSafety.IsElevated();
+            string folder = HelperFolder(elevated, dir, ShadowSafety.AdminFolder, elevated && ShadowSafety.PrepareAdminFolder());
+            if (folder == null) throw new InvalidOperationException("No safe folder for the updater.");
+            string helper;
+            if (elevated)
+            {
+                // Earlier helpers that have ended go; one that runs cannot be deleted and stays.
+                try
+                {
+                    foreach (string f in Directory.GetFiles(folder))
+                        if (IsAdminHelperName(Path.GetFileName(f))) try { File.Delete(f); } catch (Exception) { }
+                }
+                catch (Exception) { }
+                helper = WinPath.Combine(folder, AdminHelperPrefix + Guid.NewGuid().ToString("N") + ".exe");
+            }
+            else helper = WinPath.Combine(folder, "PatchVice-updater.exe");
+            // The helper is a copy of the file that runs now (a copy of the window when it runs from one). It installs over the installed
+            // file, AppInfo.Location, and starts that one again, never the copy.
+            File.Copy(AppInfo.RunningLocation, helper, true);
+            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(helper, HelperArgs(file, hash, AppInfo.Location, System.Diagnostics.Process.GetCurrentProcess().Id, reopen));
+            psi.UseShellExecute = false;
+            psi.WorkingDirectory = elevated ? folder : dir;
+            // Held for reading only from the check until the helper has started: it cannot be swapped in between.
+            using (FileStream held = new FileStream(helper, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                string want = ShadowRules.HashFile(AppInfo.RunningLocation);
+                if (want == null || ShadowSafety.HashStream(held) != want) throw new InvalidOperationException("The updater copy was changed.");
+                return System.Diagnostics.Process.Start(psi);
+            }
+        }
+
+        // Starts a copy of this exe as the helper. It closes PatchVice, installs and starts it again.
         // Returns the helper, so that the caller can wait until its window is up.
         public static System.Diagnostics.Process Launch(string file, string hash, string[] reopen)
         {
             bool msi = file.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
-            string dir = Path.GetDirectoryName(file);
-            string helper = Path.Combine(dir, "PatchVice-updater.exe");
-            File.Copy(AppInfo.Location, helper, true);
-            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(helper, HelperArgs(file, hash, AppInfo.Location, System.Diagnostics.Process.GetCurrentProcess().Id, reopen));
-            psi.UseShellExecute = false;
-            psi.WorkingDirectory = dir;
             try
             {
-                return System.Diagnostics.Process.Start(psi);
+                return StartHelper(file, hash, reopen);
             }
             catch (Exception)
             {
@@ -907,10 +952,23 @@ namespace PatchVice
             ForgetExpected = delegate { Settings.Remove(Updates.ExpectedPref); };
         }
 
-        // Where Windows Installer writes its log.
+        // Where Windows Installer writes its log. msiexec runs elevated, so the log goes only to a folder that just administrators
+        // can change (%ProgramData%\PatchVice\Logs); a folder the user can write could hold a link that turns the log into an
+        // elevated write anywhere. Without such a folder there is no log file. Fixed per run, so the message names the same file.
+        string logPath;
+        bool logChosen;
         public string LogPath
         {
-            get { return Msi ? Path.Combine(Path.GetDirectoryName(File) ?? "", "install.log") : null; }
+            get
+            {
+                if (!Msi) return null;
+                if (!logChosen)
+                {
+                    logChosen = true;
+                    logPath = UpdateLogRules.Choose(ProgramDataAcl.Logs, ShadowSafety.IsAdminOnly(ProgramDataAcl.Logs), DateTime.Now);
+                }
+                return logPath;
+            }
         }
 
         public void Run(IUpdateProgress ui)
@@ -970,9 +1028,16 @@ namespace PatchVice
         }
 
         // The notifier that was asked to leave: started again from the installed file. It does nothing when one runs already.
+        // The notifier runs at the user's level. A helper that runs elevated (from a window run as administrator) leaves it to the MSI,
+        // which starts it with the token of each signed-in user (/restartnotices).
+        public static bool StartsNotices(bool msi, bool targetExists, bool elevated)
+        {
+            return msi && targetExists && !elevated;
+        }
+
         void StartNotices()
         {
-            if (!Msi || !System.IO.File.Exists(Target)) return;
+            if (!StartsNotices(Msi, System.IO.File.Exists(Target), ShadowSafety.IsElevated())) return;
             if (!SmartTasks.ForThisPc().Status().Notices) return;
             System.Diagnostics.ProcessStartInfo n = new System.Diagnostics.ProcessStartInfo(Target, "/notify");
             n.UseShellExecute = false;
@@ -1034,7 +1099,7 @@ namespace PatchVice
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
-                    "/i " + Updates.Quote(File) + " /qn /norestart /l*v " + Updates.Quote(log));
+                    "/i " + Updates.Quote(File) + " /qn /norestart" + (log != null ? " /l*v " + Updates.Quote(log) : ""));
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
                 psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
@@ -1070,6 +1135,22 @@ namespace PatchVice
                     }
                 }
             return "PatchVice could not replace " + Target + ": " + last.Message + "\r\n\r\nThe new version is in " + File + ". Copy it there yourself.";
+        }
+    }
+}
+
+namespace PatchVice
+{
+    using System;
+    using System.Globalization;
+
+    // Where the elevated msiexec of an update may write its log: only in an admin-only folder, else nowhere.
+    public static class UpdateLogRules
+    {
+        public static string Choose(string adminLogs, bool adminLogsSafe, DateTime now)
+        {
+            if (!adminLogsSafe || string.IsNullOrEmpty(adminLogs)) return null;
+            return WinPath.Combine(adminLogs, "PatchVice-update-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".log");
         }
     }
 }

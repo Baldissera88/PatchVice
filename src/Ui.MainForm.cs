@@ -94,6 +94,7 @@ namespace PatchVice
                 if (this.options.Paths.Length > 0) OpenPath(this.options.Paths[0]);
                 CheckUpgraded();
                 StartUpdateCheck();
+                StartAppWatch();
                 if (active != null && active.Id == PageIds.Home) active.RefreshPage();
                 BeginInvoke((MethodInvoker)delegate { FirstRun(); });
             };

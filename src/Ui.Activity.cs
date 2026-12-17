@@ -141,7 +141,9 @@ namespace PatchVice
 
         public bool IsOpen { get { return open; } }
 
-        Control notice;
+        Control notice, priority;
+        // True while the priority note shows: it takes the place of the other one.
+        public bool PriorityOn;
 
         // A small control at the right of the strip, such as the note that an update is out. Hidden while the panel is open.
         public void SetNotice(Control c)
@@ -151,13 +153,27 @@ namespace PatchVice
             PlaceNotice();
         }
 
+        // A note that goes before the other one (PatchVice was updated while this window runs: restart it).
+        public void SetPriorityNotice(Control c)
+        {
+            priority = c;
+            strip.Controls.Add(c);
+            PlaceNotice();
+        }
+
         public void PlaceNotice()
         {
-            if (notice == null) return;
-            notice.Visible = !open;
-            notice.Location = new Point(Math.Max(0, strip.Width - Dpi.S(46) - notice.Width), 0);
-            notice.Height = strip.Height - Strip.Lead - Dpi.S(6);
-            notice.Top = Strip.Lead + Dpi.S(3);
+            PlaceOne(notice, !PriorityOn);
+            PlaceOne(priority, PriorityOn);
+        }
+
+        void PlaceOne(Control c, bool wanted)
+        {
+            if (c == null) return;
+            c.Visible = !open && wanted;
+            c.Location = new Point(Math.Max(0, strip.Width - Dpi.S(46) - c.Width), 0);
+            c.Height = strip.Height - Strip.Lead - Dpi.S(6);
+            c.Top = Strip.Lead + Dpi.S(3);
         }
 
         public int OpenHeight { get { return strip.Height + logHeight; } }

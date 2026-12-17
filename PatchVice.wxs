@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="7373DF4A-54B7-42AF-931B-CF732DD62C48" Name="PatchVice" Language="1033"
-           Version="1.2.5" Manufacturer="Daniel L. Baldissera"
+  <Product Id="9394E078-1A29-45B3-BE6E-63B0664A3D4F" Name="PatchVice" Language="1033"
+           Version="1.2.6" Manufacturer="Daniel L. Baldissera"
            UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
     <!-- Upgrade over the same upgrade code. Windows Restart Manager is used for files in use (its setting is left at the default)
-         and nothing here forces a restart (no scheduled or forced reboot action, no reboot property). The agent and the notifier
-         run from copies, so they do not hold PatchVice.exe; see CHANGELOG 1.2.1, Updates while PatchVice runs. -->
+         and nothing here forces a restart (no scheduled or forced reboot action, no reboot property). The agent, the notifier and the app window
+         run from copies, so they do not hold PatchVice.exe; see CHANGELOG 1.2.1 and 1.2.6, Updates while PatchVice runs. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of PatchVice is already installed." />
     <Media Id="1" Cabinet="patchvice.cab" EmbedCab="yes" />
     <Property Id="NETFX4RELEASE">
@@ -26,7 +26,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="PatchVice">
           <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
-            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.5.0">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.2.6.0">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>

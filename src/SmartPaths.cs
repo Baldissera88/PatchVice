@@ -16,7 +16,8 @@ namespace PatchVice
             return Path.Combine(ProgramDataAcl.RootFor(programData), "Smart");
         }
 
-        public static string Root { get { return RootFor(Environment.GetEnvironmentVariable("ProgramData")); } }
+        // The known folder, not %ProgramData% (see ProgramDataAcl.Root).
+        public static string Root { get { return RootFor(null); } }
         public static string StateFile { get { return Path.Combine(Root, "state.json"); } }
         public static string StatusFile { get { return Path.Combine(Root, "status.json"); } }
         public static string TonightFile { get { return Path.Combine(Root, "tonight.json"); } }

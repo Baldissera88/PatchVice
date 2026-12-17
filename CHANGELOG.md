@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.5** (latest) | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
+| **1.2.6** (latest) | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
+| 1.2.5 | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
 | 1.2.4 | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | |
 | 1.2.3 | Fixes "Illegal characters in path" on every install and dry run on Windows | |
 | 1.2.2 | Installs over a 1.2.1 test build ("Another version of this product is already installed" before). A rebuild of the same version now upgrades in place too | |
@@ -16,6 +17,45 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.6
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{9394E078-1A29-45B3-BE6E-63B0664A3D4F}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Updates while PatchVice runs, the app window too
+
+- **The window runs from a copy.** On PCs where Restart Manager is off (the policy `DisableAutomaticApplicationShutdown`), Windows Installer cannot close an open PatchVice window during a silent Intune or MSI update: the installed file stayed locked and was replaced only at the next restart. The agent and the notifier already ran from copies; the window now does too. Started from the installed `PatchVice.exe` (under Program Files), the window copies it to `%LocalAppData%\PatchVice\Run\PatchVice-app-<version>.exe` (the user's own folder; the SHA-256 is checked against the installed file before and after the copy; a link is refused), starts the copy with the same arguments plus `/fromshadow "<installed path>"`, and ends at once. Any problem and PatchVice runs in place as before. The portable exe (not under Program Files), the command line modes and screenshot runs never make a copy. Copies of other versions that do not run are removed. The updater, the scheduled tasks, the shortcuts, **Open PatchVice**, the links to LogVice and the restart after Windows closed the program still point at the installed file.
+- **Second start.** PatchVice never had a single window: a second start opens a second window, and that is how it stays.
+- **A new version while the window is open.** The window looks at the installed file once a minute, as the notifier does (a new version counts when it has been the same for 30 seconds). It then says "PatchVice 1.2.7 is installed. Restart PatchVice to use it." in the strip at the bottom (and in the Activity panel) with a **Restart PatchVice** button, and Home says "Restart PatchVice to use 1.2.7". The button asks the usual questions about unsaved work and a task that still runs, closes the window and starts the installed file on the same page with the same file. The window never closes by itself. When the installed file is gone (PatchVice was uninstalled) it says "PatchVice was uninstalled. Close this window."
+- **The updater of the app** keeps its flow (close, install, start again) and starts the new installed file afterwards, never the old copy; the helper installs over `AppInfo.Location`, which is the installed file when the window runs from a copy.
+- **Uninstall.** The MSI's `/unregister` step also removes the copies of the agent in `%ProgramData%\PatchVice\Smart\Run` that do not run. A copy in a user's folder removes the other copies in its folder, and itself a moment after it ends, when it sees the installed file gone (the notifier and the window). A notifier also removes the copies of other versions in its folder when it starts.
+
+### New
+
+- **Home.** Under "Installed with the MSI", a small line says "Running from a copy so updates never wait for you to close PatchVice" (only when it does), and the version card shows "Restart PatchVice to use 1.2.7" with a button when a newer version was installed.
+- **Versions in `/smartstatus` and on the Smart updates page.** The agent writes its version to `status.json` (`AgentVersion`), the notifier to its choice file (`notifierVersion`); both are optional and read strictly (a value that is not a version is ignored, an older agent or notifier writes none). `/smartstatus` and a new "PatchVice on this PC" card show the installed, agent and notifier versions, with a warning when one still differs from the installed version more than 10 minutes after the install.
+- **`PatchVice.exe /version`** prints `PatchVice 1.2.6 (MSI, C:\Program Files\PatchVice)` (or `portable` and the folder) and exits with 0.
+
+### For administrators
+
+- The README and the test checklist (item 13 of Smart updates) describe the policy `DisableAutomaticApplicationShutdown` and how to test an update while the window, the tray and the agent run. Upgrading from 1.2.5 or older needs one close of the window for the first replacement.
+
+### Fixed (review of the copies)
+
+- A window run as administrator never runs from the user's folder. Its copy goes to `%ProgramData%\PatchVice\Smart\Run` (SYSTEM and Administrators only, owner Administrators, no link, checked before each start); when that folder cannot be made safe the window runs in place. Before, an elevated window ran `%LocalAppData%\PatchVice\Run\PatchVice-app-<version>.exe`, which a program at the user's level could swap or put a DLL next to.
+- A copy of the user's folder that is started as administrator does not run: it starts the installed `PatchVice.exe` instead and ends. A notifier that runs elevated stays in place and makes no copy in the user's folder.
+- Every copy (window, notifier, agent) is held open for reading only from its last hash check until its process has started, so it cannot be swapped in between.
+- The updater helper of a window run as administrator is copied to the admin folder (`PatchVice-updater-<id>.exe`) and held until it has started, not to the user's update folder; an elevated helper no longer starts the notifier (the MSI starts it with each user's own token). `/unregister` removes the window and updater copies there too.
+- `/fromshadow` is checked: the path must be under Program Files and, when the MSI wrote `InstallDir`, be the installed `PatchVice.exe`. Any other path is ignored and the registry is used, so a copy started with a made-up origin cannot point the updater, the tasks, **Run as administrator** or **Open PatchVice** at another file.
+- Program Files and ProgramData are read from the known folders of Windows (HKLM), no longer from `%ProgramFiles%` and `%ProgramData%`, which a user can set in `HKCU\Environment` for the user's elevated processes too.
+- The self-delete of a copy after an uninstall runs `cmd /d /v:off` (no AutoRun command from the registry), starts `ping` by its full path from `System32`, and quotes the whole command, so a user folder such as `C:\Users\Jens & Co` is removed and nothing else runs. A copy run as administrator removes itself from the admin folder.
+- The in-app update writes the Windows Installer log only to `%ProgramData%\PatchVice\Logs`, a folder only administrators can change. Before, the elevated installer wrote it to the user's own update folder, where a planted link could redirect the write.
 
 ## PatchVice 1.2.5
 
@@ -274,13 +314,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.5 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.6 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {7373DF4A-54B7-42AF-931B-CF732DD62C48} /qn` |
+| Uninstall command | `msiexec /x {9394E078-1A29-45B3-BE6E-63B0664A3D4F} /qn` |
+| Product code (1.2.6) | `{9394E078-1A29-45B3-BE6E-63B0664A3D4F}` |
 | Product code (1.2.5) | `{7373DF4A-54B7-42AF-931B-CF732DD62C48}` |
 | Product code (1.2.4) | `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` |
 | Product code (1.2.3) | `{DD9307E4-B238-4372-9F25-B284C48D3E3E}` |
@@ -291,4 +332,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.5 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.6 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

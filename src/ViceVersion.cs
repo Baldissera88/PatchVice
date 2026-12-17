@@ -23,7 +23,11 @@ namespace PatchVice
         // The person turned "Check for updates when the app opens" off, and nothing was checked by hand.
         OffInSettings,
         // The device may not check now (screenshot, Windows PE, setup, task sequence, SYSTEM).
-        Blocked
+        Blocked,
+        // A newer version was installed while this window runs from a copy: restart to use it.
+        RestartNeeded,
+        // The installed file is gone: this window can only be closed.
+        Uninstalled
     }
 
     public enum VersionInstallKind
@@ -53,6 +57,11 @@ namespace PatchVice
         // True when the Update button can start the update (the files are known, or can be looked up again).
         public bool CanUpdate = true;
         public DateTime? LastTriedUtc;
+        // The window runs from a copy of the program file, so that an update never waits for it to close.
+        public bool RunningFromCopy;
+        // The version that is installed now, when it is newer than the one running (the window runs from a copy). Else empty.
+        public string RestartTo = "";
+        public bool Uninstalled;
     }
 
     // What the card shows: all its words, ready.
@@ -68,6 +77,8 @@ namespace PatchVice
         public string BlockedReason = "";
         public bool CanUpdate;
         public DateTime? LastTriedUtc;
+        public bool RunningFromCopy;
+        public string RestartTo = "";
 
         public static VersionStatus Build(VersionFacts f)
         {
@@ -79,6 +90,10 @@ namespace PatchVice
             s.LastTriedUtc = f.LastTriedUtc;
             s.Latest = f.Latest ?? "";
             s.CanUpdate = f.CanUpdate;
+            s.RunningFromCopy = f.RunningFromCopy;
+            s.RestartTo = f.RestartTo ?? "";
+            if (f.Uninstalled) { s.Kind = VersionKind.Uninstalled; return s; }
+            if (s.RestartTo.Length > 0) { s.Kind = VersionKind.RestartNeeded; return s; }
             if (f.PolicyOff) { s.Kind = VersionKind.OffByPolicy; return s; }
             if (!string.IsNullOrEmpty(f.BlockedReason)) { s.Kind = VersionKind.Blocked; s.BlockedReason = f.BlockedReason; return s; }
             if (f.Checking) { s.Kind = VersionKind.Checking; return s; }
@@ -107,6 +122,12 @@ namespace PatchVice
                 if (InstallKind == VersionInstallKind.Msi) return "Installed with the MSI" + (Folder.Length > 0 ? " in " + Folder : "");
                 return "Portable" + (Folder.Length > 0 ? ", running from " + Folder : "");
             }
+        }
+
+        // A small line under the install text, only when the window runs from a copy.
+        public string CopyText
+        {
+            get { return RunningFromCopy ? "Running from a copy so updates never wait for you to close " + AppName : ""; }
         }
 
         // "Last checked for updates: today at 08:59"
@@ -139,6 +160,8 @@ namespace PatchVice
                     case VersionKind.OffInSettings: return "Checking for updates when " + AppName + " opens is turned off in Settings";
                     case VersionKind.Blocked: return string.IsNullOrEmpty(BlockedReason) ? "Update check is not available now" : BlockedReason;
                     case VersionKind.Checking: return "Checking for updates\u2026";
+                    case VersionKind.RestartNeeded: return "Restart " + AppName + " to use " + RestartTo;
+                    case VersionKind.Uninstalled: return AppName + " was uninstalled. Close this window.";
                     default: return "Not checked yet";
                 }
             }
@@ -151,6 +174,7 @@ namespace PatchVice
             {
                 switch (Kind)
                 {
+                    case VersionKind.RestartNeeded: return "Restart " + AppName;
                     case VersionKind.Available: return CanUpdate ? "Update" : "Release page";
                     case VersionKind.CouldNotCheck: return "Try again";
                     case VersionKind.OffInSettings: return "Check now";
@@ -163,7 +187,7 @@ namespace PatchVice
         // One text for a screen reader.
         public string Spoken(DateTime nowLocal)
         {
-            string s = Title + ". " + InstallText + ". " + (Kind == VersionKind.OffByPolicy ? "" : LastCheckedText(nowLocal) + ". ") + StatusText + ".";
+            string s = Title + ". " + InstallText + ". " + (CopyText.Length > 0 ? CopyText + ". " : "") + (Kind == VersionKind.OffByPolicy || Kind == VersionKind.RestartNeeded || Kind == VersionKind.Uninstalled ? "" : LastCheckedText(nowLocal) + ". ") + StatusText + ".";
             if (Kind == VersionKind.Available && Notes.Length > 0) s += " Release notes: " + Notes.Replace("\n", " ");
             return s;
         }

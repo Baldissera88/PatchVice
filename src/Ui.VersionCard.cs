@@ -22,6 +22,13 @@ namespace PatchVice
         // Set by the window: Try again / Check now, and Update.
         public static Action CheckNow;
         public static Action UpdateNow;
+        // Restart PatchVice to use the version that was installed while this window runs from a copy.
+        public static Action RestartNow;
+
+        // The window runs from a copy; the installed version when it is newer (the window shows the restart); the installed file is gone.
+        public static bool FromCopy;
+        public static string RestartTo = "";
+        public static bool Uninstalled;
 
         // A made-up state for a screenshot (--select version-available and the like).
         public static VersionStatus Demo;
@@ -122,6 +129,9 @@ namespace PatchVice
             try { folder = Path.GetDirectoryName(AppInfo.Location) ?? ""; }
             catch (Exception) { }
             f.Folder = folder;
+            f.RunningFromCopy = FromCopy;
+            f.RestartTo = RestartTo ?? "";
+            f.Uninstalled = Uninstalled;
             f.InstallKind = VersionInstall.Detect(Updates.RegisteredInstallDir, folder,
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
             f.PolicyOff = Updates.BlockedByPolicy;
@@ -225,10 +235,11 @@ namespace PatchVice
             if (bt != null)
             {
                 button.Text = bt;
-                button.Primary = st.Kind == VersionKind.Available;
+                button.Primary = st.Kind == VersionKind.Available || st.Kind == VersionKind.RestartNeeded;
                 button.Outline = !button.Primary;
                 button.Glyph = st.Kind == VersionKind.Available ? Glyph.Download : Glyph.Reload;
                 button.AccessibleName = st.Kind == VersionKind.Available ? "Update " + st.AppName + " to " + st.Latest
+                    : st.Kind == VersionKind.RestartNeeded ? "Restart " + st.AppName + " to use " + st.RestartTo
                     : st.Kind == VersionKind.CouldNotCheck ? "Try again to check for updates" : "Check for updates now";
                 button.AutoWidth();
             }
@@ -247,7 +258,7 @@ namespace PatchVice
         void Pressed()
         {
             if (VersionGlue.Demo != null) return;
-            Action go = st.Kind == VersionKind.Available ? VersionGlue.UpdateNow : VersionGlue.CheckNow;
+            Action go = st.Kind == VersionKind.RestartNeeded ? VersionGlue.RestartNow : st.Kind == VersionKind.Available ? VersionGlue.UpdateNow : VersionGlue.CheckNow;
             if (go != null) Safe.Run(delegate { go(); });
         }
 
@@ -271,7 +282,7 @@ namespace PatchVice
 
         int HeadH
         {
-            get { return Math.Max(Dpi.S(48), Fonts.Title.Height + Dpi.S(4) + Fonts.Ui.Height * 2 + Dpi.S(4)); }
+            get { return Math.Max(Dpi.S(48), Fonts.Title.Height + Dpi.S(4) + Fonts.Ui.Height * 2 + (st.CopyText.Length > 0 ? Fonts.Small.Height : 0) + Dpi.S(4)); }
         }
 
         int NotesH(int width)
@@ -310,6 +321,8 @@ namespace PatchVice
             {
                 case VersionKind.UpToDate: return theme.OkFg;
                 case VersionKind.Available: return theme.Accent;
+                case VersionKind.RestartNeeded: return theme.Accent;
+                case VersionKind.Uninstalled: return theme.WarnFg;
                 case VersionKind.CouldNotCheck: return theme.WarnFg;
                 default: return theme.Text2;
             }
@@ -321,6 +334,8 @@ namespace PatchVice
             {
                 case VersionKind.UpToDate: return Glyph.Check;
                 case VersionKind.Available: return Glyph.Download;
+                case VersionKind.RestartNeeded: return Glyph.Reload;
+                case VersionKind.Uninstalled: return Glyph.Warning;
                 case VersionKind.CouldNotCheck: return Glyph.Warning;
                 case VersionKind.OffByPolicy: return Glyph.Shield;
                 default: return Glyph.Info;
@@ -341,7 +356,12 @@ namespace PatchVice
             int ly = y + Fonts.Title.Height + Dpi.S(2);
             Draw.Text(g, st.InstallText, Fonts.Ui, new Rectangle(tx, ly, tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
             ly += Fonts.Ui.Height;
-            if (st.Kind != VersionKind.OffByPolicy)
+            if (st.CopyText.Length > 0)
+            {
+                Draw.Text(g, st.CopyText, Fonts.Small, new Rectangle(tx, ly, tw, Fonts.Small.Height + 2), theme.Text3, Draw.Line);
+                ly += Fonts.Small.Height;
+            }
+            if (st.Kind != VersionKind.OffByPolicy && st.Kind != VersionKind.RestartNeeded && st.Kind != VersionKind.Uninstalled)
                 Draw.Text(g, st.LastCheckedText(DateTime.Now), Fonts.Ui, new Rectangle(tx, ly, tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
             int top = y + HeadH + Dpi.S(14);
             using (Pen p = new Pen(theme.Divider)) g.DrawLine(p, x, top - Dpi.S(8), Width - x, top - Dpi.S(8));

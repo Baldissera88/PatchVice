@@ -43,13 +43,7 @@ namespace PatchVice
 
         public static SmartTasks ForThisPc()
         {
-            List<string> pf = new List<string>();
-            foreach (string v in new string[] { "ProgramFiles", "ProgramW6432", "ProgramFiles(x86)" })
-            {
-                string p = Environment.GetEnvironmentVariable(v);
-                if (!string.IsNullOrEmpty(p) && !pf.Contains(p)) pf.Add(p);
-            }
-            SmartTasks t = new SmartTasks(new PatchProcess(), delegate { return AppInfo.Location; }, pf.ToArray(), SmartPaths.Root,
+            SmartTasks t = new SmartTasks(new PatchProcess(), delegate { return AppInfo.Location; }, AppShadow.ProgramFilesFolders(), SmartPaths.Root,
                 delegate (string s) { return PatchProcessRules.ResolveSystemTool(s); }, null);
             t.Prepare = delegate { SmartPaths.Ensure(); };
             return t;

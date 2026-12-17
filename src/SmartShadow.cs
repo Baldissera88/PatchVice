@@ -8,7 +8,7 @@ namespace PatchVice
     using System.Text;
     using System.Text.RegularExpressions;
 
-    public enum ShadowKind { Agent, Notify }
+    public enum ShadowKind { Agent, Notify, App }
 
     // Shadow copies of PatchVice.exe. The agent (SYSTEM) and the notifier (tray, all day) run from a copy, so that an update
     // (MSI by hand, Intune, the updater of the app) can replace the installed PatchVice.exe while they run.
@@ -20,7 +20,8 @@ namespace PatchVice
 
         public static string Prefix(ShadowKind kind)
         {
-            return kind == ShadowKind.Agent ? "PatchVice-agent-" : "PatchVice-notify-";
+            if (kind == ShadowKind.Agent) return "PatchVice-agent-";
+            return kind == ShadowKind.Notify ? "PatchVice-notify-" : "PatchVice-app-";
         }
 
         // A version that is safe in a file name (digits, letters, dots), else null.
@@ -47,12 +48,12 @@ namespace PatchVice
             return SafeVersion(middle) != null;
         }
 
-        // True when the file is one of the shadow copies (of either kind): by its name.
+        // True when the file is one of the shadow copies (of any kind): by its name.
         public static bool IsRunningCopy(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;
             string name = Path.GetFileName(path);
-            return IsCopyName(ShadowKind.Agent, name) || IsCopyName(ShadowKind.Notify, name);
+            return IsCopyName(ShadowKind.Agent, name) || IsCopyName(ShadowKind.Notify, name) || IsCopyName(ShadowKind.App, name);
         }
 
         public static bool IsLeftover(ShadowKind kind, string fileName)
@@ -88,6 +89,27 @@ namespace PatchVice
                 return Path.GetFullPath(c);
             }
             catch (Exception) { return null; }
+        }
+
+        // TrustedOrigin, and the path must be under Program Files and, when the MSI wrote its InstallDir, be the PatchVice.exe there.
+        // A copy can be started by anyone with any command line: a claim that fails this is ignored.
+        public static string ValidOrigin(string runningPath, string claimed, string[] programFiles, string registryExe)
+        {
+            string c = TrustedOrigin(runningPath, claimed);
+            if (c == null || !SmartTasks.IsSafeExePath(c, programFiles)) return null;
+            if (!string.IsNullOrEmpty(registryExe))
+            {
+                try { if (!string.Equals(c, Path.GetFullPath(registryExe.Trim()), StringComparison.OrdinalIgnoreCase)) return null; }
+                catch (Exception) { return null; }
+            }
+            return c;
+        }
+
+        // The installed exe of a copy: a valid claim, else the one of the registry. Null for a process that is not a copy.
+        public static string ResolveOrigin(string runningPath, string claimed, string[] programFiles, string registryExe)
+        {
+            if (!IsRunningCopy(runningPath)) return null;
+            return NotifyOrigin.Resolve(ValidOrigin(runningPath, claimed, programFiles, registryExe), registryExe);
         }
 
         public static string Hex(byte[] hash)
@@ -177,13 +199,19 @@ namespace PatchVice
         }
     }
 
-    // The files on disk. The owner rule: SYSTEM, Administrators, TrustedInstaller or the user who runs this are fine.
-    public sealed class RealShadowFs : IShadowFs
+    // The files on disk. The owner rule: SYSTEM, Administrators, TrustedInstaller or the user who runs this are fine. For the admin
+    // folder (adminOnly) the user who runs this is not enough, the folder must be one that only administrators can change, and each
+    // copy gets the Administrators group as its owner.
+    public sealed class RealShadowFs : IShadowFs, IShadowHold
     {
         readonly string me;
+        readonly bool adminOnly;
 
-        public RealShadowFs()
+        public RealShadowFs() : this(false) { }
+
+        public RealShadowFs(bool adminOnly)
         {
+            this.adminOnly = adminOnly;
             string sid = null;
             try { using (System.Security.Principal.WindowsIdentity id = System.Security.Principal.WindowsIdentity.GetCurrent()) sid = id.User == null ? null : id.User.Value; }
             catch (Exception) { }
@@ -196,9 +224,21 @@ namespace PatchVice
             {
                 Directory.CreateDirectory(dir);
                 if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return false;
+                if (adminOnly) return ShadowSafety.IsAdminOnly(dir);
                 return OwnerTrusted(dir);
             }
             catch (Exception) { return false; }
+        }
+
+        // Read access, and others may only read: nobody can write, rename or delete the file while this is open.
+        public Stream Hold(string file)
+        {
+            try
+            {
+                if (!OwnerTrusted(file)) return null;
+                return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            }
+            catch (Exception) { return null; }
         }
 
         public bool Exists(string file) { return File.Exists(file); }
@@ -225,9 +265,17 @@ namespace PatchVice
             try
             {
                 File.Move(temp, target);
-                return true;
             }
             catch (Exception) { return false; }
+            if (adminOnly && ShadowSafety.IsWindows)
+                try
+                {
+                    System.Security.AccessControl.FileSecurity o = new System.Security.AccessControl.FileSecurity();
+                    o.SetOwner(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null));
+                    File.SetAccessControl(target, o);
+                }
+                catch (Exception) { }
+            return true;
         }
 
         public bool Delete(string file)
@@ -250,8 +298,12 @@ namespace PatchVice
 
         public bool OwnerTrusted(string path)
         {
+            // A link (symbolic link or junction) is never trusted, on any system.
+            try { if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return false; }
+            catch (Exception) { return false; }
             // Owners are read on Windows only; elsewhere there is nothing to check.
             if (Path.DirectorySeparatorChar != '\\') return true;
+            if (adminOnly) return ShadowSafety.IsAdminOwner(SmartPaths.OwnerOf(path));
             return ProgramDataAcl.IsTrustedOwner(SmartPaths.OwnerOf(path), me);
         }
     }
@@ -288,7 +340,7 @@ namespace PatchVice
                 if (!SmartTasks.IsSafeExePath(installedExe, programFiles)) return false;
                 string copy = ShadowCopier.Prepare(fs, installedExe, folder, ShadowKind.Agent, version);
                 if (copy == null) return false;
-                if (!start(copy, CopyArguments(args, installedExe))) return false;
+                if (!ShadowStart.Verified(fs, copy, installedExe, CopyArguments(args, installedExe), start)) return false;
                 copyPath = copy;
                 return true;
             }
@@ -301,14 +353,8 @@ namespace PatchVice
             copyPath = null;
             try
             {
-                SmartPaths.Ensure();
-                List<string> pf = new List<string>();
-                foreach (string v in new string[] { "ProgramFiles", "ProgramW6432", "ProgramFiles(x86)" })
-                {
-                    string p = Environment.GetEnvironmentVariable(v);
-                    if (!string.IsNullOrEmpty(p) && !pf.Contains(p)) pf.Add(p);
-                }
-                return TryRelaunch(new RealShadowFs(), args, AppInfo.RunningLocation, pf.ToArray(), SmartPaths.RunFolder, AppInfo.Version,
+                if (!ShadowSafety.PrepareAdminFolder()) return false;
+                return TryRelaunch(new RealShadowFs(true), args, AppInfo.RunningLocation, AppShadow.ProgramFilesFolders(), SmartPaths.RunFolder, AppInfo.Version,
                     delegate (string exe, string arguments)
                     {
                         ProcessStartInfo psi = new ProcessStartInfo(exe, arguments);

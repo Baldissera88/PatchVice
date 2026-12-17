@@ -20,6 +20,7 @@ namespace PatchVice
         readonly SmartListCard recent = new SmartListCard("Installed recently");
         readonly SmartListCard health = new SmartListCard("Health check");
         readonly SmartListCard tools = new SmartListCard("Other update tools on this PC");
+        readonly SmartListCard versions = new SmartListCard("PatchVice on this PC");
         readonly SectionTitle settingsTitle = new SectionTitle("Settings");
         readonly SmartNoticePreview preview = new SmartNoticePreview();
         readonly ActionCard actions = new ActionCard("Actions");
@@ -88,6 +89,7 @@ namespace PatchVice
             health.Empty = "No problems found after the last updates.";
             tools.Empty = "No other update tools found.";
             tools.Visible = false;
+            versions.Empty = "";
 
             rowEnabled = Row(Glyph.Live, "Smart updates", "On installs drivers, firmware and BIOS in the background. Report only checks and plans but installs nothing and never restarts the PC.", modeSeg);
             rowRing = Row(Glyph.Pin, "Ring", "How long to wait after the vendor's release. Pilot: no wait. Early: days to weeks. Broad: the longest.", ring);
@@ -129,6 +131,7 @@ namespace PatchVice
             col.Add(waits);
             col.Add(recent);
             col.Add(tools);
+            col.Add(versions);
             col.Add(health);
             col.Add(settingsTitle);
             col.Add(rowEnabled);
@@ -213,6 +216,7 @@ namespace PatchVice
         public SmartListCard RecentCard { get { return recent; } }
         public SmartListCard HealthCard { get { return health; } }
         public SmartListCard ToolsCard { get { return tools; } }
+        public SmartListCard VersionsCard { get { return versions; } }
         public StatusCard HeaderCard { get { return status; } }
         public FlatButton ReleaseHoldsButton { get { return releaseHolds; } }
         public List<string> HeldUpdates { get { return heldNames; } }
@@ -263,6 +267,9 @@ namespace PatchVice
                 List<SmartRow> toolRows = ToolRows();
                 tools.SetRows(toolRows);
                 tools.Visible = toolRows.Count > 0;
+                List<SmartRow> versionRows = VersionRows(now);
+                versions.SetRows(versionRows);
+                versions.Visible = versionRows.Count > 0;
                 heldNames = HeldNow();
                 releaseHolds.Visible = Wiring.IsAdmin && heldNames.Count > 0;
                 if (smart == null) health.Empty = "No check yet.";
@@ -355,6 +362,24 @@ namespace PatchVice
                 r.Chip = SmartConflicts.Label(c.Source);
                 r.ChipTone = Chips.Warn;
                 r.Secondary = "What to change: " + (c.Fix ?? "") + "  Found: " + (c.Evidence ?? "");
+                rows.Add(r);
+            }
+            return rows;
+        }
+
+        // The installed version, the agent and the notifiers as they last reported. A part on another version than the installed one for
+        // more than 10 minutes gets a warning chip. Not in a demo.
+        List<SmartRow> VersionRows(DateTime now)
+        {
+            List<SmartRow> rows = new List<SmartRow>();
+            if (Demo) return rows;
+            foreach (SmartVersionRow v in SmartVersionRules.Rows(SmartVersionRules.ReadHere(smart), now))
+            {
+                SmartRow r = new SmartRow();
+                r.Primary = v.Name;
+                r.Right = v.Version;
+                r.Secondary = v.Detail;
+                if (v.Warn) { r.Chip = "Not the installed version"; r.ChipTone = Chips.Warn; }
                 rows.Add(r);
             }
             return rows;

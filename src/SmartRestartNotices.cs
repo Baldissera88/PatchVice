@@ -68,13 +68,7 @@ namespace PatchVice
 
         public static int RunHere(Action<string> say)
         {
-            List<string> pf = new List<string>();
-            foreach (string v in new string[] { "ProgramFiles", "ProgramW6432", "ProgramFiles(x86)" })
-            {
-                string p = Environment.GetEnvironmentVariable(v);
-                if (!string.IsNullOrEmpty(p) && !pf.Contains(p)) pf.Add(p);
-            }
-            return Run(new WindowsSessions(), delegate { return SmartTasks.ForThisPc().Status().Notices; }, AppInfo.Location, pf.ToArray(), say, TimeoutMs);
+            return Run(new WindowsSessions(), delegate { return SmartTasks.ForThisPc().Status().Notices; }, AppInfo.Location, AppShadow.ProgramFilesFolders(), say, TimeoutMs);
         }
     }
 

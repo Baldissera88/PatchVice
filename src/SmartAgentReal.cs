@@ -290,6 +290,9 @@ namespace PatchVice
                 case CliMode.Unregister:
                     {
                         if (!Wiring.IsAdmin) { say("Removing the tasks needs administrator rights."); return PatchCli.ExitFailed; }
+                        // The uninstall of the MSI runs this: the copies of the agent go too (one that runs stays, it is not in the way).
+                        try { ShadowCleanup.RemoveAdminCopies(new RealShadowFs(true), SmartPaths.RunFolder); }
+                        catch (Exception) { }
                         string err = SmartTasks.ForThisPc().Unregister();
                         if (err != null) { say(err); return PatchCli.ExitFailed; }
                         say("The Smart updates tasks are removed.");
@@ -301,6 +304,7 @@ namespace PatchVice
                         say(SmartStatusWriter.Describe(s, SmartSettingsReader.Read().Schedule));
                         SmartTaskStatus t = SmartTasks.ForThisPc().Status();
                         say("Tasks: agent " + (t.Agent ? "registered" : "not registered") + ", notices " + (t.Notices ? "registered" : "not registered") + ".");
+                        foreach (string line in SmartVersionRules.Lines(SmartVersionRules.ReadHere(s), DateTime.Now)) say(line);
                         return PatchCli.ExitOk;
                     }
                 case CliMode.RestartNotices:

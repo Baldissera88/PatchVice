@@ -16,7 +16,9 @@ namespace PatchVice
             return Path.Combine(programData, "PatchVice");
         }
 
-        public static string Root { get { return RootFor(Environment.GetEnvironmentVariable("ProgramData")); } }
+        // The known folder (from HKLM), never the variable %ProgramData%: a user can set that variable in HKCU\Environment, and an
+        // elevated process of that user would then use a folder the user controls.
+        public static string Root { get { return RootFor(null); } }
         public static string Cache { get { return Path.Combine(Root, "Cache"); } }
         public static string Downloads { get { return Path.Combine(Root, "Downloads"); } }
         public static string Logs { get { return Path.Combine(Root, "Logs"); } }
@@ -40,7 +42,7 @@ namespace PatchVice
             catch (Exception) { return false; }
         }
 
-        const string TrustedInstallerSid = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
+        public const string TrustedInstallerSid = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
 
         // An owner that a user cannot be: SYSTEM, Administrators, TrustedInstaller, or the administrator who runs PatchVice now.
         // A folder owned by anyone else was made by a user (anyone can make a folder in ProgramData), who could change its access

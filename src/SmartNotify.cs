@@ -53,6 +53,7 @@ namespace PatchVice
                 string n = Json.Get(d, "notice") as string;
                 try { if (n != null) s.Notice = (NoticeLevel)Enum.Parse(typeof(NoticeLevel), n, true); } catch (ArgumentException) { }
                 SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
+                SmartStatusExtra.SetAgentVersion(s, SmartStatusExtra.ReadAgentVersion(d));
                 return s;
             }
             catch (Exception) { return null; }
@@ -88,16 +89,20 @@ namespace PatchVice
             string running = AppInfo.RunningLocation;
             bool isCopy = ShadowRules.IsRunningCopy(running);
             string origin = null;
+            bool elevated = ShadowSafety.IsElevated();
             if (isCopy)
             {
+                // A copy in the user's folder never runs as administrator or SYSTEM.
+                if (ShadowSafety.IsMisplacedElevatedCopy(elevated, running, ShadowSafety.AdminFolder)) return 0;
                 // A copy that Windows started again after an update has no /fromshadow: the registry says where PatchVice is installed.
-                origin = NotifyOrigin.Resolve(ShadowRules.TrustedOrigin(running, a.Origin), NotifyProbe.InstalledFromRegistry());
+                origin = ShadowRules.ResolveOrigin(running, a.Origin, AppShadow.ProgramFilesFolders(), NotifyProbe.InstalledFromRegistry());
                 if (origin != null) AppInfo.OriginOverride = origin;
             }
             else
             {
                 if (!a.Handoff && NotifyMutexGate.IsRunning()) return 0;
-                if (NotifyShadow.TryStartHere(running, a.Handoff)) return 0;
+                // Elevated (an administrator started /notify by hand, or an elevated updater): in place, no copy in the user's folder.
+                if (ShadowSafety.NotifierMayCopy(elevated) && NotifyShadow.TryStartHere(running, a.Handoff)) return 0;
             }
             bool created;
             using (Mutex mutex = new Mutex(false, MutexName, out created))
@@ -144,6 +149,10 @@ namespace PatchVice
             try { endSession.Open(); } catch (Exception) { }
             try { RestartRegistration.RegisterNotifier(RestartRegistration.Real); } catch (Exception) { }
             NotifyWatch watch = origin == null ? null : new NotifyWatch(NotifyProbe.VersionOf(running));
+            // From a copy: the copies of other versions (the notifier's and the window's) in this folder go; one that runs stays.
+            if (origin != null)
+                try { ShadowCleanup.CleanOtherVersions(new RealShadowFs(), NotifyShadow.Folder, AppInfo.Version); }
+                catch (Exception) { }
             string sid = SmartChoiceFile.OwnSid();
             if (!SmartChoiceFile.ValidSid(sid)) return 2;
             WindowsPresenceProbes probes = new WindowsPresenceProbes();
@@ -260,7 +269,12 @@ namespace PatchVice
         static bool WatchInstalled(NotifyWatch watch, string origin)
         {
             WatchAction a = watch.Check(DateTime.Now, NotifyProbe.Read(origin));
-            if (a == WatchAction.Exit) return true;
+            if (a == WatchAction.Exit)
+            {
+                // PatchVice was removed: the copies in the user's folder are not needed any more.
+                ShadowCleanup.AfterUninstallHere();
+                return true;
+            }
             if (a == WatchAction.Handoff) return NotifyShadow.StartInstalled(origin);
             return false;
         }

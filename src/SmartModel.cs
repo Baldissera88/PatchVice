@@ -224,6 +224,8 @@ namespace PatchVice
         public DateTime? NoticePendingSince;
         public int NoticesSeen;
         public DateTime? FirstNoticeSeenAt;
+        // 1.2.6: the version of PatchVice that runs the notifier (optional; null from an older notifier or a value that is not a version).
+        public string NotifierVersion;
     }
 
     // Read by /notify and the Smart updates page.

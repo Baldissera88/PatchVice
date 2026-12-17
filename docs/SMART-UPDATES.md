@@ -97,7 +97,7 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 | Smart updates page | the app | What waits and why, with dates; next restart window; health check; Run now |
 | Fleet → Smart updates | the app, Graph | The status of every PC from an Intune remediation that only reports |
 
-Both `/agent` and `/notify` run from a copy of PatchVice.exe (`%ProgramData%\PatchVice\Smart\Run\PatchVice-agent-<version>.exe`, `%LocalAppData%\PatchVice\Run\PatchVice-notify-<version>.exe`), so an update can replace the installed file while they run. The copy is checked against the installed file's SHA-256 before it starts; if it cannot be made, PatchVice runs in place. The notifier follows an update by itself, and the MSI starts it for signed-in users (`/restartnotices`). See Updates while PatchVice runs in the CHANGELOG (1.2.1).
+From 1.2.6 the app window runs from a copy too (`%LocalAppData%\PatchVice\Run\PatchVice-app-<version>.exe`). Both `/agent` and `/notify` run from a copy of PatchVice.exe (`%ProgramData%\PatchVice\Smart\Run\PatchVice-agent-<version>.exe`, `%LocalAppData%\PatchVice\Run\PatchVice-notify-<version>.exe`), so an update can replace the installed file while they run. The copy is checked against the installed file's SHA-256 before it starts; if it cannot be made, PatchVice runs in place. The notifier follows an update by itself, and the MSI starts it for signed-in users (`/restartnotices`). See Updates while PatchVice runs in the CHANGELOG (1.2.1).
 
 Nothing runs unless policy `SmartUpdates` is on (or the local setting on the Smart updates page, when no Smart updates policy is set). The MSI makes the tasks when installed with `SMARTUPDATES=1`.
 

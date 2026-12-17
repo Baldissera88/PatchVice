@@ -27,7 +27,7 @@ namespace PatchVice
             }
         }
 
-        // Set when this process runs from a shadow copy (PatchVice-agent-*.exe, PatchVice-notify-*.exe): the installed PatchVice.exe
+        // Set when this process runs from a shadow copy (PatchVice-agent-*.exe, PatchVice-notify-*.exe, PatchVice-app-*.exe): the installed PatchVice.exe
         // that the copy was made from. Location then names the installed file, which is what the scheduled tasks and the page must use.
         public static string OriginOverride;
 

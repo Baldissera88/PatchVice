@@ -387,9 +387,8 @@ namespace PatchVice
             {
                 string copy = ShadowCopier.Prepare(fs, installedExe, folder, ShadowKind.Notify, version);
                 if (copy == null) return false;
-                // The hash is checked again right before the start: the folder is the user's own.
-                if (fs.Hash(copy) != fs.Hash(installedExe)) return false;
-                return start(copy, NotifyArgs.CopyArguments(installedExe, handoff));
+                // The folder is the user's own: the copy is held and its hash checked again right before the start.
+                return ShadowStart.Verified(fs, copy, installedExe, NotifyArgs.CopyArguments(installedExe, handoff), start);
             }
             catch (Exception) { return false; }
         }

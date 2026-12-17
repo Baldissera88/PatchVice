@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices" };
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version" };
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)
@@ -45,6 +45,7 @@ namespace PatchVice
             Reopen();
             CliDeps deps = Wiring.NewCliDeps();
             deps.Smart = delegate (CliMode m) { return SmartCli.Run(m, Say); };
+            deps.VersionLine = AppVersionLine.Here;
             CliArgs parsed = PatchCli.Parse(args);
             if (parsed.Error == null && parsed.Mode == CliMode.Install && !Wiring.IsAdmin)
             {
@@ -60,7 +61,7 @@ namespace PatchVice
             if (parsed.Error == null && parsed.Mode == CliMode.Agent)
             {
                 // From the installed file, the agent runs from a copy, so that an update can replace PatchVice.exe while a cycle runs.
-                if (parsed.FromShadow) AppInfo.OriginOverride = ShadowRules.TrustedOrigin(AppInfo.RunningLocation, parsed.ShadowOrigin);
+                if (parsed.FromShadow) AppInfo.OriginOverride = ShadowRules.ResolveOrigin(AppInfo.RunningLocation, parsed.ShadowOrigin, AppShadow.ProgramFilesFolders(), NotifyProbe.InstalledFromRegistry());
                 else if (Wiring.IsAdmin)
                 {
                     int shadowCode;

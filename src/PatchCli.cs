@@ -41,7 +41,7 @@ namespace PatchVice
     //   "warnings": [ "..." ]
     // }
     // "updates" holds the findings that match /kind and /severity, Available ones first.
-    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices }
+    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices, Version }
 
     public enum CliSeverity { All, Recommended, Critical }
 
@@ -96,6 +96,8 @@ namespace PatchVice
         public Func<DateTime> Now;
         // Smart updates: /agent, /register, /unregister, /smartstatus. Returns the exit code.
         public Func<CliMode, int> Smart;
+        // /version: "PatchVice 1.2.6 (MSI, C:\Program Files\PatchVice)".
+        public Func<string> VersionLine;
     }
 
     public static class PatchCli
@@ -142,6 +144,7 @@ namespace PatchVice
                         if (a.ResetTarget != "holds") { a.Error = "/smartreset needs what to clear. Use /smartreset holds."; return a; }
                         break;
                     case "restartnotices": if (!SetMode(a, CliMode.RestartNotices)) return a; break;
+                    case "version": if (!SetMode(a, CliMode.Version)) return a; break;
                     case "fromshadow":
                         a.FromShadow = true;
                         if (inline == null && i + 1 < args.Length && !(args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) && !(args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)) inline = args[++i];
@@ -190,7 +193,7 @@ namespace PatchVice
         {
             if (a.Mode != CliMode.None && a.Mode != CliMode.Help && a.Mode != m)
             {
-                a.Error = "Use only one mode (/scan, /detect, /install, /agent, /register, /unregister, /smartstatus, /smartreset or /restartnotices).";
+                a.Error = "Use only one mode (/scan, /detect, /install, /agent, /register, /unregister, /smartstatus, /smartreset, /restartnotices or /version).";
                 return false;
             }
             a.Mode = m;
@@ -248,6 +251,7 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /detect  [/kind <list>] [/severity ...]   exit code 1 when updates are available");
             sb.AppendLine("  PatchVice.exe /install [/kind <list>] [/severity ...] [/noreboot] [/dryrun]");
             sb.AppendLine("                         [/biospassword-file <file>] [/log <file>] [/json <file>]");
+            sb.AppendLine("  PatchVice.exe /version   show the version and where PatchVice runs from");
             sb.AppendLine("Smart updates (1.1):");
             sb.AppendLine("  PatchVice.exe /agent         one cycle: check, plan, install, ask for a restart (SYSTEM; the scheduled task runs this)");
             sb.AppendLine("  PatchVice.exe /register      make the scheduled tasks (PatchVice must be under Program Files)");
@@ -327,6 +331,7 @@ namespace PatchVice
             }
             if (a.Mode == CliMode.Help) { say(Usage()); return ExitOk; }
             if (a.Mode == CliMode.None) { say(Usage()); return ExitFailed; }
+            if (a.Mode == CliMode.Version) { say(deps.VersionLine != null ? deps.VersionLine() : AppInfo.Name + " " + (deps.Version ?? AppInfo.Version)); return ExitOk; }
             if (a.Mode == CliMode.Agent || a.Mode == CliMode.Register || a.Mode == CliMode.Unregister || a.Mode == CliMode.SmartStatus || a.Mode == CliMode.SmartReset || a.Mode == CliMode.RestartNotices)
             {
                 if (deps.Smart == null) { say("Smart updates are not available here."); return ExitFailed; }
