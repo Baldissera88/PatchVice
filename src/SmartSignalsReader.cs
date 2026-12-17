@@ -33,6 +33,8 @@ namespace PatchVice
         public string User;
         // The SID of the user, or null when it could not be found.
         public string Sid;
+        // WTSDomainName; may be empty. Used with User to find the SID when the token cannot be read (not SYSTEM).
+        public string Domain;
     }
 
     // The decisions behind the signals, without Windows calls, so every rule has a test.
@@ -47,6 +49,24 @@ namespace PatchVice
         // (Windows could not list the sessions): UnknownUser, never "nobody".
         public static List<string> SignedInUsers(List<SessionRow> rows)
         {
+            return SignedInUsers(rows, null);
+        }
+
+        // The account names to try for a session whose token could not be read: DOMAIN\user, then the user name alone.
+        public static List<string> AccountNames(SessionRow r)
+        {
+            List<string> l = new List<string>();
+            if (r == null || string.IsNullOrWhiteSpace(r.User)) return l;
+            string u = r.User.Trim();
+            if (!string.IsNullOrWhiteSpace(r.Domain)) l.Add(r.Domain.Trim() + "\\" + u);
+            l.Add(u);
+            return l;
+        }
+
+        // translate: an account name to its SID (NTAccount.Translate), null when Windows cannot. Used only when the token gave no SID, as
+        // when the agent is started by hand from an elevated console and not as SYSTEM. If that fails too, the user stays unknown.
+        public static List<string> SignedInUsers(List<SessionRow> rows, Func<string, string> translate)
+        {
             List<string> l = new List<string>();
             if (rows == null) { l.Add(UnknownUser); return l; }
             foreach (SessionRow r in rows)
@@ -54,6 +74,14 @@ namespace PatchVice
                 if (r == null || r.Id == 0 || r.State == SessionRow.Listen) continue;
                 bool hasUser = !string.IsNullOrEmpty(r.User) && r.User.Trim().Length > 0;
                 string sid = SmartPaths.IsSid(r.Sid) ? r.Sid : null;
+                if (sid == null && hasUser && translate != null)
+                    foreach (string name in AccountNames(r))
+                    {
+                        string t = null;
+                        try { t = translate(name); }
+                        catch (Exception) { }
+                        if (SmartPaths.IsSid(t)) { sid = t; break; }
+                    }
                 if (sid != null) { if (!l.Contains(sid)) l.Add(sid); }
                 else if (hasUser && !l.Contains(UnknownUser)) l.Add(UnknownUser);
             }
@@ -406,6 +434,7 @@ namespace PatchVice
                     if (w.SessionId != 0 && w.State != SessionRow.Listen)
                     {
                         r.User = Query(w.SessionId, 5);
+                        r.Domain = Query(w.SessionId, 7);
                         r.Sid = SidOfSession(w.SessionId);
                     }
                     rows.Add(r);
@@ -413,7 +442,13 @@ namespace PatchVice
             }
             catch (Exception) { return SmartSignalRules.SignedInUsers(null); }
             finally { if (info != IntPtr.Zero) WTSFreeMemory(info); }
-            return SmartSignalRules.SignedInUsers(rows);
+            return SmartSignalRules.SignedInUsers(rows, TranslateAccount);
+        }
+
+        static string TranslateAccount(string name)
+        {
+            try { return ((SecurityIdentifier)new NTAccount(name).Translate(typeof(SecurityIdentifier))).Value; }
+            catch (Exception) { return null; }
         }
 
         static string SidOfSession(int session)
@@ -429,15 +464,8 @@ namespace PatchVice
                 catch (Exception) { }
                 finally { CloseHandle(token); }
             }
-            // WTSUserName 5, WTSDomainName 7.
-            string user = Query(session, 5), domain = Query(session, 7);
-            if (string.IsNullOrEmpty(user)) return null;
-            try
-            {
-                NTAccount a = new NTAccount(string.IsNullOrEmpty(domain) ? user : domain + "\\" + user);
-                return ((SecurityIdentifier)a.Translate(typeof(SecurityIdentifier))).Value;
-            }
-            catch (Exception) { return null; }
+            // No token (not SYSTEM): the rule resolves the user name and domain of the session.
+            return null;
         }
 
         static string Query(int session, int infoClass)

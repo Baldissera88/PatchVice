@@ -64,7 +64,13 @@ namespace PatchVice
                 else if (Wiring.IsAdmin)
                 {
                     int shadowCode;
-                    if (AgentShadow.TryRelaunchHere(args, out shadowCode)) { Flush(); return shadowCode; }
+                    string copyPath;
+                    if (AgentShadow.TryRelaunchHere(args, out shadowCode, out copyPath))
+                    {
+                        // The launcher ends here, so that it does not hold the installed exe. The result is in the status (/smartstatus).
+                        Say("Handed over to " + copyPath);
+                        return shadowCode;
+                    }
                 }
             }
             int code = PatchCli.Run(args, deps);

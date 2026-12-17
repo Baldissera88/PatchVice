@@ -256,7 +256,8 @@ namespace PatchVice
         }
     }
 
-    // The agent: from the installed PatchVice.exe, start the copy with the same arguments and /fromshadow, wait, return its exit code.
+    // The agent: from the installed PatchVice.exe, start the copy with the same arguments and /fromshadow and return at once, so that this process (and the installed
+    // exe it holds) is gone while the copy works. The copy takes the mutex, does the cycle and records its result in the status.
     public static class AgentShadow
     {
         // The arguments of the copy: the same as before, then /fromshadow with the path of the installed file.
@@ -275,27 +276,29 @@ namespace PatchVice
             return b.ToString();
         }
 
-        // True when the copy ran: code is its exit code. False: run in place, as before. A copy that fails never fails the cycle.
+        // True when the copy was started: the launcher then exits with code 0 and does not wait. The launcher never takes the
+        // mutex Global\PatchVice.Smart; the copy does, and it ends at once when another cycle runs. False: run in place, as before.
         public static bool TryRelaunch(IShadowFs fs, string[] args, string installedExe, string[] programFiles, string folder, string version,
-            Func<string, string, int?> startAndWait, out int code)
+            Func<string, string, bool> start, out int code, out string copyPath)
         {
             code = 0;
+            copyPath = null;
             try
             {
                 if (!SmartTasks.IsSafeExePath(installedExe, programFiles)) return false;
                 string copy = ShadowCopier.Prepare(fs, installedExe, folder, ShadowKind.Agent, version);
                 if (copy == null) return false;
-                int? r = startAndWait(copy, CopyArguments(args, installedExe));
-                if (!r.HasValue) return false;
-                code = r.Value;
+                if (!start(copy, CopyArguments(args, installedExe))) return false;
+                copyPath = copy;
                 return true;
             }
             catch (Exception) { return false; }
         }
 
-        public static bool TryRelaunchHere(string[] args, out int code)
+        public static bool TryRelaunchHere(string[] args, out int code, out string copyPath)
         {
             code = 0;
+            copyPath = null;
             try
             {
                 SmartPaths.Ensure();
@@ -311,15 +314,15 @@ namespace PatchVice
                         ProcessStartInfo psi = new ProcessStartInfo(exe, arguments);
                         psi.UseShellExecute = false;
                         psi.WorkingDirectory = Path.GetDirectoryName(exe);
-                        Process p;
-                        try { p = Process.Start(psi); }
-                        catch (Exception) { return null; }
-                        using (p)
+                        try
                         {
-                            p.WaitForExit();
-                            return p.ExitCode;
+                            Process p = Process.Start(psi);
+                            if (p == null) return false;
+                            p.Dispose();
+                            return true;
                         }
-                    }, out code);
+                        catch (Exception) { return false; }
+                    }, out code, out copyPath);
             }
             catch (Exception) { return false; }
         }

@@ -638,6 +638,36 @@ namespace PatchVice.Tests
             return r;
         }
 
+        public static void TestSignedInUsersByName()
+        {
+            string dsid = "S-1-5-21-9-8-7-1001";
+            List<string> asked = new List<string>();
+            Func<string, string> ok = delegate (string n) { asked.Add(n); return n == "AzureAD\\dlb" ? dsid : null; };
+            SessionRow r = Row(2, 0, "dlb", null);
+            r.Domain = "AzureAD";
+            List<SessionRow> rows = new List<SessionRow>();
+            rows.Add(r);
+            List<string> l = SmartSignalRules.SignedInUsers(rows, ok);
+            T.Check(l.Count == 1 && l[0] == dsid, "no token (elevated console, not SYSTEM): the user is found by name and domain");
+            T.Check(asked.Count == 1 && asked[0] == "AzureAD\\dlb", "domain\\user is asked first");
+            l = SmartSignalRules.SignedInUsers(rows, delegate { return null; });
+            T.Check(l.Count == 1 && l[0] == SmartSignalRules.UnknownUser, "a name that cannot be translated stays unknown (fail-safe)");
+            l = SmartSignalRules.SignedInUsers(rows, delegate { throw new InvalidOperationException(); });
+            T.Check(l.Count == 1 && l[0] == SmartSignalRules.UnknownUser, "a translation that throws stays unknown");
+            l = SmartSignalRules.SignedInUsers(rows, delegate { return "nonsense"; });
+            T.Check(l.Count == 1 && l[0] == SmartSignalRules.UnknownUser, "an answer that is no SID stays unknown");
+            SessionRow plain = Row(3, 0, "bob", null);
+            asked.Clear();
+            l = SmartSignalRules.SignedInUsers(new List<SessionRow> { plain }, delegate (string n) { asked.Add(n); return n == "bob" ? dsid : null; });
+            T.Check(l.Count == 1 && l[0] == dsid && asked.Count == 1, "without a domain the user name alone is tried");
+            r.Sid = Sid;
+            asked.Clear();
+            l = SmartSignalRules.SignedInUsers(rows, ok);
+            T.Check(l.Count == 1 && l[0] == Sid && asked.Count == 0, "a SID from the token is used as is, nothing is translated");
+            l = SmartSignalRules.SignedInUsers(rows, null);
+            T.Check(l.Count == 1 && l[0] == Sid, "no translator: the SID of the token");
+        }
+
         public static void TestSignedInUsersFailSafe()
         {
             List<string> l = SmartSignalRules.SignedInUsers(null);

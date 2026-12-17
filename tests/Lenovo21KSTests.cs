@@ -136,7 +136,9 @@ namespace PatchVice.Tests
             // Duplicates: ME firmware (same device) and the dock tool (same detection) keep the newest / one; the SSDs differ.
             T.Check(F(l, "me1") == null && F(l, "me2") != null, "one ME firmware, the newer");
             T.Equal(UpdateState.UpToDate, F(l, "me2").State, "ME firmware revision 0x20 satisfies 20^ in hex");
-            T.Check((F(l, "dock1") == null) != (F(l, "dock2") == null), "one dock tool");
+            State(l, "dock1", UpdateState.NotApplicable);
+            State(l, "dock2", UpdateState.NotApplicable);
+            T.Equal("This dock is not connected to this PC.", F(l, "dock2").Reason, "no dock on this PC");
             T.Check(F(l, "ssd80") != null && F(l, "ssd70") != null, "both SSD tools stay");
             T.Equal("Intel HID Event Filter Driver", F(l, "hid").Update.Title, "friendly title");
             T.Equal("Lenovo Base Utility", F(l, "base").Update.Title, "friendly title with 10/11");

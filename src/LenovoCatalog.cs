@@ -392,12 +392,12 @@ namespace PatchVice
                 }
                 list.Add(f);
             }
-            return Dedupe(list);
+            return Dedupe(list, device);
         }
 
         // The same package listed twice (for example one entry per Windows release): the newest one stays.
         // Packages that look for other hardware, or run other detection, are different packages and all stay.
-        static List<UpdateFinding> Dedupe(List<UpdateFinding> list)
+        static List<UpdateFinding> Dedupe(List<UpdateFinding> list, DeviceInfo device)
         {
             Dictionary<string, UpdateFinding> best = new Dictionary<string, UpdateFinding>();
             HashSet<UpdateFinding> drop = new HashSet<UpdateFinding>();
@@ -410,10 +410,35 @@ namespace PatchVice
                 if (IsNewer(f.Update, old.Update)) { drop.Add(old); best[key] = f; }
                 else drop.Add(f);
             }
+            // The same tool listed twice (one entry for Windows 10/11, one for Windows 11) with no usable check: the detection text
+            // may differ, but it is one package. Same kind, same title and same version: one stays, the one that names this Windows most
+            // specifically.
+            Dictionary<string, UpdateFinding> twin = new Dictionary<string, UpdateFinding>();
+            foreach (UpdateFinding f in list)
+            {
+                if (drop.Contains(f) || f.State != UpdateState.Unknown || string.IsNullOrEmpty(f.Update.Version)) continue;
+                string key = f.Update.Kind + "|" + Regex.Replace(FriendlyTitle(f.Update.Title ?? "").ToLowerInvariant(), @"[^a-z0-9]+", " ").Trim() + "|" + f.Update.Version.Trim().ToLowerInvariant();
+                UpdateFinding old;
+                if (!twin.TryGetValue(key, out old)) { twin[key] = f; continue; }
+                if (OsScore(f.Update, device) > OsScore(old.Update, device)) { drop.Add(old); twin[key] = f; }
+                else drop.Add(f);
+            }
             if (drop.Count == 0) return list;
             List<UpdateFinding> kept = new List<UpdateFinding>();
             foreach (UpdateFinding f in list) if (!drop.Contains(f)) kept.Add(f);
             return kept;
+        }
+
+        // Higher: the package names this Windows (11 from build 22000, else 10) and as few others as possible.
+        static int OsScore(CatalogUpdate u, DeviceInfo device)
+        {
+            string dep = Rule(u, "Dependencies") ?? "";
+            MatchCollection m = Regex.Matches(dep, @"<_OS\b[^>]*>\s*([^<]*?)\s*</_OS>", RegexOptions.IgnoreCase);
+            if (m.Count == 0) return 0;
+            string mine = device != null && device.OsBuild > 0 && device.OsBuild < 22000 ? "WIN10" : "WIN11";
+            bool has = false;
+            foreach (Match x in m) if (x.Groups[1].Value.Trim().Equals(mine, StringComparison.OrdinalIgnoreCase)) has = true;
+            return has ? 100 - m.Count : 0;
         }
 
         static bool IsNewer(CatalogUpdate a, CatalogUpdate b)
@@ -551,6 +576,12 @@ namespace PatchVice
                 {
                     f.State = UpdateState.Unknown;
                     f.Reason = "For this model, but PatchVice cannot tell what is installed. " + why;
+                    if (IsDockFirmware(u) && !DockPresent(device, u))
+                    {
+                        f.State = UpdateState.NotApplicable;
+                        f.Reason = "This dock is not connected to this PC.";
+                        return f;
+                    }
                 }
             }
 
@@ -603,6 +634,65 @@ namespace PatchVice
             else if (f.State == UpdateState.Available && !canInstall) f.Reason += " It has no install step PatchVice can run, so it is not selected.";
             else if (f.State == UpdateState.Available && note != null) f.Reason += " It is not selected.";
             return f;
+        }
+
+        // ---------- docks ----------
+
+        // USB product ids of Lenovo docks (vendor id 17EF) that are known; a dock with another id is still found by its name.
+        static readonly string[] LenovoDockPids = { "3062", "3063", "3069", "306A", "3070", "3071", "30A7", "30AA", "30AF", "30B4", "30B6", "30B7", "3082", "3083", "3084", "3085", "3086" };
+
+        public static bool IsDockFirmware(CatalogUpdate u)
+        {
+            if (u == null || (u.Kind != UpdateKind.Dock && u.Kind != UpdateKind.Firmware)) return false;
+            return (u.Title ?? "").IndexOf("dock", StringComparison.OrdinalIgnoreCase) >= 0 || (u.Category ?? "").IndexOf("dock", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // The USB ids (VID_xxxx&PID_xxxx) and hardware ids that a package lists in its rules or its hardware ids.
+        static List<string> DockIds(CatalogUpdate u)
+        {
+            List<string> ids = new List<string>();
+            string text = (Rule(u, "Dependencies") ?? "") + " " + (Rule(u, "DetectInstall") ?? "");
+            text = text.Replace("&amp;", "&");
+            foreach (Match m in Regex.Matches(text, @"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", RegexOptions.IgnoreCase))
+                if (!ids.Contains(m.Value.ToUpperInvariant())) ids.Add(m.Value.ToUpperInvariant());
+            foreach (string h in u.HardwareIds)
+            {
+                Match m = Regex.Match(h ?? "", @"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", RegexOptions.IgnoreCase);
+                string id = m.Success ? m.Value.ToUpperInvariant() : (h ?? "").ToUpperInvariant();
+                if (id.Length > 0 && !ids.Contains(id)) ids.Add(id);
+            }
+            return ids;
+        }
+
+        static bool HasId(InstalledDriver d, string id)
+        {
+            List<string> all = new List<string>();
+            all.AddRange(d.HardwareIds);
+            all.AddRange(d.CompatibleIds);
+            if (d.DeviceId != null) all.Add(d.DeviceId);
+            foreach (string x in all)
+                if (x != null && x.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
+        // False only when the PC's device list is known and holds no device of the package and no Lenovo dock.
+        public static bool DockPresent(DeviceInfo device, CatalogUpdate u)
+        {
+            if (device == null || device.Drivers == null || device.Drivers.Count == 0) return true;
+            List<string> ids = DockIds(u);
+            foreach (InstalledDriver d in device.Drivers)
+            {
+                if (d == null) continue;
+                foreach (string id in ids) if (HasId(d, id)) return true;
+            }
+            if (ids.Count > 0) return false;
+            foreach (InstalledDriver d in device.Drivers)
+            {
+                if (d == null) continue;
+                foreach (string pid in LenovoDockPids) if (HasId(d, "VID_17EF&PID_" + pid)) return true;
+                if ((d.DeviceName ?? "").IndexOf("dock", StringComparison.OrdinalIgnoreCase) >= 0 && (d.Manufacturer ?? "").IndexOf("lenovo", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
         }
 
         // A BIOS package with no usable rule: compare with the installed BIOS when both are of the same series.

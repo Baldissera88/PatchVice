@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.4** (latest) | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| **1.2.5** (latest) | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
+| 1.2.4 | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | |
 | 1.2.3 | Fixes "Illegal characters in path" on every install and dry run on Windows | |
 | 1.2.2 | Installs over a 1.2.1 test build ("Another version of this product is already installed" before). A rebuild of the same version now upgrades in place too | |
 | 1.2.1 | PatchVice never installs an older or the same version: checked when it scans and again right before each install, for Dell, HP and Lenovo and every kind. Lenovo checks now follow Lenovo's own rules (driver date and version, Windows build, firmware revision), a package for hardware the PC doesn't have is not for this PC, duplicate packages are merged, and titles are shorter | |
@@ -15,6 +16,23 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.5
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{7373DF4A-54B7-42AF-931B-CF732DD62C48}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Fixed
+
+- The agent kept the installed `PatchVice.exe` locked. The launcher (from `C:\Program Files\PatchVice`) started the copy in `%ProgramData%\PatchVice\Smart\Run` and waited for it, so the installed file stayed in use during a long install, the opposite of the goal. The launcher now starts the copy and ends at once with exit code 0 and the log line "Handed over to" the copy. The copy takes the mutex `Global\PatchVice.Smart`, does the cycle and records the result in `status.json` and the registry as before; two quick task triggers start two copies at most, and the second ends by itself while a cycle runs. The "last result" of the scheduled task now shows 0 for the launch: `/smartstatus` and the status are the source of truth. The notifier launcher already ended at once.
+- "Another user is signed in" was reported for the only signed-in user when `/agent` was started by hand from an elevated console (not SYSTEM), because Windows gives no user token there. PatchVice now finds the user of the session by name and domain and translates it to the SID; only when that fails too the user stays unknown (a forced restart still waits).
+- A Lenovo package listed twice with the same title and version (the ThinkPad Thunderbolt 4 Smart Dock Firmware Update Tool v1.0.14 for Windows 10/11 and for Windows 11) showed twice when Lenovo gives no install check. One stays, the one that names this Windows most specifically.
+- Lenovo dock firmware for a dock that is not connected showed as unknown. It is now "Not applicable: This dock is not connected to this PC." when no device of the package (USB VID and PID or hardware id) is present, or, when the package lists none, no Lenovo dock is. With a Lenovo dock connected it stays unknown.
 
 ## PatchVice 1.2.4
 
@@ -256,13 +274,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.4 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.5 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {D0FBA917-FB36-426A-BCA9-AB509399BDE5} /qn` |
+| Uninstall command | `msiexec /x {7373DF4A-54B7-42AF-931B-CF732DD62C48} /qn` |
+| Product code (1.2.5) | `{7373DF4A-54B7-42AF-931B-CF732DD62C48}` |
 | Product code (1.2.4) | `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` |
 | Product code (1.2.3) | `{DD9307E4-B238-4372-9F25-B284C48D3E3E}` |
 | Product code (1.2.2) | `{D8510C0E-0705-421F-954D-A0D7AC74516D}` |
@@ -272,4 +291,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.4 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.5 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

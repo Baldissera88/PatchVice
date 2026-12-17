@@ -121,26 +121,34 @@ namespace PatchVice.Tests
             fs.Files[exe] = "H1";
             string gotExe = null, gotArgs = null;
             int code;
-            bool ran = AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate (string e, string a) { gotExe = e; gotArgs = a; return 3010; }, out code);
-            T.Check(ran && code == 3010, "the exit code of the copy is the exit code of the agent");
+            string copy;
+            int started = 0;
+            bool ran = AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate (string e, string a) { gotExe = e; gotArgs = a; started++; return true; }, out code, out copy);
+            T.Check(ran && code == 0 && started == 1, "the launcher starts the copy once and ends with exit code 0, without waiting");
+            T.Check(copy == P("run", "PatchVice-agent-1.2.1.exe"), "the path of the copy is returned for the log");
             T.Check(gotExe == P("run", "PatchVice-agent-1.2.1.exe"), "the copy is started");
             T.Check(gotArgs.StartsWith("\"/agent\" /fromshadow \"", StringComparison.Ordinal) && gotArgs.Contains("PatchVice.exe"), "same arguments plus /fromshadow and the installed path: " + gotArgs);
+            // the launcher never takes the mutex: it only starts the copy (the copy takes it)
+            T.Check(!typeof(AgentShadow).GetMethod("TryRelaunch").GetParameters()[0].ParameterType.Name.Contains("Lock"), "the launcher has no lock to take");
+            // two quick triggers: two launchers may start two copies, the mutex of the copy keeps one cycle
+            ran = AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { started++; return true; }, out code, out copy);
+            T.Check(ran && code == 0 && started == 2, "a second launcher never fails: the copy ends by itself when a cycle runs");
             // not from the installed location
             fs = new FakeFs();
             fs.Files["/tmp/PatchVice.exe"] = "H1";
-            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, "/tmp/PatchVice.exe", pf, "run", "1.2.1", delegate { return 0; }, out code), "outside Program Files the agent runs in place");
+            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, "/tmp/PatchVice.exe", pf, "run", "1.2.1", delegate { return true; }, out code, out copy), "outside Program Files the agent runs in place");
             // the copy does not start: in place, never a failed cycle
             fs = new FakeFs();
             fs.Files[exe] = "H1";
-            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { return null; }, out code), "a copy that does not start: in place");
+            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { return false; }, out code, out copy), "a copy that does not start: in place");
             fs = new FakeFs();
             fs.Files[exe] = "H1";
             fs.CorruptCopies = true;
-            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { T.Check(false, "must not start a bad copy"); return 0; }, out code), "a bad copy is never started");
+            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { T.Check(false, "must not start a bad copy"); return true; }, out code, out copy), "a bad copy is never started");
             // throws
             fs = new FakeFs();
             fs.Files[exe] = "H1";
-            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { throw new InvalidOperationException(); }, out code), "an exception: in place");
+            T.Check(!AgentShadow.TryRelaunch(fs, new string[] { "/agent" }, exe, pf, "run", "1.2.1", delegate { throw new InvalidOperationException(); }, out code, out copy), "an exception: in place");
         }
 
         public static void TestCliParsing()
