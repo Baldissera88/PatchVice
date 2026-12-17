@@ -110,17 +110,21 @@ namespace PatchVice.Tests
         {
             using (Rig r = new Rig())
             {
+                // A waiting restart blocks firmware, not a driver: the driver installs and finishes with that restart.
                 r.Env.Reboot = true;
+                UpdateFinding fw = TestKit.Update(r.Fetcher, "F1", UpdateKind.Firmware, "f");
                 UpdateFinding d = TestKit.Update(r.Fetcher, "D1", UpdateKind.Driver, "d");
-                List<InstallOutcome> o = r.Run(d);
-                T.Equal(InstallResult.Failed, o[0].Result, "refused");
-                T.Check(o[0].Message.StartsWith("Restart this PC first"), "plain message");
-                T.Equal(0, r.Runner.Calls.Count, "nothing ran");
-                T.Equal(0, r.Fetcher.Fetched.Count, "nothing downloaded");
-                T.Equal(1, r.History.Read(5).Count, "refusal is in the history");
+                List<InstallOutcome> o = r.Run(d, fw);
+                InstallOutcome od = o.Find(delegate (InstallOutcome x) { return x.Finding == d; });
+                InstallOutcome of = o.Find(delegate (InstallOutcome x) { return x.Finding == fw; });
+                T.Equal(InstallResult.Failed, of.Result, "firmware refused");
+                T.Check(of.Message.StartsWith("Restart this PC first"), "plain message");
+                T.Check(od.Result == InstallResult.Success || od.Result == InstallResult.SuccessReboot, "driver installs");
+                T.Check(od.Message.IndexOf("already waiting", System.StringComparison.Ordinal) >= 0, "driver says it finishes with the waiting restart");
+                T.Equal(1, r.Fetcher.Fetched.Count, "only the driver downloaded");
                 r.Options.IgnorePendingReboot = true;
-                o = r.Run(d);
-                T.Equal(InstallResult.Success, o[0].Result, "runs when ignored");
+                o = r.Run(fw);
+                T.Equal(InstallResult.Success, o[0].Result, "firmware runs when ignored");
             }
             using (Rig r = new Rig())
             {
@@ -128,7 +132,7 @@ namespace PatchVice.Tests
                 r.Env.Reboot = null;
                 r.Options.Device = TestKit.Device();
                 r.Options.Device.RebootPending = true;
-                T.Equal(InstallResult.Failed, r.Run(TestKit.Update(r.Fetcher, "D2", UpdateKind.Driver, "d"))[0].Result, "device value used");
+                T.Equal(InstallResult.Failed, r.Run(TestKit.Update(r.Fetcher, "F2", UpdateKind.Firmware, "f"))[0].Result, "device value used for firmware");
             }
         }
 

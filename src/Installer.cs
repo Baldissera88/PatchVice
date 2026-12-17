@@ -98,6 +98,8 @@ namespace PatchVice
             public Action<InstallProgress> Progress;
             public CancellationToken Cancel;
             public bool BitLockerSuspended;
+            // A restart was already waiting when the run started; drivers and software finish with it.
+            public bool PendingAtStart;
             public HashSet<string> Failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public int Index, Count;
         }
@@ -120,16 +122,29 @@ namespace PatchVice
             foreach (UpdateFinding f in ordered)
                 r.Log.Info("  " + Vendors.KindName(f.Update.Kind) + " " + f.Update.Id + " " + f.Update.Title + " " + f.Update.Version);
 
+            // A restart that is already waiting blocks only BIOS and firmware: a flash on top of a half-finished change is the risk.
+            // Drivers, software and docks install and finish with that same restart (managed PCs often have one waiting for days).
             if (!o.IgnorePendingReboot && !o.DryRun)
             {
                 bool? pending = env.RebootPending();
                 if (pending == null && o.Device != null) pending = o.Device.RebootPending;
                 if (pending == true)
                 {
-                    const string msg = "Restart this PC first. A restart is already waiting, and installing on top of it can fail. Run PatchVice again after the restart.";
-                    r.Log.Error(msg);
-                    foreach (UpdateFinding f in ordered) outcomes.Add(Finish(r, f, Begin(f), InstallResult.Failed, 0, msg, false));
-                    return outcomes;
+                    List<UpdateFinding> keep = new List<UpdateFinding>();
+                    foreach (UpdateFinding f in ordered)
+                    {
+                        if (InstallerRules.BlockedByPendingRestart(f.Update.Kind))
+                        {
+                            string msg = InstallerRules.PendingRestartBlockText(f.Update.Kind);
+                            r.Log.Error(f.Update.Title + ": " + msg);
+                            outcomes.Add(Finish(r, f, Begin(f), InstallResult.Failed, 0, msg, false));
+                        }
+                        else keep.Add(f);
+                    }
+                    if (keep.Count > 0) r.Log.Info("A restart is already waiting on this PC. Drivers and software install now and finish with that restart.");
+                    ordered = keep;
+                    r.Count = ordered.Count;
+                    r.PendingAtStart = true;
                 }
             }
 
@@ -203,6 +218,8 @@ namespace PatchVice
             o.ExitCode = exitCode;
             // The message goes to the history and the screen; it never carries the password.
             message = InstallerRules.Mask(message, r.O.BiosPassword);
+            if (r.PendingAtStart && (result == InstallResult.SuccessReboot || result == InstallResult.Success) && message != null && message.IndexOf("already waiting", StringComparison.Ordinal) < 0)
+                message = message.TrimEnd() + InstallerRules.PendingRestartNote;
             o.Message = message;
             o.Ended = env.Now;
             o.LogFile = r.Log.FilePath;

@@ -398,7 +398,7 @@ Look at the reason in the row. If you know the update is needed, tick it and ins
 
 ### A pending restart
 
-"Restart this PC first. A restart is already waiting." PatchVice stops because installing on top of a pending restart can fail. Restart (Home has a **Restart now** button) and run PatchVice again. A restart may be pending because of Windows Update, a driver or an earlier PatchVice update.
+"Restart this PC first. A restart is already waiting." This stops only BIOS and firmware updates, because a flash on top of a pending restart can fail. Restart (Home has a **Restart now** button) and run PatchVice again. Drivers, software and docks install anyway and finish with that same restart. A restart may be pending because of Windows Update, a driver or an earlier PatchVice update.
 
 ### An update failed or was skipped
 

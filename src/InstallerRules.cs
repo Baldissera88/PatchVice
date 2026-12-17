@@ -9,6 +9,20 @@ namespace PatchVice
     // The pure rules of the installer: order, command text, password masking and exit codes.
     public static class InstallerRules
     {
+        // A restart that is already waiting blocks a BIOS or firmware flash, not a driver, software or dock install.
+        public static bool BlockedByPendingRestart(UpdateKind k)
+        {
+            return k == UpdateKind.Bios || k == UpdateKind.Firmware;
+        }
+
+        public static string PendingRestartBlockText(UpdateKind k)
+        {
+            return "Restart this PC first. A restart is already waiting, and a " + (k == UpdateKind.Bios ? "BIOS" : "firmware") +
+                " update must not run on top of it. Run PatchVice again after the restart.";
+        }
+
+        public const string PendingRestartNote = " A restart was already waiting on this PC; this update finishes with that restart.";
+
         public static bool IsRunLast(CatalogUpdate u)
         {
             string v;

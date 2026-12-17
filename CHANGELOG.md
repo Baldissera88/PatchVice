@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.8** (latest) | Lenovo hardware ids without the bus (as `VEN_8086&DEV_51CA&SUBSYS_231417AA`) are found inside the full id, as Lenovo System Update does: the Intel AX211 Bluetooth driver is offered again | |
+| **1.2.9** (latest) | A restart that is already waiting no longer stops drivers and software: they install and finish with that restart. BIOS and firmware still wait for the restart | |
+| 1.2.8 | Lenovo hardware ids without the bus (as `VEN_8086&DEV_51CA&SUBSYS_231417AA`) are found inside the full id, as Lenovo System Update does: the Intel AX211 Bluetooth driver is offered again | |
 | 1.2.7 | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | |
 | 1.2.6 | Updates never wait for you to close PatchVice: the app window runs from a copy too (found on a PC with `DisableAutomaticApplicationShutdown`, where Windows Installer could not close an open window), a window that stays open after an update says so and offers **Restart PatchVice**, `/version`, and the versions of the agent and the notifier in `/smartstatus` | |
 | 1.2.5 | Fixes from a test on a ThinkPad: the Smart updates agent no longer keeps `PatchVice.exe` locked during a long install, "another user is signed in" is no longer wrong for the one signed-in user, duplicate and absent-dock Lenovo entries are gone | |
@@ -19,6 +20,20 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.9
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Changed
+
+- A restart that is already waiting on the PC (from Windows Update, an installer or an earlier PatchVice install) now blocks only BIOS and firmware updates. Drivers, software and docks install and finish with that same restart; their result says so. Before, `/install` and the Updates page refused every update until the PC was restarted, while managed PCs often have a restart waiting for days. Smart updates already handled this.
 
 ## PatchVice 1.2.8
 
@@ -344,13 +359,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.8 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.9 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {42A86EF6-E999-494E-AFA4-0548BCC3CE97} /qn` |
+| Uninstall command | `msiexec /x {6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A} /qn` |
+| Product code (1.2.9) | `{6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A}` |
 | Product code (1.2.8) | `{42A86EF6-E999-494E-AFA4-0548BCC3CE97}` |
 | Product code (1.2.7) | `{9910354B-B93B-4CE2-BF7E-20FCB8312FB7}` |
 | Product code (1.2.6) | `{9394E078-1A29-45B3-BE6E-63B0664A3D4F}` |
@@ -364,4 +380,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.8 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.9 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

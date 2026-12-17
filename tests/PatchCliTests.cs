@@ -260,7 +260,14 @@ namespace PatchVice.Tests
             {
                 r.Catalog.Findings.Add(Avail(r, "D1", UpdateKind.Driver, Severity.Recommended));
                 r.Env.Reboot = true;
-                T.Equal(2, r.Run("/install"), "restart pending refuses with 2");
+                T.Equal(0, r.Run("/install"), "a waiting restart does not stop a driver");
+                T.Check(r.AllOut().Contains("already waiting"), "says it finishes with that restart");
+            }
+            using (Rig r = new Rig())
+            {
+                r.Catalog.Findings.Add(Avail(r, "F1", UpdateKind.Firmware, Severity.Recommended));
+                r.Env.Reboot = true;
+                T.Equal(2, r.Run("/install", "/kind", "firmware"), "a waiting restart refuses firmware with 2");
             }
         }
 
