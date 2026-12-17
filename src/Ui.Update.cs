@@ -59,7 +59,7 @@ namespace PatchVice
             bool policy = Demo == null && blocked != null && blocked.IndexOf(UpdateGate.PolicyValue, StringComparison.Ordinal) >= 0;
             if (policy)
             {
-                SettingRow pol = new SettingRow(Glyph.Reload, "Check for updates", blocked, null);
+                SettingRow pol = new SettingRow(Glyph.Reload, "Check for updates when PatchVice opens", blocked, null);
                 pol.Value = "Off";
                 l.Add(pol);
             }
@@ -68,7 +68,7 @@ namespace PatchVice
                 FluentToggle tog = new FluentToggle();
                 tog.SetSilently(Settings.GetBool(PrefKeys.UpdateCheck, true));
                 tog.Changed += Safe.Wrap(delegate { if (Demo == null) Settings.SetBool(PrefKeys.UpdateCheck, tog.On); });
-                l.Add(new SettingRow(Glyph.Reload, "Check for updates", "", tog));
+                l.Add(new SettingRow(Glyph.Reload, "Check for updates when PatchVice opens", "", tog));
             }
 
             FlatButton b = new FlatButton("Check now", Glyph.None);
@@ -299,7 +299,7 @@ namespace PatchVice
             return UpdateGate.ForThisDevice(IsShot, false, true);
         }
 
-        // About 8 seconds after the window is shown, then every 6 hours while PatchVice is open.
+        // About 8 seconds after the window is shown (when the last check is 4 hours old or older), then every 6 hours while PatchVice is open.
         void StartUpdateCheck()
         {
             Updates.Gate = UpdateBlocked;
@@ -327,22 +327,72 @@ namespace PatchVice
                     once.Start();
                 }
             }
+            VersionGlue.CheckNow = delegate { SafeInvoke(CheckFromCard); };
+            VersionGlue.UpdateNow = delegate { SafeInvoke(UpdateFromCard); };
+            bool open = true;
             updateTimer = new System.Windows.Forms.Timer();
             updateTimer.Interval = (int)Updates.FirstCheckAfter.TotalMilliseconds;
             updateTimer.Tick += Safe.Wrap(delegate
             {
                 updateTimer.Interval = (int)Updates.CheckEvery.TotalMilliseconds;
-                if (!Updates.Enabled || installingUpdate) return;
+                bool first = open;
+                open = false;
+                if (installingUpdate) return;
+                // At most one check in 4 hours, and none when the setting or the policy says no. The answer of the last check is still shown.
+                if (!VersionGlue.DueOnOpen(true))
+                {
+                    if (first) ShowRemembered();
+                    return;
+                }
                 Updates.CheckAsync(delegate (UpdateInfo r) { SafeInvoke(delegate { UpdateFound(r); }); });
             });
             updateTimer.Start();
+        }
+
+        // Try again and Check now on the Home card: asks GitHub now, whatever the last check was.
+        void CheckFromCard()
+        {
+            if (installingUpdate || Updates.Blocked != null) return;
+            Updates.CheckAsync(delegate (UpdateInfo r) { SafeInvoke(delegate { UpdateFound(r); }); });
+        }
+
+        // The Update button of the card and of the note: only here does an install start, and only after the person pressed it.
+        void UpdateFromCard()
+        {
+            if (installingUpdate) return;
+            UpdateInfo r = pendingUpdate;
+            if (r != null && !r.FromMemory) { InstallUpdate(r); return; }
+            if (Updates.Blocked != null) return;
+            // Remembered from an earlier check: ask GitHub again for the files of the release, then install.
+            Updates.CheckAsync(delegate (UpdateInfo res)
+            {
+                SafeInvoke(delegate
+                {
+                    UpdateFound(res);
+                    if (res != null && res.Error == null && res.Newer) InstallUpdate(res);
+                });
+            });
+        }
+
+        // The last check was less than 4 hours ago: show what it found without asking again.
+        void ShowRemembered()
+        {
+            UpdateInfo r = VersionGlue.Remembered();
+            if (r == null) return;
+            pendingUpdate = r;
+            ShowUpdateNote(r);
         }
 
         void UpdateFound(UpdateInfo r)
         {
             if (r == null || r.Error != null) return;
             UpdatesUi.Last = r;
-            if (!r.Newer) return;
+            if (!r.Newer)
+            {
+                pendingUpdate = null;
+                if (updateNote != null) { updateNote.Visible = false; activity.PlaceNotice(); }
+                return;
+            }
             pendingUpdate = r;
             ShowUpdateNote(r);
         }
@@ -355,13 +405,13 @@ namespace PatchVice
                 updateNote.ActionClicked += Safe.Wrap(delegate
                 {
                     if (pendingUpdate == null) return;
-                    if (pendingUpdate.CanInstall) InstallUpdate(pendingUpdate);
+                    if (pendingUpdate.CanInstall || pendingUpdate.FromMemory) UpdateFromCard();
                     else UpdatesUi.OpenUrl(pendingUpdate.Url);
                 });
                 activity.SetNotice(updateNote);
                 updateNote.ApplyTheme(theme);
             }
-            updateNote.Say("PatchVice " + r.Latest + " is out", pendingUpdate != null && pendingUpdate.CanInstall ? "Install" : "Release page");
+            updateNote.Say("PatchVice " + r.Latest + " is out", pendingUpdate != null && (pendingUpdate.CanInstall || pendingUpdate.FromMemory) ? "Install" : "Release page");
             updateNote.Visible = true;
             activity.PlaceNotice();
         }

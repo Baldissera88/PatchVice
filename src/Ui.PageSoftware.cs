@@ -111,7 +111,7 @@ namespace PatchVice
             {
                 string vc = f.State == UpdateState.Available ? f.Update.Version : "";
                 string size = PcText.FormatSize(f.Update.Size);
-                ListViewItem it = PcLists.Row(f, f.Update.Title, f.InstalledVersion ?? "", vc, size + (size.Length > 0 ? "\u0001" + f.Update.Size.ToString("D15") : ""), PcText.StateText(f.State), PcText.WhyText(f));
+                ListViewItem it = PcLists.Row(f, f.Update.Title, f.InstalledVersion ?? "", vc, size + (size.Length > 0 ? "\u0001" + f.Update.Size.ToString("D15") : ""), PcText.StateText(f), PcText.WhyText(f));
                 if (f.State == UpdateState.Available) it.ForeColor = Dlg.Cur.Accent;
                 rows.Add(it);
             }

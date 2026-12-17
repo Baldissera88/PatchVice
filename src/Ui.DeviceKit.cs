@@ -42,6 +42,11 @@ namespace PatchVice
             return s == Severity.Critical ? Bad : s == Severity.Optional ? Neutral : Accent;
         }
 
+        public static int StateTone(UpdateFinding f)
+        {
+            return f != null && f.RestartPending ? Accent : StateTone(f == null ? UpdateState.Unknown : f.State);
+        }
+
         public static int StateTone(UpdateState s)
         {
             switch (s)

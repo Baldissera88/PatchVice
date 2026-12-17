@@ -10,9 +10,9 @@ Released in 1.0.0: BIOS, driver, firmware, dock and vendor software updates for 
 
 Wishes are welcome: [Discussions](https://github.com/Baldissera88/PatchVice/discussions) or an issue on GitHub. The order below is not a promise.
 
-## 1. Next release: installed version and update check on start, the same in every Vice app
+## 1. Installed version and update check on start, the same in every Vice app
 
-The same for PatchVice, LogVice, TrackVice, PolicyVice, PxeVice, NotifyVice and PackVice, so they look and behave alike.
+Released in 1.2.4 for PatchVice; the other Vice apps follow. The goal stays: the same for PatchVice, LogVice, TrackVice, PolicyVice, PxeVice, NotifyVice and PackVice, so they look and behave alike.
 
 - The start page shows the installed version (for example "PatchVice 1.2.1"), how it was installed (MSI or portable), and when it last checked for updates.
 - When a Vice app opens, it checks GitHub in the background for a newer release. Nothing blocks the start, and nothing is installed without the person choosing it.

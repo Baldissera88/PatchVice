@@ -40,7 +40,7 @@ namespace PatchVice
             Part(d, log, "BIOS", delegate { ReadBios(d); });
             Part(d, log, "baseboard", delegate { ReadBaseBoard(d); });
             Part(d, log, "system id", delegate { ReadSystemInformation(d); });
-            Part(d, log, "Windows", delegate { bootStamp = ReadWindows(d); });
+            Part(d, log, "Windows", delegate { bootStamp = ReadWindows(d); d.LastBoot = ParseBoot(bootStamp); });
             Part(d, log, "architecture", delegate { ReadArchitecture(d); });
             Part(d, log, "rights", delegate { d.IsAdmin = IsAdmin(); });
             Part(d, log, "ids", delegate { ChooseIds(d); });
@@ -191,6 +191,12 @@ namespace PatchVice
             {
                 // Not on every PC; the other sources are enough.
             }
+        }
+
+        static DateTime? ParseBoot(string stamp)
+        {
+            try { return string.IsNullOrEmpty(stamp) ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(stamp); }
+            catch (Exception) { return null; }
         }
 
         // Returns the boot time stamp (CIM) for the restart marker.

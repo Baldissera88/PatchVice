@@ -502,7 +502,7 @@ namespace PatchVice
         {
             get
             {
-                if (pendingUpdate != null) return pendingUpdate.CanInstall ? "Install" : "Release page";
+                if (pendingUpdate != null) return pendingUpdate.CanInstall || pendingUpdate.FromMemory ? "Install" : "Release page";
                 return UpgradeMessage != null ? "What's new" : null;
             }
         }
@@ -511,7 +511,7 @@ namespace PatchVice
         {
             if (pendingUpdate != null)
             {
-                if (pendingUpdate.CanInstall) InstallUpdate(pendingUpdate);
+                if (pendingUpdate.CanInstall || pendingUpdate.FromMemory) UpdateFromCard();
                 else UpdatesUi.OpenUrl(pendingUpdate.Url);
                 return;
             }

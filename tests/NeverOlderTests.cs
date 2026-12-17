@@ -92,8 +92,10 @@ namespace PatchVice.Tests
         sealed class FakeReader : IInstalledVersionReader
         {
             public string Version;
+            // What Windows says after the install (the second read on). Null: the same as before.
+            public string After;
             public int Reads;
-            public string Read(UpdateFinding f) { Reads++; return Version; }
+            public string Read(UpdateFinding f) { Reads++; return Reads > 1 && After != null ? After : Version; }
         }
 
         static List<InstallOutcome> Install(Vendor v, UpdateKind kind, string state, string offered, string now, bool reads, out string log, out int ran, string evaluatedInstalled)
@@ -107,8 +109,9 @@ namespace PatchVice.Tests
                 Installer inst = new Installer(new Downloader(fe, Path.Combine(dir, "dl")), runner, new FakeEnv(), h);
                 InstallOptions o = new InstallOptions();
                 o.LogFolder = Path.Combine(dir, "logs");
-                FakeReader fr = new FakeReader(); fr.Version = now;
+                FakeReader fr = new FakeReader(); fr.Version = now; fr.After = now == null ? null : offered;
                 o.VersionReader = fr;
+                o.Sleep = delegate (int ms) { };
                 UpdateFinding f = TestKit.Update(fe, "X1", kind, "payload");
                 f.Update.Vendor = v; f.Update.Version = offered; f.Update.CompareVersion = offered;
                 f.InstalledVersion = evaluatedInstalled;

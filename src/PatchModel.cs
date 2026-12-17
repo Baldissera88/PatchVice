@@ -129,6 +129,8 @@ namespace PatchVice
         public bool? RebootPending;
         public bool? HasBattery;
         public bool? BiosPasswordSet;
+        // When Windows started; null when not known.
+        public DateTime? LastBoot;
     }
 
     public sealed class CatalogUpdate
@@ -197,6 +199,9 @@ namespace PatchVice
         public InstalledDriver MatchedDriver;
         // Pre-selected in the list: Available and not Optional, or BIOS/Critical.
         public bool Selected;
+        // Installed by PatchVice already; Windows uses it after the next restart (Pending.json). State stays Available, Selected is false.
+        public bool RestartPending;
+        public DateTime? PendingInstalledAt;
         // 0 none; higher is a more specific hardware id match (4 exact/REV, 3 SUBSYS, 2 VEN&DEV, 1 compatible id).
         public int MatchRank;
         public string MatchedHardwareId;

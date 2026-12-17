@@ -123,19 +123,7 @@ namespace PatchVice
 
         public static void Recount(ScanResult r)
         {
-            r.CountByState.Clear();
-            r.AvailableByKind.Clear();
-            r.AvailableCount = 0;
-            foreach (UpdateFinding f in r.Findings)
-            {
-                int n;
-                r.CountByState[f.State] = r.CountByState.TryGetValue(f.State, out n) ? n + 1 : 1;
-                if (f.State == UpdateState.Available)
-                {
-                    r.AvailableByKind[f.Update.Kind] = r.AvailableByKind.TryGetValue(f.Update.Kind, out n) ? n + 1 : 1;
-                    r.AvailableCount++;
-                }
-            }
+            Scanner.Recount(r);
         }
 
         // The install history of this PC, newest first.

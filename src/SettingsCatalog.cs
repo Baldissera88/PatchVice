@@ -121,8 +121,8 @@ namespace PatchVice
                 "Clear removes them all, except the ones you pinned.", "history clear forget pins"),
 
             // Updates
-            D("updatecheck", Updates, "Check for updates", "At every start and every 6 hours while it is open, PatchVice asks GitHub for the latest version.",
-                "A note shows when there is a newer one. Nothing about you or your files is sent. Never in a screenshot run, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\PatchVice.",
+            D("updatecheck", Updates, "Check for updates when PatchVice opens", "When PatchVice opens, and then every 6 hours while it is open, it asks GitHub for the latest version, but at most once in 4 hours.",
+                "The Home page shows the version you have, how it was installed, when it last checked, and a note and an Update button when there is a newer one. Nothing is installed until you press Update. Nothing about you or your files is sent. Never in a screenshot run, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\PatchVice.",
                 "github version release policy", PrefKeys.UpdateCheck, "1"),
             Row(D("updates", Updates, "Updates", "The version you have and the newest on GitHub, with Check now and Install.", null, "github version release install download"), "Updates"),
             D("releasepage", Updates, "Release page", "The releases of PatchVice on GitHub.", null, "github download msi exe release"),
@@ -131,7 +131,7 @@ namespace PatchVice
             // Privacy
             D("settingsstore", Privacy, "Where settings are stored", "Settings are kept for your Windows account in the registry.", null, "registry hkcu"),
             D("sends", Privacy, "What PatchVice sends", "Only what a feature you use needs, to the place it needs.",
-                "GitHub: which version is the latest, at every start and every 6 hours, and the download when you choose Install. The vendor catalogs and downloads go to Dell, HP or Lenovo only (downloads.dell.com, dl.dell.com, hpia.hpcloud.hp.com, ftp.hp.com, ftp.ext.hp.com, download.lenovo.com), or to the mirror your administrator set; the model of this PC is part of the catalog address, and every download is checked against the vendor's hash. Microsoft Graph: only what the Fleet and Packages pages read or publish after you sign in, and the group names you type when Look up groups is on. The author of PatchVice gets nothing, unless you turn on anonymous usage data below.",
+                "GitHub: which version is the latest, when PatchVice opens (at most once in 4 hours) and every 6 hours while it is open, and the download when you choose Install. The vendor catalogs and downloads go to Dell, HP or Lenovo only (downloads.dell.com, dl.dell.com, hpia.hpcloud.hp.com, ftp.hp.com, ftp.ext.hp.com, download.lenovo.com), or to the mirror your administrator set; the model of this PC is part of the catalog address, and every download is checked against the vendor's hash. Microsoft Graph: only what the Fleet and Packages pages read or publish after you sign in, and the group names you type when Look up groups is on. The author of PatchVice gets nothing, unless you turn on anonymous usage data below.",
                 "privacy network github graph intune dell hp lenovo catalog download"),
             D("usagedata", Privacy, "Send anonymous usage data", UsageText.Setting, UsageText.SettingMore,
                 "usage data telemetry analytics statistics anonymous crash privacy", "UsageData", null),

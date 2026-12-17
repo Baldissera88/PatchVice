@@ -65,6 +65,7 @@ namespace PatchVice
             col.Add(tools);
             col.Add(status);
             col.Add(device);
+            col.Add(new VersionCard());
             col.Add(notes);
             col.Add(actions);
             col.Add(recent);
@@ -191,6 +192,7 @@ namespace PatchVice
         {
             PreloadDemo();
             RefreshAll();
+            VersionShot.Apply(r != null ? r.Select : null);
             if (r != null && r.Select == "notes") notes.Open = true;
             if (r != null && r.Select == "scanning") ShotBusy(scan, "Scanning this PC", 40);
         }

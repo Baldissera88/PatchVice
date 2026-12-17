@@ -53,6 +53,40 @@ namespace PatchVice
         }
     }
 
+    // One row of Win32_PnPSignedDriver, as far as the lookup needs it.
+    public sealed class DriverRow
+    {
+        public string DeviceId;
+        public List<string> HardwareIds = new List<string>();
+        public string Version;
+    }
+
+    public static class DriverLookup
+    {
+        // The driver version of the device: the row with that device instance id, else the highest version among the rows
+        // that have the matched hardware id (the device may have another instance id after a driver install). Null: none.
+        public static string Pick(List<DriverRow> rows, string deviceId, string hardwareId)
+        {
+            if (rows == null) return null;
+            if (!string.IsNullOrEmpty(deviceId))
+                foreach (DriverRow r in rows)
+                    if (string.Equals(r.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(r.Version)) return r.Version;
+            if (string.IsNullOrEmpty(hardwareId)) return null;
+            string best = null;
+            foreach (DriverRow r in rows)
+            {
+                if (string.IsNullOrEmpty(r.Version)) continue;
+                bool has = false;
+                foreach (string h in r.HardwareIds) if (string.Equals(h, hardwareId, StringComparison.OrdinalIgnoreCase)) has = true;
+                if (!has) continue;
+                if (best == null) { best = r.Version; continue; }
+                int? c = Versions.TryCompare(r.Version, best);
+                if (c.HasValue && c.Value > 0) best = r.Version;
+            }
+            return best;
+        }
+    }
+
     public sealed class WindowsInstalledVersions : IInstalledVersionReader
     {
         public string Read(UpdateFinding f)
@@ -62,7 +96,8 @@ namespace PatchVice
                 CatalogUpdate u = f.Update;
                 if (u.Kind == UpdateKind.Bios) return ReadBios();
                 if (u.Kind == UpdateKind.Software) return ReadApp(u.Title, f.InstalledVersion);
-                if (f.MatchedDriver != null && !string.IsNullOrEmpty(f.MatchedDriver.DeviceId)) return ReadDriver(f.MatchedDriver.DeviceId);
+                string devId = f.MatchedDriver != null ? f.MatchedDriver.DeviceId : null;
+                if (!string.IsNullOrEmpty(devId) || !string.IsNullOrEmpty(f.MatchedHardwareId)) return ReadDriver(devId, f.MatchedHardwareId);
             }
             catch (Exception ex)
             {
@@ -82,16 +117,40 @@ namespace PatchVice
             return null;
         }
 
-        static string ReadDriver(string deviceId)
+        // By the device instance id; when Windows gave the device another id after the install (a driver that makes the device
+        // again), by the hardware id that was matched.
+        static string ReadDriver(string deviceId, string hardwareId)
         {
-            string q = "SELECT DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceID='" + deviceId.Replace("\\", "\\\\").Replace("'", "\\'") + "'";
-            using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\cimv2", q))
+            if (!string.IsNullOrEmpty(deviceId))
+            {
+                string q = "SELECT DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceID='" + Wql(deviceId) + "'";
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\cimv2", q))
+                    foreach (ManagementBaseObject o in s.Get())
+                    {
+                        object v = o["DriverVersion"];
+                        if (v != null && v.ToString().Trim().Length > 0) return v.ToString().Trim();
+                    }
+            }
+            if (string.IsNullOrEmpty(hardwareId)) return null;
+            List<DriverRow> rows = new List<DriverRow>();
+            string q2 = "SELECT DeviceID, DriverVersion, HardWareID FROM Win32_PnPSignedDriver WHERE HardWareID='" + Wql(hardwareId) + "'";
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\cimv2", q2))
                 foreach (ManagementBaseObject o in s.Get())
                 {
+                    DriverRow r = new DriverRow();
+                    r.DeviceId = o["DeviceID"] as string;
                     object v = o["DriverVersion"];
-                    if (v != null && v.ToString().Trim().Length > 0) return v.ToString().Trim();
+                    r.Version = v == null ? null : v.ToString().Trim();
+                    string h = o["HardWareID"] as string;
+                    if (!string.IsNullOrEmpty(h)) r.HardwareIds.Add(h);
+                    rows.Add(r);
                 }
-            return null;
+            return DriverLookup.Pick(rows, deviceId, hardwareId);
+        }
+
+        static string Wql(string text)
+        {
+            return text.Replace("\\", "\\\\").Replace("'", "\\'");
         }
 
         static string Key(string name)

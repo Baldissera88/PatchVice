@@ -110,8 +110,8 @@ namespace PatchVice
             return true;
         }
 
-        // Maps an exit code. Order: the code that stops the queue, success, reboot, not applicable. When a vendor gave no list,
-        // 0 is success and 3010 means restart. message is plain words for the user and the history.
+        // Maps an exit code. Order: the code that stops the queue, restart (3010 and 1641 always, and the vendor's restart codes), success,
+        // not applicable. When a vendor gave no list, 0 is success. message is plain words for the user and the history.
         public static InstallResult MapExit(CatalogUpdate u, int code, out string message)
         {
             int? stop = StopAfterCode(u);
@@ -122,17 +122,19 @@ namespace PatchVice
                 message = "Installed " + VersionText(u) + ". The PC is restarting now.";
                 return InstallResult.RebootInitiated;
             }
-            bool successListed = u.SuccessCodes != null && u.SuccessCodes.Count > 0;
+            // A restart code always means a restart, for every vendor, also when the catalog lists it among the success codes
+            // (Lenovo's list can be "0,3010"). Otherwise the restart would be missed and the driver reported as in use.
             bool rebootListed = u.RebootCodes != null && u.RebootCodes.Count > 0;
+            if (code == 3010 || code == 1641 || (rebootListed && u.RebootCodes.Contains(code)))
+            {
+                message = "Installed " + VersionText(u) + ". Restart the PC to finish.";
+                return InstallResult.SuccessReboot;
+            }
+            bool successListed = u.SuccessCodes != null && u.SuccessCodes.Count > 0;
             if ((successListed && u.SuccessCodes.Contains(code)) || (!successListed && code == 0))
             {
                 message = "Installed " + VersionText(u) + ".";
                 return InstallResult.Success;
-            }
-            if ((rebootListed && u.RebootCodes.Contains(code)) || (!rebootListed && code == 3010))
-            {
-                message = "Installed " + VersionText(u) + ". Restart the PC to finish.";
-                return InstallResult.SuccessReboot;
             }
             if (u.NotApplicableCodes != null && u.NotApplicableCodes.Contains(code))
             {

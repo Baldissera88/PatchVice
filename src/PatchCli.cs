@@ -34,8 +34,8 @@ namespace PatchVice
     //               "biosDate", "ecVersion", "os", "osBuild", "osDisplayVersion", "osArchitecture", "isAdmin",
     //               "onAcPower", "hasBattery", "batteryPercent", "bitLockerProtection", "rebootPending" },
     //   "catalog": { "source", "fetchedAt", "fromCache", "signatureChecked", "version" },
-    //   "summary": { "available", "upToDate", "notApplicable", "unknown", "byKind": { "bios": n, "driver": n, ... } },
-    //   "updates": [ { "id", "title", "kind", "state", "severity", "installedVersion", "version", "releaseDate",
+    //   "summary": { "available", "restartPending", "upToDate", "notApplicable", "unknown", "byKind": { "bios": n, "driver": n, ... } },
+    //   "updates": [ { "id", "title", "kind", "state", "restartPending", "severity", "installedVersion", "version", "releaseDate",
     //                  "sizeBytes", "reboot", "selected", "reason", "category", "url" } ],
     //   "results": [ { "id", "title", "kind", "result", "exitCode", "message", "started", "ended", "log" } ],
     //   "warnings": [ "..." ]
@@ -306,7 +306,7 @@ namespace PatchVice
             foreach (UpdateFinding f in scan.Findings)
             {
                 if (!kinds.Contains(f.Update.Kind)) continue;
-                if (onlyAvailable && f.State != UpdateState.Available) continue;
+                if (onlyAvailable && (f.State != UpdateState.Available || f.RestartPending)) continue;
                 if (f.State == UpdateState.Available && !SeverityMatches(f.Update.Severity, sev)) continue;
                 l.Add(f);
             }
@@ -516,18 +516,24 @@ namespace PatchVice
                     + (d.BiosDate.HasValue ? " from " + D(d.BiosDate) : "") + ", " + (d.OsCaption ?? "Windows") + ".");
             if (scan.Catalog != null) sb.AppendLine("Catalog: " + (scan.Catalog.FromCache ? "from the cache" : "fresh") + (scan.Catalog.SignatureChecked ? ", signature checked" : "") + ".");
             List<UpdateFinding> match = Matching(scan, a, policy, false);
-            int avail = 0;
-            foreach (UpdateFinding f in match) if (f.State == UpdateState.Available) avail++;
+            int avail = 0, waiting = 0;
+            foreach (UpdateFinding f in match) if (f.State == UpdateState.Available) { if (f.RestartPending) waiting++; else avail++; }
             sb.AppendLine(avail == 0 ? "No updates available." : avail + " update(s) available:");
+            if (waiting > 0 && avail == 0) sb.AppendLine(waiting + " update(s) installed already and finish after a restart:");
             foreach (UpdateFinding f in match)
             {
                 if (f.State != UpdateState.Available && a.Mode != CliMode.Scan) continue;
                 if (f.State == UpdateState.NotApplicable) continue;
                 CatalogUpdate u = f.Update;
-                sb.AppendLine("  " + StateTag(f.State) + " " + Vendors.KindName(u.Kind) + ": " + u.Title + " " + (u.Version ?? "") + (u.Severity == Severity.Critical ? " [critical]" : "") + (string.IsNullOrEmpty(f.Reason) ? "" : " - " + f.Reason));
+                sb.AppendLine("  " + StateTag(f) + " " + Vendors.KindName(u.Kind) + ": " + u.Title + " " + (u.Version ?? "") + (u.Severity == Severity.Critical ? " [critical]" : "") + (string.IsNullOrEmpty(f.Reason) ? "" : " - " + f.Reason));
             }
             foreach (string w in scan.Warnings) sb.AppendLine("Note: " + w);
             return sb.ToString().TrimEnd();
+        }
+
+        static string StateTag(UpdateFinding f)
+        {
+            return f.RestartPending ? "[restart]" : StateTag(f.State);
         }
 
         static string StateTag(UpdateState s)
@@ -615,6 +621,7 @@ namespace PatchVice
             w.EndObj();
             w.BeginObj("summary");
             w.Num("available", scan.AvailableCount);
+            w.Num("restartPending", scan.RestartCount);
             w.Num("upToDate", scan.Count(UpdateState.UpToDate));
             w.Num("notApplicable", scan.Count(UpdateState.NotApplicable));
             w.Num("unknown", scan.Count(UpdateState.Unknown));
@@ -632,6 +639,7 @@ namespace PatchVice
                 w.Str("title", u.Title);
                 w.Str("kind", Vendors.KindName(u.Kind).ToLowerInvariant());
                 w.Str("state", f.State.ToString().ToLowerInvariant());
+                w.Bool("restartPending", f.RestartPending);
                 w.Str("severity", u.Severity.ToString().ToLowerInvariant());
                 w.Str("installedVersion", f.InstalledVersion);
                 w.Str("version", u.Version);

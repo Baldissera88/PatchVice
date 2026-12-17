@@ -82,6 +82,7 @@ namespace PatchVice
         {
             Scanner s = new Scanner(VendorRegistry());
             s.AllowedKinds = PcSettings.ScanKinds();
+            s.Pending = NewPending();
             return s;
         }
 
@@ -100,9 +101,16 @@ namespace PatchVice
             return new History(ProgramDataAcl.HistoryFile);
         }
 
+        public static PendingStore NewPending()
+        {
+            return new PendingStore(ProgramDataAcl.PendingFile);
+        }
+
         public static Installer NewInstaller()
         {
-            return new Installer(NewDownloader(), new PatchProcess(), new WindowsInstallEnvironment(), NewHistory());
+            Installer i = new Installer(NewDownloader(), new PatchProcess(), new WindowsInstallEnvironment(), NewHistory());
+            i.Pending = NewPending();
+            return i;
         }
 
         public static Dictionary<Vendor, IVendorInstallPrep> Prep(DeviceInfo device)

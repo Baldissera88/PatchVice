@@ -56,6 +56,8 @@ namespace PatchVice
         // Reads the installed version again right before each item runs (never install an older or the same version).
         // Null: the real Windows reader is used when the environment is the real one, no check in tests with fake environments.
         public IInstalledVersionReader VersionReader;
+        // Waits between the reads that check what Windows uses after an install (milliseconds). Null: Thread.Sleep.
+        public Action<int> Sleep;
     }
 
     public sealed class InstallProgress
@@ -76,6 +78,9 @@ namespace PatchVice
         readonly IProcessRunner runner;
         readonly IInstallEnvironment env;
         readonly History history;
+        // The installs that wait for a restart. An item with an entry here is not installed again; a new SuccessReboot is written to it.
+        // Null: no list (tests, demo).
+        public PendingStore Pending;
 
         public Installer(Downloader downloader, IProcessRunner runner, IInstallEnvironment env, History history)
         {
@@ -227,6 +232,10 @@ namespace PatchVice
             CatalogUpdate u = f.Update;
             InstallOutcome oc = Begin(f);
             r.Log.Info("--- " + Vendors.KindName(u.Kind) + " " + u.Id + " " + u.Title + " (" + (f.InstalledVersion ?? "?") + " -> " + (u.Version ?? "?") + ")");
+
+            // Installed already, waiting for the restart that makes Windows use it.
+            string waiting = WaitsForRestart(f);
+            if (waiting != null) return Finish(r, f, oc, InstallResult.Skipped, 0, waiting, false);
 
             // A package this one needs has failed.
             if (u.Requires != null)
@@ -411,6 +420,20 @@ namespace PatchVice
                 if (pr.TimedOut) return Finish(r, f, oc, InstallResult.Failed, 0, "The installer took longer than " + (timeoutMs / 60000) + " minutes and was stopped.", true);
                 string msg;
                 InstallResult res = InstallerRules.MapExit(u, pr.ExitCode, out msg);
+                if (res == InstallResult.Success || res == InstallResult.SuccessReboot)
+                {
+                    // Does Windows use the new version now? A driver often does only after a restart (BIOS is never checked here).
+                    IInstalledVersionReader after = o.VersionReader ?? (env as IInstalledVersionReader);
+                    if (after != null && InstallVerify.Applies(u.Kind))
+                    {
+                        Report(r, f, "Installing", 100, null);
+                        Action<int> sleep = o.Sleep ?? new Action<int>(Thread.Sleep);
+                        VerifyResult vr = InstallVerify.Check(f, res, msg, after, sleep, delegate { return r.Cancel.IsCancellationRequested; });
+                        if (vr.Log != null) { if (vr.Warn) r.Log.Warn(vr.Log); else r.Log.Info(vr.Log); }
+                        res = vr.Result;
+                        msg = vr.Message;
+                    }
+                }
                 if (res == InstallResult.Success || res == InstallResult.SuccessReboot || res == InstallResult.RebootInitiated)
                 {
                     // A BIOS waits for the restart; firmware that needs none can have BitLocker back now.
@@ -418,7 +441,10 @@ namespace PatchVice
                     msg += suffix;
                 }
                 if (res == InstallResult.SuccessReboot || res == InstallResult.RebootInitiated)
+                {
                     env.MarkRebootPending("PatchVice " + u.Id);
+                    RememberPending(r, f);
+                }
                 return Finish(r, f, oc, res, pr.ExitCode, msg, true);
             }
             catch (HashMismatchException ex)
@@ -435,6 +461,34 @@ namespace PatchVice
                 if (held != null) held.Dispose();
                 if (suspendedNow && !staged) ResumeBitLocker(r);
             }
+        }
+
+        // Null when the update may be installed; else why not: it was installed before and waits for the restart.
+        string WaitsForRestart(UpdateFinding f)
+        {
+            const string text = "Installed already; waits for a restart.";
+            if (f.RestartPending) return text;
+            if (Pending == null) return null;
+            try
+            {
+                string w;
+                DateTime? boot = env.LastBootTime();
+                foreach (PendingEntry e in Pending.Load(out w))
+                    if (PendingStore.Matches(e, f.Update) && !PendingStore.Restarted(e, boot)) return text;
+            }
+            catch (Exception) { }
+            return null;
+        }
+
+        void RememberPending(Run_ r, UpdateFinding f)
+        {
+            if (Pending == null || r.O.DryRun) return;
+            try
+            {
+                string err = Pending.Add(PendingStore.For(f, env.Now, env.LastBootTime()));
+                if (err != null) r.Log.Warn("The restart could not be noted for the next scan: " + err);
+            }
+            catch (Exception ex) { r.Log.Warn("The restart could not be noted for the next scan: " + ex.Message); }
         }
 
         // Null when the script of the command (if any) may run; else the reason it does not. allowed: the script restarts the PC and may.

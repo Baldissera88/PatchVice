@@ -22,6 +22,8 @@ namespace PatchVice
         public string Notes;
         public bool Prerelease;
         public DateTime CheckedUtc;
+        // Made from what an earlier check remembered: it has no download addresses, so Update asks GitHub again.
+        public bool FromMemory;
 
         // An MSI install takes the MSI, a copy run from a folder the exe. Both need SHA256SUMS.txt.
         public bool CanInstallWith(bool installed)
@@ -272,7 +274,7 @@ namespace PatchVice
 
         public static bool BlockedByPolicy
         {
-            get { return UpdateGate.BlockedByPolicy(new LiveRegistry()); }
+            get { return UpdateGate.BlockedByPolicy(new LiveRegistry()) || Policy.DisableUpdateCheck; }
         }
 
         public static bool Enabled
@@ -310,20 +312,27 @@ namespace PatchVice
             UpdateInfo r = new UpdateInfo();
             string blocked = Blocked;
             if (blocked != null) { r.Error = blocked; return r; }
+            // The policy stops the check before any call to the network.
+            if (BlockedByPolicy) { r.Error = "Your organization has turned this off with the policy value " + UpdateGate.PolicyValue + "."; return r; }
+            VersionGlue.Begin();
             try
             {
-                string json = Fetch(ApiUrl);
-                Parse(json, r);
-                r.CheckedUtc = DateTime.UtcNow;
-                if (StillPublishing(r)) return r;
-                Settings.Set("UpdateChecked", r.CheckedUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+                try
+                {
+                    string json = Fetch(ApiUrl);
+                    Parse(json, r);
+                    r.CheckedUtc = DateTime.UtcNow;
+                    if (StillPublishing(r)) return r;
+                    Settings.Set("UpdateChecked", r.CheckedUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+                }
+                catch (WebException ex)
+                {
+                    HttpWebResponse hr = ex.Response as HttpWebResponse;
+                    r.Error = hr != null && hr.StatusCode == HttpStatusCode.NotFound ? "No release has been published yet." : "GitHub could not be reached.";
+                }
+                catch (Exception) { r.Error = "GitHub could not be reached."; }
             }
-            catch (WebException ex)
-            {
-                HttpWebResponse hr = ex.Response as HttpWebResponse;
-                r.Error = hr != null && hr.StatusCode == HttpStatusCode.NotFound ? "No release has been published yet." : "GitHub could not be reached.";
-            }
-            catch (Exception) { r.Error = "GitHub could not be reached."; }
+            finally { VersionGlue.Record(r); }
             return r;
         }
 
@@ -423,18 +432,26 @@ namespace PatchVice
                 + "It can also be that the installer was stopped, or that this PatchVice is not the installed one.";
         }
 
-        public static bool IsInstalled
+        // InstallDir of the MSI under HKLM\SOFTWARE\PatchVice, or null.
+        public static string RegisteredInstallDir
         {
             get
             {
                 try
                 {
-                    string dir;
                     using (RegistryKey b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
                     using (RegistryKey k = b.OpenSubKey(@"SOFTWARE\PatchVice"))
-                        dir = k != null ? k.GetValue("InstallDir") as string : null;
-                    return SameFolder(dir, Path.GetDirectoryName(AppInfo.Location));
+                        return k != null ? k.GetValue("InstallDir") as string : null;
                 }
+                catch (Exception) { return null; }
+            }
+        }
+
+        public static bool IsInstalled
+        {
+            get
+            {
+                try { return SameFolder(RegisteredInstallDir, Path.GetDirectoryName(AppInfo.Location)); }
                 catch (Exception) { return false; }
             }
         }

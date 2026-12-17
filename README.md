@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.3" src="https://img.shields.io/badge/version-1.2.3-005fb8">
+  <img alt="Version 1.2.4" src="https://img.shields.io/badge/version-1.2.4-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -78,6 +78,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **Policies** in an ADMX template: the Smart updates settings, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
 - **Mirrors.** Read each vendor catalog from your own https mirror, for PCs behind a firewall.
 - **Read only mode.** One policy hides every install and publish button.
+- **Version and update check.** Home shows the installed version, how it was installed (MSI or portable), when PatchVice last checked GitHub, and a newer version with its release notes and an **Update** button. The check runs in the background when PatchVice opens, at most every 4 hours, and installs nothing until you press Update. The policy `DisableUpdateCheck` turns it off.
 - **Your look.** The seven themes of the Vice family, a sidebar that folds to icons, Back and Forward like a browser, and a command palette (Ctrl+K) that finds a page or an action by typing.
 - **Try it without a PC of that make.** `PatchVice.exe --demo dell`, `hp` or `lenovo` opens a made-up PC with typical updates.
 
@@ -184,8 +185,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {DD9307E4-B238-4372-9F25-B284C48D3E3E} /qn` |
-| Detection | MSI product code `{DD9307E4-B238-4372-9F25-B284C48D3E3E}` (version 1.2.3) |
+| Uninstall command | `msiexec /x {D0FBA917-FB36-426A-BCA9-AB509399BDE5} /qn` |
+| Detection | MSI product code `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` (version 1.2.4) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
@@ -368,7 +369,7 @@ The Fleet and Driver approvals permissions are asked for at sign-in unless you t
 
 ## Privacy and safety
 
-Scanning, drivers, software, history and reports read this PC and the vendor catalog and change nothing. PatchVice talks to the vendor hosts for your PC's maker, to GitHub to ask for the latest release (shortly after it opens and then every 6 hours; turn it off in Settings or with a policy), to Microsoft only when you sign in, and, only if you turn it on, to Azure Application Insights with [anonymous usage data](PRIVACY.md). It talks to nothing else.
+Scanning, drivers, software, history and reports read this PC and the vendor catalog and change nothing. PatchVice talks to the vendor hosts for your PC's maker, to GitHub to ask for the latest release (shortly after it opens, at most once in 4 hours, and then every 6 hours while it stays open; turn it off in Settings or with a policy), to Microsoft only when you sign in, and, only if you turn it on, to Azure Application Insights with [anonymous usage data](PRIVACY.md). It talks to nothing else.
 
 - **What goes to a vendor.** Only requests for catalogs and update files. The model id of your PC is in the address of the catalog (such as `0BDA` for Dell, the platform id for HP and the machine type for Lenovo), because that is how the vendor publishes them. No name, serial number, user or tenant is sent. See [PRIVACY.md](PRIVACY.md).
 - **Downloads are checked.** https only, to an allow-list of vendor hosts (and your mirror hosts). A catalog cab whose signature fails is refused. A file whose hash does not match is deleted and never run.

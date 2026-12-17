@@ -21,6 +21,8 @@ namespace PatchVice
         public static string Downloads { get { return Path.Combine(Root, "Downloads"); } }
         public static string Logs { get { return Path.Combine(Root, "Logs"); } }
         public static string HistoryFile { get { return Path.Combine(Root, "History.jsonl"); } }
+        // The installs that wait for a restart (see PendingStore). Users can read it, only administrators write it.
+        public static string PendingFile { get { return WinPath.Combine(Root, "Pending.json"); } }
 
         // A cache folder the current user can write: the ProgramData one for an administrator, else one in the user's profile.
         public static string UserCache

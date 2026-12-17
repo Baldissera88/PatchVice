@@ -20,6 +20,8 @@ namespace PatchVice
         string SystemTool(string exe);
         // Remember that a restart is needed (HKLM\SOFTWARE\PatchVice\RebootPending), until the PC has restarted.
         void MarkRebootPending(string reason);
+        // When Windows started; null when not known.
+        DateTime? LastBootTime();
     }
 
     public sealed class WindowsInstallEnvironment : IInstallEnvironment, IInstalledVersionReader
@@ -45,6 +47,16 @@ namespace PatchVice
         public string ComputerName { get { return Environment.MachineName; } }
         public DateTime Now { get { return DateTime.Now; } }
         public string SystemTool(string exe) { return PatchProcessRules.ResolveSystemTool(exe); }
+
+        public DateTime? LastBootTime()
+        {
+            try
+            {
+                string raw = BootStamp();
+                return string.IsNullOrEmpty(raw) ? (DateTime?)null : ManagementDateTimeConverter.ToDateTime(raw);
+            }
+            catch (Exception) { return null; }
+        }
 
         static string BootStamp()
         {

@@ -19,6 +19,8 @@ namespace PatchVice
         // Updates that are Available, by kind.
         public Dictionary<UpdateKind, int> AvailableByKind = new Dictionary<UpdateKind, int>();
         public int AvailableCount;
+        // Available updates that PatchVice installed already and that finish after a restart; they are not in AvailableCount.
+        public int RestartCount;
         public List<string> Warnings = new List<string>();
         public TimeSpan Duration;
 
@@ -44,6 +46,8 @@ namespace PatchVice
         public List<UpdateKind> AllowedKinds;
         // Keep NotApplicable findings (with their reason). The window hides them by default.
         public bool IncludeNotApplicable = true;
+        // The installs that wait for a restart. Matching Available findings get RestartPending and are not ticked. Null: none.
+        public PendingStore Pending;
 
         public Scanner(Dictionary<Vendor, IVendorCatalog> catalogs)
         {
@@ -106,8 +110,9 @@ namespace PatchVice
                     f.Selected = DefaultSelected(f);
                     r.Findings.Add(f);
                 }
+                ApplyPending(r.Findings, d, Pending, r.Warnings);
                 Sort(r.Findings);
-                Count(r);
+                Recount(r);
                 log(r.AvailableCount + " update(s) available.");
                 return r;
             }
@@ -131,10 +136,41 @@ namespace PatchVice
             return AllowedKinds.Contains(k);
         }
 
+        // Marks the Available findings that were installed before the last restart of the PC and drops the entries that are done.
+        public static void ApplyPending(List<UpdateFinding> findings, DeviceInfo d, PendingStore store, List<string> warnings)
+        {
+            if (store == null || findings == null) return;
+            try
+            {
+                string warn;
+                store.Load(out warn);
+                if (warn != null && warnings != null) warnings.Add(warn);
+                DateTime now = d != null ? d.ScannedAt : DateTime.Now;
+                List<PendingEntry> waiting = store.Refresh(d != null ? d.LastBoot : null, now, findings);
+                foreach (UpdateFinding f in findings)
+                {
+                    if (f.State != UpdateState.Available) continue;
+                    foreach (PendingEntry e in waiting)
+                        if (PendingStore.Matches(e, f.Update))
+                        {
+                            f.RestartPending = true;
+                            f.PendingInstalledAt = e.InstalledAt;
+                            f.Reason = PendingStore.ReasonText(e.InstalledAt, now);
+                            f.Selected = false;
+                            break;
+                        }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (warnings != null) warnings.Add("The list of installs that wait for a restart could not be used: " + ex.Message);
+            }
+        }
+
         // Pre-selected: Available and not Optional; a BIOS is shown selected too. Anything else is not.
         public static bool DefaultSelected(UpdateFinding f)
         {
-            if (f.State != UpdateState.Available) return false;
+            if (f.State != UpdateState.Available || f.RestartPending) return false;
             if (f.Update.Kind == UpdateKind.Bios) return true;
             return f.Update.Severity != Severity.Optional;
         }
@@ -171,14 +207,20 @@ namespace PatchVice
             }
         }
 
-        static void Count(ScanResult r)
+        // Makes the counts of a result again from its findings.
+        public static void Recount(ScanResult r)
         {
+            r.CountByState.Clear();
+            r.AvailableByKind.Clear();
+            r.AvailableCount = 0;
+            r.RestartCount = 0;
             foreach (UpdateFinding f in r.Findings)
             {
                 int n;
                 r.CountByState[f.State] = r.CountByState.TryGetValue(f.State, out n) ? n + 1 : 1;
                 if (f.State == UpdateState.Available)
                 {
+                    if (f.RestartPending) { r.RestartCount++; continue; }
                     r.AvailableByKind[f.Update.Kind] = r.AvailableByKind.TryGetValue(f.Update.Kind, out n) ? n + 1 : 1;
                     r.AvailableCount++;
                 }

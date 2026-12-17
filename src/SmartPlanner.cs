@@ -55,6 +55,14 @@ namespace PatchVice
 
             if (!st.FirstSeen.ContainsKey(key)) st.FirstSeen[key] = now;
 
+            // 0. installed already (by PatchVice, in any way) and waiting for the restart that makes Windows use it
+            if (f.RestartPending)
+            {
+                p.Reason = WaitReason.RestartAlreadyPending;
+                p.NotBefore = nextWindow;
+                p.Text = "Installed already. Windows uses it after the restart that is waiting.";
+                return p;
+            }
             // 1. holds
             string why = HeldBy(u, key, s, st);
             if (why != null)

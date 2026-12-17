@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.3** (latest) | Fixes "Illegal characters in path" on every install and dry run on Windows | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| **1.2.4** (latest) | An install that needs a restart is now reported as one: exit code 3010 always means restart, and after each driver, firmware or dock install PatchVice checks what Windows uses. Installs that wait for a restart are remembered, so the next scan, Smart updates and `/install` do not install them again | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| 1.2.3 | Fixes "Illegal characters in path" on every install and dry run on Windows | |
 | 1.2.2 | Installs over a 1.2.1 test build ("Another version of this product is already installed" before). A rebuild of the same version now upgrades in place too | |
 | 1.2.1 | PatchVice never installs an older or the same version: checked when it scans and again right before each install, for Dell, HP and Lenovo and every kind. Lenovo checks now follow Lenovo's own rules (driver date and version, Windows build, firmware revision), a package for hardware the PC doesn't have is not for this PC, duplicate packages are merged, and titles are shorter | |
 | 1.2.0 | No unintended restarts. Smart updates get a Mode (Off, Report only, On) and a restart rule (Remind or Deadline). A forced restart happens only outside active hours, after proof that the user was told (2 notices, 24 hours), never while the user is typing, never during a call or a presentation (grace 72 hours), can be postponed once by 1 hour, and only when the status is fresh. With nobody signed in the restart takes 60 seconds, an unknown user or idle time holds it, and with another user signed in no one can choose Restart now. A countdown is stopped when the policy turns off. Vendor self-restarts are blocked: HP -r and its variants, Dell /r, Lenovo reboot type 1 and 4 only when nobody is signed in, msiexec /norestart REBOOT=ReallySuppress, Inno /NORESTART, script wrappers read before they run, and a restart watch. PatchVice also finds other update tools on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) and shows them on the PC, on Home, in the status, in the PV1 line (`conflicts=`) and in a Fleet column. The PV1 line also carries `mode=` | |
@@ -14,6 +15,29 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.4
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### New
+
+- **The version on Home.** A PatchVice card on Home shows the installed version, how it was installed ("Installed with the MSI in C:\Program Files\PatchVice" or "Portable, running from" the folder), when PatchVice last checked for updates, and the result: Up to date, a newer version with a short plain-text version of its release notes and an **Update** button (the existing updater: checksum checked, PatchVice closes, installs and starts again), "Could not check for updates" with **Try again** (no connection, GitHub not reachable or no release yet, never an error box), or "Update check is turned off by your administrator".
+- **A check when PatchVice opens, at most every 4 hours.** The check runs in the background a few seconds after the window is shown, never blocks the start and shows no dialog: only the card and the note in the status strip. The time of the last check is kept in the user's settings, and what it found is shown again at the next start without asking GitHub. The command line (`/scan`, `/install`, `/agent`, `/notify` and the rest) never checks. Nothing is installed until you press Update. The setting is now called **Check for updates when PatchVice opens** (on by default), and the policy `DisableUpdateCheck` overrides it with no network call at all.
+- The logic of the card is in one file, `src/ViceVersion.cs`, with no window code, so that the other Vice apps get the same card.
+
+### Fixed
+
+- A driver that needs a restart was reported as installed and in use. On a Lenovo ThinkPad P16s (21KS) the Intel Serial IO driver ended with exit code 3010, but Lenovo lists 3010 as a success code, so it counted as plain success and no restart was asked for. Exit codes 3010 and 1641 now always mean "installed, restart needed", for Dell, HP and Lenovo, also when the catalog lists them as success.
+- After a driver, firmware or dock install PatchVice now reads the installed version again (up to 15 seconds, every 3 seconds) and says what Windows uses. If Windows uses the new version, the message says so. If it still uses the old one, the result is "installed, restart needed" and the message says that Windows switches after a restart, also when the installer ended with exit code 0 (the Intel HID Event Filter driver on the 21KS). If the version cannot be read, the result stays and the message says "(not verified)". A BIOS is never checked this way, because it applies at the restart. For software, PatchVice reads the version from the uninstall keys and warns when Windows still lists the old one.
+- A scan right after such an install showed the same drivers as new, and Smart updates or `/install` could install them again and again. PatchVice now notes each install that waits for a restart in `%ProgramData%\PatchVice\Pending.json` (readable by users, written by administrators; a file that is not valid is set aside). Until the PC has restarted, or the new version is reached, the scan shows the update as "Restart needed" (`[restart]` on the command line), it is not ticked, the installer skips it ("Installed already; waits for a restart."), and Smart updates plan it as waiting for the restart. Home says "2 updates finish after a restart". `/detect` does not report them, `/install` leaves them out, and the JSON report has `restartPending` in the summary and on each update.
+- `/install` counts "installed and need a restart" from the checked result, and ends with exit code 3010 when any update needs a restart (2 when something failed).
 
 ## PatchVice 1.2.3
 
@@ -232,13 +256,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.3 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.4 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {DD9307E4-B238-4372-9F25-B284C48D3E3E} /qn` |
+| Uninstall command | `msiexec /x {D0FBA917-FB36-426A-BCA9-AB509399BDE5} /qn` |
+| Product code (1.2.4) | `{D0FBA917-FB36-426A-BCA9-AB509399BDE5}` |
 | Product code (1.2.3) | `{DD9307E4-B238-4372-9F25-B284C48D3E3E}` |
 | Product code (1.2.2) | `{D8510C0E-0705-421F-954D-A0D7AC74516D}` |
 | Product code (1.2.1) | `{DB694FFB-F3CF-4E25-A34A-5DC68144AF93}` |
@@ -247,4 +272,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.3 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.4 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

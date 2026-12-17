@@ -108,6 +108,14 @@ namespace PatchVice
                 s.Detail = scan.Error;
                 return s;
             }
+            if (scan.AvailableCount == 0 && scan.RestartCount > 0)
+            {
+                s.Tone = StatusTone.Info;
+                int w = scan.RestartCount;
+                s.Headline = w + (w == 1 ? " update finishes" : " updates finish") + " after a restart";
+                s.Detail = "PatchVice installed " + (w == 1 ? "it" : "them") + " already. Windows uses " + (w == 1 ? "it" : "them") + " after the next restart.";
+                return s;
+            }
             if (scan.AvailableCount == 0)
             {
                 s.Tone = StatusTone.Good;
@@ -128,6 +136,7 @@ namespace PatchVice
             List<string> detail = new List<string>();
             if (critical > 0) { s.Tone = StatusTone.Warn; detail.Add(Count(critical, "is critical", "are critical")); }
             if (scan.AvailableOf(UpdateKind.Bios) > 0) detail.Add("The BIOS update restarts the PC to finish, so it is installed last.");
+            if (scan.RestartCount > 0) detail.Add(scan.RestartCount + (scan.RestartCount == 1 ? " more finishes" : " more finish") + " after a restart");
             s.Detail = string.Join(". ", detail.ToArray());
             if (s.Detail.Length > 0 && !s.Detail.EndsWith(".")) s.Detail += ".";
             if (s.Detail.Length > 0) s.Detail = char.ToUpperInvariant(s.Detail[0]) + s.Detail.Substring(1);
@@ -191,6 +200,12 @@ namespace PatchVice
                 case UpdateState.NotApplicable: return "Not for this PC";
                 default: return "Not sure";
             }
+        }
+
+        // The chip text of a finding: "Restart needed" for one that is installed and waits for a restart.
+        public static string StateText(UpdateFinding f)
+        {
+            return f != null && f.RestartPending ? "Restart needed" : StateText(f == null ? UpdateState.Unknown : f.State);
         }
 
         public static string RebootText(CatalogUpdate u)
@@ -332,7 +347,7 @@ namespace PatchVice
         {
             List<UpdateFinding> l = new List<UpdateFinding>();
             if (all == null) return l;
-            foreach (UpdateFinding f in all) if (f != null && f.Update != null && f.Selected && f.State == UpdateState.Available) l.Add(f);
+            foreach (UpdateFinding f in all) if (f != null && f.Update != null && f.Selected && f.State == UpdateState.Available && !f.RestartPending) l.Add(f);
             return l;
         }
 

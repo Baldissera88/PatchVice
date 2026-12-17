@@ -71,7 +71,7 @@ A BIOS password you type is never saved, logged or written to a file by PatchVic
 
 ## The update check
 
-Shortly after PatchVice opens, and then every 6 hours, PatchVice asks GitHub for the latest release of `Baldissera88/PatchVice`. It is one request, like a browser would make, so GitHub sees the address of the PC and the version of PatchVice in the request. PatchVice sends no name and no identifier. It does not ask as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or while a task sequence runs. The command line never asks, and the demo does not ask at all.
+Shortly after PatchVice opens (at most once in 4 hours), and then every 6 hours while it stays open, PatchVice asks GitHub for the latest release of `Baldissera88/PatchVice`. It is one request, like a browser would make, so GitHub sees the address of the PC and the version of PatchVice in the request. PatchVice sends no name and no identifier. It does not ask as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, or while a task sequence runs. The command line never asks, and the demo does not ask at all.
 
 Turn it off in Settings > Updates, or for everyone with the policy `DisableUpdateCheck = 1` under `HKLM\SOFTWARE\Policies\PatchVice`.
 

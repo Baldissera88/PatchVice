@@ -74,6 +74,8 @@ namespace PatchVice.Tests
         public DateTime Now { get { now = now.AddSeconds(1); return now; } }
         public string SystemTool(string exe) { return exe; }
         public void MarkRebootPending(string reason) { Marked.Add(reason); }
+        public DateTime? Boot = new DateTime(2026, 3, 12, 6, 0, 0);
+        public DateTime? LastBootTime() { return Boot; }
     }
 
     public sealed class FakeCatalog : IVendorCatalog

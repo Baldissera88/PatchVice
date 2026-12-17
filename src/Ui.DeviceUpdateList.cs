@@ -205,7 +205,7 @@ namespace PatchVice
 
         static bool CanTick(UpdateFinding f)
         {
-            return f.State == UpdateState.Available;
+            return f.State == UpdateState.Available && !f.RestartPending;
         }
 
         public void ToggleTick(UpdateFinding f)
@@ -292,7 +292,7 @@ namespace PatchVice
         void AnnounceCurrent()
         {
             if (current == null) return;
-            AccessibleDescription = current.Update.Title + ", " + PcText.StateText(current.State) + ", " + PcText.SeverityText(current.Update.Severity) + (current.Selected ? ", ticked" : "");
+            AccessibleDescription = current.Update.Title + ", " + PcText.StateText(current) + ", " + PcText.SeverityText(current.Update.Severity) + (current.Selected ? ", ticked" : "");
             try { AccessibilityNotifyClients(AccessibleEvents.NameChange, -1); } catch (Exception) { }
         }
 
@@ -584,7 +584,7 @@ namespace PatchVice
             if (index == hover && hoverLink < 0) back = Theme.Over(back, theme.Hover);
             if (cur) back = Theme.Mix(back, theme.AccentSoft, 0.55f);
             using (SolidBrush b = new SolidBrush(back)) g.FillRectangle(b, 0, r.Y, Width, r.H);
-            if (f.Selected && f.State == UpdateState.Available)
+            if (f.Selected && f.State == UpdateState.Available && !f.RestartPending)
                 using (SolidBrush b = new SolidBrush(theme.Accent)) g.FillRectangle(b, 0, r.Y + Dpi.S(8), Dpi.S(3), ItemH - Dpi.S(16));
             using (Pen p = new Pen(theme.Divider)) g.DrawLine(p, 0, r.Y + r.H - 1, Width, r.Y + r.H - 1);
 
@@ -600,11 +600,11 @@ namespace PatchVice
             // the chips at the right
             int right = Width - Pad;
             bool narrow = Width < Dpi.S(560);
-            string stateText = PcText.StateText(f.State);
+            string stateText = PcText.StateText(f);
             int sw = Chips.Width(stateText);
             int cy = r.Y + (ItemH - Chips.Height) / 2;
             right -= sw;
-            Chips.Paint(g, theme, stateText, Chips.StateTone(f.State), right, cy);
+            Chips.Paint(g, theme, stateText, Chips.StateTone(f), right, cy);
             if (!narrow && f.State == UpdateState.Available)
             {
                 string sev = PcText.SeverityText(u.Severity);
@@ -616,7 +616,7 @@ namespace PatchVice
             Color titleColor = f.State == UpdateState.Available || f.State == UpdateState.Unknown ? theme.Text : theme.Text2;
             Draw.Text(g, u.Title, Fonts.UiSemibold, new Rectangle(x, r.Y + Dpi.S(8), textW, Fonts.UiSemibold.Height + 2), titleColor, Draw.Line);
             string line2;
-            if (f.State == UpdateState.NotApplicable || f.State == UpdateState.Unknown) line2 = PcText.WhyText(f);
+            if (f.State == UpdateState.NotApplicable || f.State == UpdateState.Unknown || f.RestartPending) line2 = PcText.WhyText(f);
             else
             {
                 List<string> parts = new List<string>();
@@ -702,7 +702,7 @@ namespace PatchVice
             CatalogUpdate u = f.Update;
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             sb.AppendLine(u.Title);
-            sb.AppendLine(Vendors.KindName(u.Kind) + ", " + PcText.StateText(f.State) + ", " + PcText.SeverityText(u.Severity));
+            sb.AppendLine(Vendors.KindName(u.Kind) + ", " + PcText.StateText(f) + ", " + PcText.SeverityText(u.Severity));
             if (!string.IsNullOrEmpty(PcText.VersionChangeAscii(f))) sb.AppendLine("Version: " + PcText.VersionChangeAscii(f));
             sb.AppendLine(PcText.WhyText(f));
             if (!string.IsNullOrEmpty(u.Id)) sb.AppendLine("Vendor id: " + u.Id);
