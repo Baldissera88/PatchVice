@@ -17,7 +17,9 @@ namespace PatchVice
             {
                 string n = Normalize(h);
                 if (n == c) return 4;
-                if (StartsAtBoundary(n, c))
+                // Lenovo often writes an id without its bus ("VEN_8086&DEV_51CA&SUBSYS_231417AA" for "PCI\VEN_8086&DEV_51CA&...",
+                // "VEN_10EC&DEV_0257" for "HDAUDIO\FUNC_01&VEN_10EC&DEV_0257&..."), as Lenovo's own tools match it inside the id.
+                if (StartsAtBoundary(n, c) || (c.IndexOf('\\') < 0 && ContainsAtBoundary(n, c)))
                 {
                     // A prefix that names only the maker ("PCI\VEN_8086", "USB\VID_0BDA") is no device: every Intel device would match.
                     int r = !NamesDevice(c) ? 1 : c.Contains("&REV_") ? 4 : c.Contains("&SUBSYS_") ? 3 : 2;
@@ -82,6 +84,23 @@ namespace PatchVice
             int slash = id.IndexOf('\\');
             string rest = slash >= 0 ? id.Substring(slash + 1) : id;
             return rest.IndexOf('&') > 0;
+        }
+
+        // The id without a bus appears inside a full id, after the bus ('\\') or after '&', and ends at '&', '\\' or the end.
+        static bool ContainsAtBoundary(string full, string part)
+        {
+            if (part.Length == 0) return false;
+            int from = 0;
+            while (true)
+            {
+                int i = full.IndexOf(part, from, StringComparison.Ordinal);
+                if (i < 0) return false;
+                bool before = i > 0 && (full[i - 1] == '\\' || full[i - 1] == '&');
+                int end = i + part.Length;
+                bool after = end == full.Length || full[end] == '&' || full[end] == '\\';
+                if (before && after) return true;
+                from = i + 1;
+            }
         }
 
         static bool StartsAtBoundary(string full, string prefix)
