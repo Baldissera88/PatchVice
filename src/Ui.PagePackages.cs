@@ -34,7 +34,7 @@ namespace PatchVice
 
         public PackagesPage()
         {
-            tabs.SetTabs("BIOS app for Intune", "Driver pack for OS deployment", "Remediation scripts", "Smart updates rollout");
+            tabs.SetTabs("BIOS app for Intune", "Driver pack for OS deployment", "Remediation scripts", "Smart updates rollout", "Provisioning app for Intune");
             tabs.AccessibleName = "Package kinds";
             tabs.Dock = DockStyle.Fill;
             tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); };
@@ -44,6 +44,8 @@ namespace PatchVice
             BuildDrivers();
             BuildScripts();
             BuildSmartRollout();
+            BuildProvision();
+            Body.Controls.Add(provisionView);
             Body.Controls.Add(smartRolloutView);
             Body.Controls.Add(scriptsView);
             Body.Controls.Add(driversView);
@@ -72,6 +74,7 @@ namespace PatchVice
             driversView.Visible = i == 1;
             scriptsView.Visible = i == 2;
             smartRolloutView.Visible = i == 3;
+            provisionView.Visible = i == 4;
             SyncBios();
             SyncDrivers();
         }
@@ -133,6 +136,7 @@ namespace PatchVice
             l.Add(new PageCommand("Packages: driver pack for OS deployment", "Download and unpack a driver pack for Configuration Manager", delegate { tabs.Selected = 1; }));
             l.Add(new PageCommand("Packages: remediation scripts", "Make the Intune remediation scripts that run PatchVice", delegate { tabs.Selected = 2; }));
             l.Add(new PageCommand("Packages: Smart updates rollout", "Make the scripts, ring settings and policy files that roll Smart updates out", delegate { tabs.Selected = 3; }));
+            l.Add(new PageCommand("Packages: provisioning app for Intune", "Make the Win32 app that brings BIOS, firmware and drivers current during Autopilot", delegate { tabs.Selected = 4; }));
             return l;
         }
 
@@ -203,6 +207,7 @@ namespace PatchVice
             ShotBios(sel);
             if (sel == "drivers" || sel == "exported") { tabs.Selected = 1; ShotDrivers(sel); }
             else if (sel == "smart-rollout") ShotSmartRollout();
+            else if (sel == "provision") ShotProvision();
             else if (sel == "scripts" || sel == "scripts-bios") { tabs.Selected = 2; ShotScripts(sel == "scripts-bios"); }
         }
     }

@@ -175,19 +175,23 @@ namespace PatchVice
             othersLine.Enabled = false;
             ToolStripMenuItem restart = new ToolStripMenuItem("Restart now");
             ToolStripMenuItem restartYes = new ToolStripMenuItem("Yes, restart now (save your work first)");
-            restartYes.Click += delegate { Safe(delegate { engine.RestartNow(); }); };
+            restartYes.Click += delegate { Safe(delegate { if (engine.RestartNow() == null) PipeRelay.Mirror(SmartChoiceRules.RestartNow, null); }); };
             restart.DropDownItems.Add(restartYes);
             ToolStripMenuItem cancelRestart = new ToolStripMenuItem("Cancel the restart");
             cancelRestart.Click += delegate { Safe(delegate { engine.CancelRestart(); }); };
             ToolStripMenuItem postpone = new ToolStripMenuItem("Postpone the restart 1 hour");
-            postpone.Click += delegate { Safe(delegate { engine.PostponeCountdown(); }); };
+            postpone.Click += delegate { Safe(delegate { PipeRelay.Mirror(SmartChoiceRules.RestartLater, engine.PostponeCountdown()); }); };
             ToolStripMenuItem tonight = new ToolStripMenuItem("Restart tonight");
-            tonight.Click += delegate { Safe(delegate { engine.Tonight(); }); };
+            tonight.Click += delegate { Safe(delegate { PipeRelay.Mirror(SmartChoiceRules.RestartTonight, engine.Tonight()); }); };
             ToolStripMenuItem later = new ToolStripMenuItem("Remind me later");
             ToolStripMenuItem open = new ToolStripMenuItem("Open PatchVice");
             open.Click += delegate { OpenPage(); };
             ToolStripMenuItem exit = new ToolStripMenuItem("Exit for this session");
             exit.Click += delegate { Application.ExitThread(); };
+            // LockTray: on a managed PC the menu has no Exit, only a line that says why. The policy is read each time the menu opens.
+            ToolStripMenuItem managed = new ToolStripMenuItem(TrayLockRules.ManagedLine);
+            managed.Enabled = false;
+            managed.Visible = false;
             menu.Items.Add(open);
             menu.Items.Add(statusLine);
             menu.Items.Add(othersLine);
@@ -198,9 +202,15 @@ namespace PatchVice
             menu.Items.Add(later);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(exit);
+            menu.Items.Add(managed);
             menu.Opening += delegate
             {
                 DateTime now = DateTime.Now;
+                bool locked = false;
+                try { locked = Policy.LockTray; }
+                catch (Exception) { locked = false; }
+                exit.Visible = TrayLockRules.ShowExit(locked);
+                managed.Visible = TrayLockRules.ShowManagedLine(locked);
                 statusLine.Text = SmartNotifyText.TrayLine(engine.Status, now);
                 string others = engine.RestartPending ? SmartStatusExtra.OthersText(engine.Status, now) : null;
                 othersLine.Visible = others != null;
@@ -220,7 +230,7 @@ namespace PatchVice
                     {
                         string key = o.Key;
                         ToolStripMenuItem item = new ToolStripMenuItem(o.Text);
-                        item.Click += delegate { Safe(delegate { engine.Later(key); }); };
+                        item.Click += delegate { Safe(delegate { PipeRelay.Mirror(SmartChoiceRules.RestartLater, engine.Later(key)); }); };
                         later.DropDownItems.Add(item);
                     }
                 later.Visible = later.DropDownItems.Count > 0;
@@ -296,12 +306,12 @@ namespace PatchVice
         static void Choose(SmartNoticeHost host, SmartNotifyEngine engine, string key)
         {
             if (key == SmartNoticeKeys.Restart) Confirm(host, engine);
-            else if (key == SmartNoticeKeys.Confirm) engine.RestartNow();
+            else if (key == SmartNoticeKeys.Confirm) { if (engine.RestartNow() == null) PipeRelay.Mirror(SmartChoiceRules.RestartNow, null); }
             else if (key == SmartNoticeKeys.Back) host.Back();
             else if (key == SmartNoticeKeys.StopRestart) engine.CancelRestart();
-            else if (key == SmartNoticeKeys.Postpone) engine.PostponeCountdown();
-            else if (key == SmartNoticeKeys.Tonight) engine.Tonight();
-            else if (key.StartsWith(SmartNoticeKeys.LaterPrefix, StringComparison.Ordinal)) engine.Later(key.Substring(SmartNoticeKeys.LaterPrefix.Length));
+            else if (key == SmartNoticeKeys.Postpone) PipeRelay.Mirror(SmartChoiceRules.RestartLater, engine.PostponeCountdown());
+            else if (key == SmartNoticeKeys.Tonight) PipeRelay.Mirror(SmartChoiceRules.RestartTonight, engine.Tonight());
+            else if (key.StartsWith(SmartNoticeKeys.LaterPrefix, StringComparison.Ordinal)) PipeRelay.Mirror(SmartChoiceRules.RestartLater, engine.Later(key.Substring(SmartNoticeKeys.LaterPrefix.Length)));
             else if (key == SmartNoticeKeys.Close) engine.Dismissed();
         }
 

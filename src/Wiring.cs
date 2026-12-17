@@ -110,6 +110,8 @@ namespace PatchVice
         {
             Installer i = new Installer(NewDownloader(), new PatchProcess(), new WindowsInstallEnvironment(), NewHistory());
             i.Pending = NewPending();
+            // 1.3 rollback: note (and copy) the driver that is replaced.
+            i.Capture = new RollbackCapture(new DriverStoreWindows(new PatchProcess(), new WindowsInstallEnvironment()));
             return i;
         }
 

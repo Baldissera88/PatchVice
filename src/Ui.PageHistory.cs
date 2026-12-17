@@ -10,7 +10,7 @@ namespace PatchVice
     {
         readonly ListBar bar;
         readonly ListView list;
-        readonly FlatButton openLog, logVice, export, ticket, copy;
+        readonly FlatButton openLog, logVice, export, ticket, copy, rollback;
         List<HistoryEntry> all = new List<HistoryEntry>();
         List<HistoryEntry> shown = new List<HistoryEntry>();
 
@@ -25,6 +25,9 @@ namespace PatchVice
             bar.Toggle.CheckedChanged += delegate { Fill(); };
             openLog = bar.Add(LocalUi.Head("Open the log", Glyph.Open, false, delegate { OpenSelectedLog(); }));
             logVice = bar.Add(LocalUi.Head("Open in LogVice", Glyph.Browse, false, delegate { OpenInLogVice(SelectedLog()); }));
+            // 1.3 rollback (marked edit): put the earlier driver back.
+            rollback = bar.Add(LocalUi.Head("Roll back", Glyph.Back, false, delegate { RollBackSelected(); }));
+            rollback.AccessibleName = "Put the earlier driver back for the selected install";
             copy = bar.Add(LocalUi.Head("Copy rows", Glyph.Copy, false, delegate { PcLists.CopySelection(list); }));
             ticket = bar.Add(LocalUi.Head("Copy for ticket", Glyph.Text, false, delegate { CopyHistoryTicket(); }));
             export = bar.Add(LocalUi.Head("Export CSV", Glyph.Save, false, delegate { ExportCsv("PatchVice-history", delegate (string sep) { return PcReport.HistoryCsv(shown, sep); }); }));
@@ -110,6 +113,28 @@ namespace PatchVice
             copy.Enabled = one;
             openLog.Enabled = one && !string.IsNullOrEmpty(SelectedLog());
             logVice.Enabled = openLog.Enabled;
+            rollback.Enabled = one && RollbackService.HasUsableRecord(list.SelectedItems[0].Tag as HistoryEntry);
+        }
+
+        // 1.3 rollback (marked edit).
+        void RollBackSelected()
+        {
+            if (list.SelectedItems.Count == 0) return;
+            HistoryEntry h = list.SelectedItems[0].Tag as HistoryEntry;
+            if (!RollbackService.HasUsableRecord(h)) return;
+            if (Demo) { ShowResult(ResultKind.Info, "Rolling back is not available in the demo.", ""); return; }
+            RollbackService svc = RollbackCli.NewService();
+            RollbackPlan plan = svc.Plan(h);
+            if (!plan.Can) { ShowResult(ResultKind.Failed, "This cannot be rolled back.", plan.Reason); return; }
+            string text = "PatchVice puts driver " + plan.Record.Version + " back on this device, in place of " + (h.ToVersion ?? "the newer one") + ".\n\n" + string.Join("\n", plan.Warnings.ToArray());
+            if (Dlg.Choose(FindForm(), "Roll back this driver?", text, "Roll back", "Cancel") != 0) return;
+            Log("Rolling back " + (h.Title ?? h.Id) + ".");
+            Dlg.Work(this, delegate { return svc.Execute(h, true); }, delegate (RollbackOutcome o)
+            {
+                Load();
+                if (o.Success) ShowDone(o.Message, string.Join(" ", o.Warnings.ToArray()));
+                else ShowResult(ResultKind.Failed, "The driver was not rolled back.", o.Message);
+            }, delegate (Exception ex) { ShowFailed("Rolling back", ex); });
         }
 
         void OpenSelectedLog()

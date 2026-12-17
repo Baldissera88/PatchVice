@@ -402,6 +402,12 @@ if ($script:signTool -and $PSCmdlet.ShouldProcess('PatchVice.exe', 'Sign')) {
     Invoke-Sign -Path $exe
 }
 
+# The service image goes into the MSI: sign it too.
+$svcExe = Join-Path -Path $PSScriptRoot -ChildPath 'PatchViceSvc.exe'
+if ($script:signTool -and (Test-Path -Path $svcExe) -and $PSCmdlet.ShouldProcess('PatchViceSvc.exe', 'Sign')) {
+    Invoke-Sign -Path $svcExe
+}
+
 if ($MsiPath) {
     if ($MsiPath -ne $msi -and $PSCmdlet.ShouldProcess($MsiPath, 'Copy to PatchVice.msi')) {
         Copy-Item -Path $MsiPath -Destination $msi -Force

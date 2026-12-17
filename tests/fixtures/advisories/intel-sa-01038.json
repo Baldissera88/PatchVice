@@ -1,0 +1,36 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "publisher": {"category": "vendor", "name": "Intel Corporation", "namespace": "https://www.intel.com"},
+    "title": "Intel(R) PROSet/Wireless WiFi Software Advisory",
+    "tracking": {"id": "INTEL-SA-01038", "status": "final", "version": "1.0", "initial_release_date": "2026-11-11T00:00:00Z", "current_release_date": "2026-11-11T00:00:00Z"}
+  },
+  "product_tree": {
+    "branches": [
+      {"category": "vendor", "name": "Intel", "branches": [
+        {"category": "product_name", "name": "Intel(R) PROSet/Wireless WiFi Software", "branches": [
+          {"category": "product_version", "name": "before version 23.60", "product": {"name": "Intel(R) PROSet/Wireless WiFi Software before version 23.60", "product_id": "CSAFPID-0001"}}
+        ]},
+        {"category": "product_name", "name": "Intel(R) Killer(TM) Wi-Fi AX1650 Driver", "branches": [
+          {"category": "product_version", "name": "before version 23.60.1", "product": {"name": "Intel(R) Killer(TM) Wi-Fi AX1650 Driver before version 23.60.1", "product_id": "CSAFPID-0002"}}
+        ]}
+      ]}
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2026-3001",
+      "title": "Improper input validation",
+      "product_status": {"known_affected": ["CSAFPID-0001", "CSAFPID-0002"]},
+      "scores": [{"products": ["CSAFPID-0001"], "cvss_v3": {"version": "3.1", "baseScore": 7.1, "baseSeverity": "HIGH", "vectorString": "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H"}}],
+      "remediations": [{"category": "vendor_fix", "details": "Update to version 23.60 or later.", "product_ids": ["CSAFPID-0001"]}]
+    },
+    {
+      "cve": "CVE-2026-3002",
+      "product_status": {"known_affected": ["CSAFPID-0001"]},
+      "scores": [{"products": ["CSAFPID-0001"], "cvss_v3": {"version": "3.1", "baseScore": 5.3, "baseSeverity": "MEDIUM"}}],
+      "remediations": [{"category": "vendor_fix", "details": "Update to version 23.60 or later.", "product_ids": ["CSAFPID-0001"]}]
+    }
+  ]
+}

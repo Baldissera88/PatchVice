@@ -1,0 +1,2 @@
+{"time":"2026-03-12T10:15:00","computer":"PC001","vendor":"Dell","id":"DRV-GFX-1","title":"Intel Graphics Driver","kind":"Driver","from":"31.0.101.4502","to":"31.0.101.5186","result":"Success","exitCode":0,"message":"Installed.","log":"C:\\ProgramData\\PatchVice\\Logs\\x.log"}
+{"time":"2026-03-13T09:00:00","computer":"PC001","vendor":"Dell","id":"BIOS-1","title":"Dell BIOS 1.9.0","kind":"BIOS","from":"1.8.0","to":"1.9.0","result":"SuccessReboot","exitCode":3010,"message":"Restart needed.","log":null}

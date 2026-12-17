@@ -31,6 +31,15 @@
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>
           </Component>
+          <!-- PatchVice Service: the schedule of Smart updates, the tray starter and the pipe. A separate exe, so the service manager
+               never holds PatchVice.exe. The delayed start and the failure actions are set by the service itself (and by /serviceconfig below). -->
+          <Component Id="PatchViceSvcExe" Guid="5B7E0C42-8D1F-4A6B-9E35-C2F4A7D190B8" Win64="yes">
+            <File Id="PatchViceSvcExe" Source="PatchViceSvc.exe" KeyPath="yes" DefaultVersion="1.2.9.0" />
+            <ServiceInstall Id="PatchViceSvcInstall" Name="PatchViceSvc" DisplayName="PatchVice Service"
+                            Description="Runs the PatchVice Smart updates schedule and keeps the PatchVice tray running for signed-in users."
+                            Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal" Vital="yes" />
+            <ServiceControl Id="PatchViceSvcControl" Name="PatchViceSvc" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
           <Component Id="Registration" Guid="F381C051-03F5-4661-93C9-10BDF5516E1C" Win64="yes">
             <RegistryValue Root="HKLM" Key="SOFTWARE\PatchVice" Name="InstallDir" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />
             <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\PatchVice.exe" Value="[INSTALLDIR]PatchVice.exe" Type="string" />
@@ -46,14 +55,20 @@
     <CustomAction Id="SmartUnregister" FileKey="PatchViceExe" ExeCommand="/unregister" Execute="deferred" Impersonate="no" Return="ignore" />
     <!-- After an install or upgrade (not a removal): start the notices for the users who are signed in. Quick (10 s at most), never fails the install. -->
     <CustomAction Id="RestartNotices" FileKey="PatchViceExe" ExeCommand="/restartnotices" Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- With the service there are no scheduled tasks: /serviceconfig (after InstallServices, 5800) sets the service options and takes away the
+         tasks of an older version, and so also the ones SmartRegister (SMARTUPDATES=1, before the service exists) just made. /register by hand refuses
+         when the service is installed. -->
+    <CustomAction Id="ServiceConfig" FileKey="PatchViceExe" ExeCommand="/serviceconfig" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="SmartUnregister" Sequence="3400">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
       <Custom Action="SmartRegister" Sequence="4001">SMARTUPDATES="1" AND NOT REMOVE</Custom>
+      <Custom Action="ServiceConfig" Sequence="5950">NOT REMOVE</Custom>
       <Custom Action="RestartNotices" Sequence="4002">NOT REMOVE</Custom>
     </InstallExecuteSequence>
 
     <Feature Id="Main" Title="PatchVice" Level="1">
       <ComponentRef Id="PatchViceExe" />
+      <ComponentRef Id="PatchViceSvcExe" />
       <ComponentRef Id="Registration" />
     </Feature>
   </Product>

@@ -239,6 +239,7 @@ namespace PatchVice
         public static string ResultText(string resultName)
         {
             InstallResult r;
+            if (string.Equals(resultName, "RolledBack", StringComparison.OrdinalIgnoreCase)) return "Rolled back";
             if (!string.IsNullOrEmpty(resultName) && Enum.TryParse(resultName, true, out r)) return ResultText(r);
             return resultName ?? "";
         }
@@ -261,6 +262,7 @@ namespace PatchVice
         public static int ResultTone(string resultName)
         {
             InstallResult r;
+            if (string.Equals(resultName, "RolledBack", StringComparison.OrdinalIgnoreCase)) return 1;
             if (!string.IsNullOrEmpty(resultName) && Enum.TryParse(resultName, true, out r)) return ResultTone(r);
             return 3;
         }

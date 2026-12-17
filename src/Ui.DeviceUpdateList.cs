@@ -39,6 +39,8 @@ namespace PatchVice
         public event EventHandler CurrentChanged;
         // A link in the details: "notes", "copy-url", "copy-hash", "copy-details".
         public event Action<UpdateFinding, string> LinkClicked;
+        // The security advisories of an update (AdvisoryState.For); null shows none. Links in the details have the action "open:<https url>".
+        public Func<CatalogUpdate, List<Advisory>> AdvisoryFor;
         // The page scrolls this part into view.
         public event Action<Rectangle> EnsureVisible;
         public event EventHandler HeightChanged;
@@ -192,7 +194,24 @@ namespace PatchVice
             int cols = TwoColumns(width) ? 2 : 1;
             h += ((n + cols - 1) / cols) * Dpi.S(24) + Dpi.S(8);
             h += Dpi.S(32);
+            List<Advisory> adv = Advis(f.Update);
+            if (adv.Count > 0) h += Dpi.S(26) + Math.Min(adv.Count, MaxAdvisoryLines) * Dpi.S(24) + (adv.Count > MaxAdvisoryLines ? Dpi.S(24) : 0);
             return h + Dpi.S(8);
+        }
+
+        const int MaxAdvisoryLines = 6;
+
+        List<Advisory> Advis(CatalogUpdate u)
+        {
+            List<Advisory> l = AdvisoryFor == null ? null : AdvisoryFor(u);
+            return l ?? new List<Advisory>();
+        }
+
+        static Advisory Worst(List<Advisory> l)
+        {
+            List<Advisory> s = new List<Advisory>(l);
+            AdvisoryRules.Sort(s);
+            return s[0];
         }
 
         // ---------- ticks ----------
@@ -612,6 +631,14 @@ namespace PatchVice
                 right -= vw + Dpi.S(6);
                 Chips.Paint(g, theme, sev, Chips.SeverityTone(u.Severity), right, cy);
             }
+            List<Advisory> adv = f.State == UpdateState.Available ? Advis(u) : null;
+            if (adv != null && adv.Count > 0 && !narrow)
+            {
+                string full = AdvisoryRules.ChipLine(Worst(adv)) + (adv.Count > 1 ? " (+" + (adv.Count - 1) + ")" : "");
+                string st = Chips.Width(full) + Dpi.S(240) <= right - x ? full : "Security";
+                right -= Chips.Width(st) + Dpi.S(6);
+                Chips.Paint(g, theme, st, AdvisoryRules.ChipIsRed(adv) ? Chips.Bad : Chips.Warn, right, cy);
+            }
             int textW = Math.Max(Dpi.S(80), right - x - Dpi.S(14));
             Color titleColor = f.State == UpdateState.Available || f.State == UpdateState.Unknown ? theme.Text : theme.Text2;
             Draw.Text(g, u.Title, Fonts.UiSemibold, new Rectangle(x, r.Y + Dpi.S(8), textW, Fonts.UiSemibold.Height + 2), titleColor, Draw.Line);
@@ -667,6 +694,27 @@ namespace PatchVice
                 Draw.Text(g, facts[i].Value, mono ? Fonts.MonoSmall : Fonts.Ui, new Rectangle(cx + labelW, cy, cw - labelW - Dpi.S(14), Dpi.S(22)), theme.Text, Draw.Line);
             }
             y += ((facts.Count + cols - 1) / cols) * Dpi.S(24) + Dpi.S(10);
+            List<Advisory> adv = Advis(u);
+            if (adv.Count > 0)
+            {
+                Draw.Text(g, "Security", Fonts.SmallSemibold, new Rectangle(x, y, tw, Dpi.S(22)), theme.Text3, Draw.Line);
+                y += Dpi.S(26);
+                List<Advisory> sorted = new List<Advisory>(adv);
+                AdvisoryRules.Sort(sorted);
+                for (int i = 0; i < sorted.Count && i < MaxAdvisoryLines; i++)
+                {
+                    string page = AdvisoryState.OpenUrlOf(sorted[i]);
+                    int lw = page == null ? 0 : Draw.Measure("Open page", Fonts.Ui).Width + Dpi.S(20);
+                    Draw.Text(g, AdvisoryRules.DetailLine(sorted[i]), Fonts.Ui, new Rectangle(x, y, Math.Max(Dpi.S(80), tw - lw), Dpi.S(22)), AdvisoryRules.BandOf(sorted[i]) == AdvisoryBand.Critical ? theme.ErrFg : theme.Text, Draw.Line);
+                    if (page != null) PaintLink(g, f, "open:" + page, "Open page", x + tw - lw + Dpi.S(10), y);
+                    y += Dpi.S(24);
+                }
+                if (sorted.Count > MaxAdvisoryLines)
+                {
+                    Draw.Text(g, "and " + (sorted.Count - MaxAdvisoryLines) + " more", Fonts.Small, new Rectangle(x, y, tw, Dpi.S(22)), theme.Text3, Draw.Line);
+                    y += Dpi.S(24);
+                }
+            }
             int lx = x;
             if (SafeUrl(u.ReleaseNotesUrl)) lx = PaintLink(g, f, "notes", "Open release notes", lx, y) + Dpi.S(18);
             if (!string.IsNullOrEmpty(u.DownloadUrl)) lx = PaintLink(g, f, "copy-url", "Copy download link", lx, y) + Dpi.S(18);
@@ -716,6 +764,7 @@ namespace PatchVice
             if (!string.IsNullOrEmpty(u.Sha256)) sb.AppendLine("SHA256: " + u.Sha256);
             else if (!string.IsNullOrEmpty(u.Md5)) sb.AppendLine("MD5: " + u.Md5);
             if (!string.IsNullOrEmpty(u.ReleaseNotesUrl)) sb.AppendLine("Release notes: " + u.ReleaseNotesUrl);
+            foreach (string line in AdvisoryState.DetailLines(u)) sb.AppendLine(line);
             return sb.ToString().TrimEnd();
         }
     }

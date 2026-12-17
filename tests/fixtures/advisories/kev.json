@@ -1,0 +1,11 @@
+{
+  "title": "CISA Catalog of Known Exploited Vulnerabilities",
+  "catalogVersion": "2026.12.10",
+  "dateReleased": "2026-12-10T15:30:12.1234Z",
+  "count": 3,
+  "vulnerabilities": [
+    {"cveID": "CVE-2026-1234", "vendorProject": "Example", "product": "UEFI", "vulnerabilityName": "Example UEFI Privilege Escalation", "dateAdded": "2026-11-20", "shortDescription": "x", "requiredAction": "Apply updates.", "dueDate": "2026-12-11", "knownRansomwareCampaignUse": "Unknown", "notes": "", "cwes": ["CWE-269"]},
+    {"cveID": "CVE-2025-0001", "vendorProject": "Other", "product": "Other", "vulnerabilityName": "Other", "dateAdded": "2025-01-02", "shortDescription": "y", "requiredAction": "Apply.", "dueDate": "2025-01-23", "knownRansomwareCampaignUse": "Known", "notes": "", "cwes": []},
+    {"cveID": "not-a-cve"}
+  ]
+}

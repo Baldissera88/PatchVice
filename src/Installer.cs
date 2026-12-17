@@ -81,6 +81,8 @@ namespace PatchVice
         // The installs that wait for a restart. An item with an entry here is not installed again; a new SuccessReboot is written to it.
         // Null: no list (tests, demo).
         public PendingStore Pending;
+        // 1.3 rollback (marked edit): notes the driver a device has before a driver, dock or firmware install. Null: nothing is noted.
+        public IRollbackCapture Capture;
 
         public Installer(Downloader downloader, IProcessRunner runner, IInstallEnvironment env, History history)
         {
@@ -102,6 +104,8 @@ namespace PatchVice
             public bool PendingAtStart;
             public HashSet<string> Failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public int Index, Count;
+            // 1.3 rollback: the driver that was there before, per finding.
+            public Dictionary<UpdateFinding, RollbackRecord> Records = new Dictionary<UpdateFinding, RollbackRecord>();
         }
 
         public List<InstallOutcome> Run(List<UpdateFinding> items, InstallOptions o, Action<InstallProgress> progress, CancellationToken cancel)
@@ -229,6 +233,9 @@ namespace PatchVice
             if (!r.O.DryRun && history != null && result != InstallResult.Skipped)
             {
                 HistoryEntry e = History.FromOutcome(env.ComputerName, o);
+                // 1.3 rollback (marked edit): the earlier driver goes into a finished install's entry.
+                RollbackRecord rec;
+                if (o.Success && r.Records.TryGetValue(f, out rec)) e.Rollback = rec;
                 history.Append(e);
             }
             Report(r, f, "Done", 100, message);
@@ -420,6 +427,12 @@ namespace PatchVice
                     if (refused != null) return Finish(r, f, oc, InstallResult.Failed, 0, refused, true);
                 }
                 string shown = InstallerRules.Substitute(template, file, dir, logPath, pwdText == null ? null : "****", binText);
+                // 1.3 rollback (marked edit): note the current driver (and copy it) before the new one goes in.
+                if (Capture != null && !r.O.DryRun && (u.Kind == UpdateKind.Driver || u.Kind == UpdateKind.Dock || u.Kind == UpdateKind.Firmware))
+                {
+                    RollbackRecord before = Capture.Capture(f);
+                    if (before != null) r.Records[f] = before;
+                }
                 Report(r, f, "Installing", 100, null);
                 // A running installer is never stopped by Cancel: a BIOS or firmware flash must not be cut off. The run stops after it.
                 ProcessResult pr;

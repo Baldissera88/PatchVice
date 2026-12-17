@@ -1,0 +1,7 @@
+SecureBoot|Disabled|Enabled,Disabled|0
+TpmSecurity|Enabled|Enabled,Disabled|0
+Virtualization|Disabled|Enabled,Disabled|0
+VtForDirectIo|Enabled|Enabled,Disabled|0
+WakeOnLan|Disabled|Disabled,LanOnly,LanWlan,WlanOnly|0
+LegacyOrom|Disabled|Enabled,Disabled|0
+UsbBootSupport|Enabled|Enabled,Disabled|1

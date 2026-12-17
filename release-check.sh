@@ -20,8 +20,9 @@ asm=$(sed -n 's/.*AssemblyInformationalVersion("\([^"]*\)").*/\1/p' src/Assembly
 [ -n "$asm" ] || fail "no AssemblyInformationalVersion in src/AssemblyInfo.cs."
 wxs=$(sed -n 's/^ *Version="\([^"]*\)".*/\1/p' PatchVice.wxs | head -n 1)
 [ "$wxs" = "$asm" ] || fail "PatchVice.wxs has $wxs, src/AssemblyInfo.cs has $asm. Run ./bump.sh."
-file=$(sed -n 's/.*DefaultVersion="\([^"]*\)".*/\1/p' PatchVice.wxs | head -n 1)
-[ "$file" = "$asm.0" ] || fail "the File in PatchVice.wxs has DefaultVersion $file, not $asm.0."
+for file in $(sed -n 's/.*DefaultVersion="\([^"]*\)".*/\1/p' PatchVice.wxs); do
+  [ "$file" = "$asm.0" ] || fail "a File in PatchVice.wxs has DefaultVersion $file, not $asm.0."
+done
 badge=$(sed -n 's/.*alt="Version \([^"]*\)".*/\1/p' README.md | head -n 1)
 [ "$badge" = "$asm" ] || fail "the version badge in README.md says $badge, the version is $asm."
 code=$(sed -n 's/.*<Product Id="\([^"]*\)".*/\1/p' PatchVice.wxs | head -n 1)

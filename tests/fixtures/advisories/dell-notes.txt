@@ -1,0 +1,14 @@
+Dell Latitude 7440 System BIOS 1.15.0
+
+Fixes and Enhancements
+- Updated the Intel microcode to address security vulnerabilities. This release fixes CVE-2026-1234 and CVE-2026-20111 (see DSA-2026-045 for details).
+- Fixed an issue where the system could hang on resume from S4.
+- This update does not fix CVE-2025-9999, which only affects the Latitude 5000 series.
+- Resolves a USB-C charging issue reported in version 1.13.0. See also CVE-2025-1111, which was addressed in a previous version of the BIOS.
+
+Version 1.14.0
+- Addresses CVE-2025-5555 in the SMM handler.
+- Improved fan curve.
+
+Important Information
+Dell recommends applying this update at the earliest opportunity. Systems that are not affected by DSA-2026-001 need no action.

@@ -30,6 +30,9 @@ namespace PatchVice
         readonly Random random;
         // Runs before the tasks are made (the folders and their access). The real one is set in ForThisPc.
         public Action Prepare;
+        // True when PatchVice Service is installed: it runs the schedule and the tray, so no tasks are made. Set in ForThisPc.
+        public Func<bool> ServiceInstalled;
+        public const string ServiceInstead = "PatchVice Service runs Smart updates on this PC, so no scheduled tasks are made. Old tasks of PatchVice were removed.";
 
         public SmartTasks(IProcessRunner runner, Func<string> exePath, string[] programFiles, string workFolder, Func<string, string> resolveTool, Random random)
         {
@@ -46,6 +49,7 @@ namespace PatchVice
             SmartTasks t = new SmartTasks(new PatchProcess(), delegate { return AppInfo.Location; }, AppShadow.ProgramFilesFolders(), SmartPaths.Root,
                 delegate (string s) { return PatchProcessRules.ResolveSystemTool(s); }, null);
             t.Prepare = delegate { SmartPaths.Ensure(); };
+            t.ServiceInstalled = SvcInstall.IsInstalled;
             return t;
         }
 
@@ -168,6 +172,12 @@ namespace PatchVice
         // Makes both tasks. Returns null when it worked, else a sentence.
         public string Register()
         {
+            // With the service, /register refuses and takes the old tasks away (a task and the service would both run the agent).
+            if (ServiceInstalled != null && ServiceInstalled())
+            {
+                string left = Unregister();
+                return left == null ? ServiceInstead : ServiceInstead + " " + left;
+            }
             string exe = exePath == null ? null : exePath();
             if (!IsSafeExePath(exe, programFiles))
                 return "PatchVice must be installed under Program Files before the scheduled tasks can be made (a task that runs as SYSTEM must not point at a folder that users can change). This copy runs from: " + (exe ?? "unknown") + ".";

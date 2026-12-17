@@ -50,6 +50,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Output 'Built PatchVice.exe'
 
+# PatchViceSvc.exe: the Windows service image, built from the same sources plus src-svc (its own entry point).
+$svcSources = @($sources) + @(Get-ChildItem -Path src-svc -Filter *.cs | Sort-Object Name | ForEach-Object { $_.FullName })
+$svcArgs = @(
+    '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:5', '/warn:4', '/warnaserror+',
+    '/win32icon:PatchVice.ico', '/resource:PatchVice.ico,PatchVice.ico', '/resource:CHANGELOG.md,CHANGELOG.md', '/resource:policy\PatchVice.admx,PatchVice.admx', '/resource:policy\en-US\PatchVice.adml,PatchVice.adml',
+    '/main:PatchVice.SvcProgram', '/out:PatchViceSvc.exe'
+)
+$svcArgs += ($refs + 'System.ServiceProcess.dll') | ForEach-Object { "/reference:$_" }
+$svcArgs += $svcSources
+& $csc @svcArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "csc.exe failed for PatchViceSvc.exe with exit code $LASTEXITCODE."
+}
+Write-Output 'Built PatchViceSvc.exe'
+
 if ($Msi) {
     $wixBin = $null
     $candle = Get-Command -Name candle.exe -ErrorAction SilentlyContinue

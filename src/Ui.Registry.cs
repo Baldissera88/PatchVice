@@ -40,6 +40,8 @@ namespace PatchVice
                 "Drivers and BIOS kept current by themselves, with one restart window. What waits, and why.", "smart auto automatic schedule restart window ring health hold rollout"),
             new PageInfo(PageIds.Drivers, "Drivers", PageGroups.Updates, "DriversPage", Glyph.Rows, "Alt+3", null,
                 "The drivers installed on this PC, and which ones the vendor has a newer version of.", "inventory hardware pnp version date"),
+            new PageInfo(PageIds.BiosSettings, "BIOS settings", PageGroups.Updates, "BiosSettingsPage", Glyph.Shield, null, null,
+                "The BIOS settings of this PC (Secure Boot, virtualization, USB and network boot) against what your administrator wants.", "bios secure boot tpm virtualization vtd wake lan thunderbolt policy firmware settings"),
             new PageInfo(PageIds.Software, "Software", PageGroups.Updates, "SoftwarePage", Glyph.Apps, "Alt+4", null,
                 "Vendor software and utilities for this PC, with their versions.", "vendor utilities applications docks"),
             new PageInfo(PageIds.History, "History", PageGroups.Updates, "HistoryPage", Glyph.Search, "Alt+5", null,

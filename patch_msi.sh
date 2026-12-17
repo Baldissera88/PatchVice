@@ -15,6 +15,7 @@ def d(c):
     return '\t'.join(c)
 def f(c):
     if c[0] == 'PatchViceExe': c[2] = 'PATCHVICE.EXE|PatchVice.exe'
+    if c[0] == 'PatchViceSvcExe': c[2] = 'PATCHV~1.EXE|PatchViceSvc.exe'
     return '\t'.join(c)
 def s(c):
     if c[0] == 'StartMenuShortcut':

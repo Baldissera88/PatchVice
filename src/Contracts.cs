@@ -17,6 +17,7 @@ namespace PatchVice
         public const string Home = "home";
         public const string Updates = "updates";
         public const string Drivers = "drivers";
+        public const string BiosSettings = "biossettings";
         public const string Software = "software";
         public const string Smart = "smart";
         public const string History = "history";
@@ -26,7 +27,7 @@ namespace PatchVice
 
         public static readonly string[] All =
         {
-            Home, Updates, Smart, Drivers, Software, History, Fleet, Packages, Settings
+            Home, Updates, Smart, Drivers, BiosSettings, Software, History, Fleet, Packages, Settings
         };
     }
 

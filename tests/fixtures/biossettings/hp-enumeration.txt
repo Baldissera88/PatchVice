@@ -1,0 +1,7 @@
+Secure Boot|Disable|Enable,Disable|0
+TPM Device|Available|Available,Hidden|0
+Virtualization Technology (VTx)|Disable|Enable,Disable|0
+USB Storage Boot|Enable|Enable,Disable|0
+Wake On LAN|Disable|Disable,Boot to Network,Follow Boot Order|0
+Legacy Support|Disable|Enable,Disable|0
+Enhanced BIOS Authentication Mode|Disable|Enable,Disable|0

@@ -1,0 +1,15 @@
+{
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "url": "https://api.github.com/repos/intel/security-center/git/trees/0123456789abcdef0123456789abcdef01234567",
+  "tree": [
+    {"path": "README.md", "mode": "100644", "type": "blob", "size": 1200},
+    {"path": "advisories", "mode": "040000", "type": "tree"},
+    {"path": "advisories/intel-sa-00999.json", "mode": "100644", "type": "blob", "size": 9000},
+    {"path": "advisories/intel-sa-01038.json", "mode": "100644", "type": "blob", "size": 12000},
+    {"path": "advisories/intel-sa-01070.json", "mode": "100644", "type": "blob", "size": 14000},
+    {"path": "advisories/intel-sa-01070.md", "mode": "100644", "type": "blob", "size": 100},
+    {"path": "advisories/../secret/intel-sa-01111.json", "mode": "100644", "type": "blob", "size": 100},
+    {"path": "other/intel-sa-01200.json", "mode": "100644", "type": "blob", "size": 100}
+  ],
+  "truncated": false
+}

@@ -1,5 +1,6 @@
 # Build output
 PatchVice.exe
+PatchViceSvc.exe
 PatchVice.msi
 SHA256SUMS.txt
 *.wixobj

@@ -61,7 +61,7 @@ Goal: a professional background part with the tray kept.
 - Never older: unchanged, except explicit rollback.
 - Passwords from files only; never stored, logged or sent over the pipe.
 - All new network sources https only, allow-listed, cached, signature/hash checked where the source provides it.
-- C# 5, .NET Framework 4.5, Mono build, WinPath for paths, no AI mentions, clean PowerShell.
+- C# 5, .NET Framework 4.5, Mono build, WinPath for paths, clean PowerShell.
 
 ## Decisions from the architecture review
 

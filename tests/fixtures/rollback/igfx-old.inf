@@ -1,0 +1,11 @@
+; Intel Graphics, earlier package
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Display
+ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %INTEL%
+DriverVer   = 03/12/2025,31.0.101.4502
+CatalogFile = igdlh64.cat
+
+[Manufacturer]
+%INTEL% = Intel,NTamd64

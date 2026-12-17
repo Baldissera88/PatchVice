@@ -1,0 +1,12 @@
+[US.Enhancements]
+Version 01.15.00
+Provides improved Secure Boot key handling.
+Version 01.14.00
+Added support for the new docking station.
+Security fix for HPSBHF03950 / CVE-2024-8888 (earlier releases only).
+
+[US.Fixes]
+Version 01.15.00
+Fixes potential security vulnerability CVE-2026-3333 and CVE-2026-3334 documented in HPSBHF03999. Fixes a rare failure to boot after a power loss.
+Version 01.13.00
+Addresses HPSBPI03111 in the print driver component.

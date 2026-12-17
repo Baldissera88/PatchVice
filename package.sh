@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds PatchVice.exe and PatchVice.msi and writes SHA256SUMS.txt.
+# Builds PatchVice.exe, PatchViceSvc.exe and PatchVice.msi (the service is inside the MSI) and writes SHA256SUMS.txt.
 set -e
 cd "$(dirname "$0")"
 ./build.sh

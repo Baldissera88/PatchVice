@@ -1,0 +1,6 @@
+SecureBoot,Disable;[Optional:Disable,Enable]
+VirtualizationTechnology,Enable;[Optional:Disable,Enable]
+VTdFeature,Enable;[Status:ShowOnly]
+WakeOnLAN,ACOnly;[Optional:Disable,ACOnly,ACandBattery]
+SecurityChip,Active
+BootOrder,NVMe0:USBHDD:PXEBOOT;[Status:ShowOnly]

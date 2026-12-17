@@ -56,6 +56,9 @@ namespace PatchVice
             sb.Append(",\"exitCode\":").Append(e.ExitCode.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"message\":").Append(HistoryJson.Quote(e.Message));
             sb.Append(",\"log\":").Append(HistoryJson.Quote(e.LogFile));
+            // 1.3: the id and the earlier driver (flat keys, so older versions of PatchVice read the line and ignore them).
+            if (!string.IsNullOrEmpty(e.EntryId)) sb.Append(",\"entryId\":").Append(HistoryJson.Quote(e.EntryId));
+            if (e.Rollback != null) HistoryJson.AppendRollback(sb, e.Rollback);
             sb.Append("}");
             return sb.ToString();
         }
@@ -81,6 +84,9 @@ namespace PatchVice
             e.LogFile = Text(d, "log");
             object ec;
             if (d.TryGetValue("exitCode", out ec) && ec is long) e.ExitCode = (int)(long)ec;
+            // Old lines have neither; a bad id or an incomplete record is dropped, not guessed.
+            e.EntryId = HistoryJson.ReadEntryId(Text(d, "entryId"));
+            e.Rollback = HistoryJson.ReadRollback(d);
             return e;
         }
 
@@ -110,6 +116,7 @@ namespace PatchVice
             e.ExitCode = o.ExitCode;
             e.Message = o.Message;
             e.LogFile = o.LogFile;
+            e.EntryId = Guid.NewGuid().ToString("D");
             return e;
         }
 
@@ -118,6 +125,7 @@ namespace PatchVice
         {
             try
             {
+                if (string.IsNullOrEmpty(e.EntryId)) e.EntryId = Guid.NewGuid().ToString("D");
                 string dir = System.IO.Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 byte[] data = new UTF8Encoding(false).GetBytes(ToLine(e) + "\n");

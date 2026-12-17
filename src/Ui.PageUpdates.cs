@@ -39,6 +39,7 @@ namespace PatchVice
             bar.ShowAll.CheckedChanged += delegate { Rebuild(); };
             list.TicksChanged += delegate { UpdateBar(); };
             list.LinkClicked += OnLink;
+            list.AdvisoryFor = AdvisoryState.For;
             list.ContextMenuRequested += OnContext;
             list.EnsureVisible += Reveal;
             list.HeightChanged += delegate { col.Place(); };
@@ -118,6 +119,7 @@ namespace PatchVice
         {
             ScanResult r = Scan;
             bool scanning = ScanState.Scanning;
+            AdvisoryState.Ensure(r, delegate { try { BeginInvoke((MethodInvoker)delegate { Rebuild(); }); } catch (Exception) { } });
             if (Policy.DisableBiosUpdates && r != null)
                 foreach (UpdateFinding f in r.Findings) if (f.Update.Kind == UpdateKind.Bios) f.Selected = false;
             List<UpdateFinding> visible = r == null || !r.Supported ? new List<UpdateFinding>() : PcText.Visible(r.Findings, bar.Search.Text, bar.ShowAll.Checked);
@@ -209,6 +211,7 @@ namespace PatchVice
                 case "copy-url": Copy(f.Update.DownloadUrl, "Copied the download link."); break;
                 case "copy-hash": Copy(!string.IsNullOrEmpty(f.Update.Sha256) ? f.Update.Sha256 : f.Update.Md5, "Copied the hash."); break;
                 case "copy-details": Copy(UpdateList.DetailsText(f), "Copied the details."); break;
+                default: if (action != null && action.StartsWith("open:", StringComparison.Ordinal)) OpenUrl(action.Substring(5)); break;
             }
         }
 

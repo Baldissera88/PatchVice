@@ -34,6 +34,57 @@ namespace PatchVice
             return sb.ToString();
         }
 
+        // ---- 1.3: the entry id and the rollback record, as flat keys (rbDevice, rbMatching, rbInf, rbStore, rbOrig, rbVersion, rbDate, rbProvider, rbBackup) ----
+
+        public static void AppendRollback(StringBuilder sb, RollbackRecord r)
+        {
+            sb.Append(",\"rbDevice\":").Append(Quote(r.DeviceInstanceId));
+            sb.Append(",\"rbMatching\":").Append(Quote(r.MatchingDeviceId));
+            sb.Append(",\"rbInf\":").Append(Quote(r.PublishedInf));
+            sb.Append(",\"rbStore\":").Append(Quote(r.StoreFolder));
+            sb.Append(",\"rbOrig\":").Append(Quote(r.OriginalInf));
+            sb.Append(",\"rbVersion\":").Append(Quote(r.Version));
+            sb.Append(",\"rbDate\":").Append(Quote(r.Date.HasValue ? r.Date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null));
+            sb.Append(",\"rbProvider\":").Append(Quote(r.Provider));
+            sb.Append(",\"rbBackup\":").Append(Quote(r.BackupFolder));
+        }
+
+        // A GUID in the "D" form, or null (also for text that is not a GUID).
+        public static string ReadEntryId(string s)
+        {
+            Guid g;
+            if (string.IsNullOrEmpty(s) || s.Length != 36 || !Guid.TryParseExact(s, "D", out g)) return null;
+            return g.ToString("D");
+        }
+
+        // The record, or null when the line has none or it is not complete (a device and a version are needed).
+        public static RollbackRecord ReadRollback(Dictionary<string, object> d)
+        {
+            string dev = Str(d, "rbDevice"), ver = Str(d, "rbVersion");
+            if (string.IsNullOrEmpty(dev) || string.IsNullOrEmpty(ver) || dev.Length > 400 || ver.Length > 64) return null;
+            RollbackRecord r = new RollbackRecord();
+            r.DeviceInstanceId = dev;
+            r.Version = ver;
+            r.MatchingDeviceId = Str(d, "rbMatching");
+            r.PublishedInf = Str(d, "rbInf");
+            r.StoreFolder = Str(d, "rbStore");
+            r.OriginalInf = Str(d, "rbOrig");
+            r.Provider = Str(d, "rbProvider");
+            r.BackupFolder = Str(d, "rbBackup");
+            string ds = Str(d, "rbDate");
+            DateTime t;
+            if (ds != null && DateTime.TryParseExact(ds, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) r.Date = t;
+            return r;
+        }
+
+        static string Str(Dictionary<string, object> d, string k)
+        {
+            object v;
+            if (!d.TryGetValue(k, out v) || !(v is string)) return null;
+            string s = (string)v;
+            return s.Length == 0 ? null : s;
+        }
+
         // Reads one flat object. Values come back as string, long, bool or null. Returns null when the text is not a flat object.
         public static Dictionary<string, object> ParseFlat(string text)
         {

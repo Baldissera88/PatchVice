@@ -41,7 +41,7 @@ namespace PatchVice
     //   "warnings": [ "..." ]
     // }
     // "updates" holds the findings that match /kind and /severity, Available ones first.
-    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices, Version }
+    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices, Version, Rollback, BiosSettings }
 
     public enum CliSeverity { All, Recommended, Critical }
 
@@ -58,9 +58,15 @@ namespace PatchVice
         public bool Refresh;
         public bool DryRun;
         public string BiosPasswordFile;
+        // /biossettings: /apply writes the changes, /confirm says the person agreed.
+        public bool BiosApply;
         // What /smartreset clears: "holds".
         public string ResetTarget;
         public string LogFile;
+        // 1.3 rollback: /rollback <entryId> [/confirm], /rollback /list.
+        public string RollbackId;
+        public bool RollbackList;
+        public bool Confirm;
         // /fromshadow: this process is the shadow copy of the installed PatchVice.exe, whose path follows (may be null).
         public bool FromShadow;
         public string ShadowOrigin;
@@ -98,6 +104,10 @@ namespace PatchVice
         public Func<CliMode, int> Smart;
         // /version: "PatchVice 1.2.6 (MSI, C:\Program Files\PatchVice)".
         public Func<string> VersionLine;
+        // Security advisories: a fetcher for the online part (tests); null uses the real one when the real catalog source is used.
+        public Func<IAdvisoryFetcher> AdvisoryFetcher;
+        // 1.3: /rollback. Returns the exit code.
+        public Func<CliArgs, int> Rollback;
     }
 
     public static class PatchCli
@@ -143,8 +153,17 @@ namespace PatchVice
                         a.ResetTarget = inline == null ? null : inline.Trim().ToLowerInvariant();
                         if (a.ResetTarget != "holds") { a.Error = "/smartreset needs what to clear. Use /smartreset holds."; return a; }
                         break;
+                    case "rollback":
+                        if (!SetMode(a, CliMode.Rollback)) return a;
+                        if (inline == null && i + 1 < args.Length && !(args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) && !(args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)) inline = args[++i];
+                        if (!string.IsNullOrWhiteSpace(inline)) a.RollbackId = inline.Trim();
+                        break;
+                    case "list": a.RollbackList = true; break;
+                    case "confirm": a.Confirm = true; break;
                     case "restartnotices": if (!SetMode(a, CliMode.RestartNotices)) return a; break;
                     case "version": if (!SetMode(a, CliMode.Version)) return a; break;
+                    case "biossettings": if (!SetMode(a, CliMode.BiosSettings)) return a; break;
+                    case "apply": a.BiosApply = true; break;
                     case "fromshadow":
                         a.FromShadow = true;
                         if (inline == null && i + 1 < args.Length && !(args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) && !(args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)) inline = args[++i];
@@ -155,6 +174,10 @@ namespace PatchVice
                     case "dryrun": a.DryRun = true; break;
                     case "json": case "log": case "biospassword-file": case "kind": case "severity":
                         string v = inline;
+                        // /biossettings /json without a file prints the JSON to the console.
+                        if (name == "json" && v == null && Array.Exists(args, delegate (string x) { return string.Equals((x ?? "").Trim().TrimStart('-', '/'), "biossettings", StringComparison.OrdinalIgnoreCase); })
+                            && (i + 1 >= args.Length || (args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) || (args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)))
+                            v = "-";
                         if (v == null)
                         {
                             if (i + 1 >= args.Length) { a.Error = "/" + name + " needs a value."; return a; }
@@ -252,6 +275,8 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /install [/kind <list>] [/severity ...] [/noreboot] [/dryrun]");
             sb.AppendLine("                         [/biospassword-file <file>] [/log <file>] [/json <file>]");
             sb.AppendLine("  PatchVice.exe /version   show the version and where PatchVice runs from");
+            sb.AppendLine("  PatchVice.exe /biossettings [/json [<file>]]   BIOS settings against the policy; exit code 1 when some differ");
+            sb.AppendLine("  PatchVice.exe /biossettings /apply /confirm [/biospassword-file <file>]   write them (administrator); they take effect after a restart");
             sb.AppendLine("Smart updates (1.1):");
             sb.AppendLine("  PatchVice.exe /agent         one cycle: check, plan, install, ask for a restart (SYSTEM; the scheduled task runs this)");
             sb.AppendLine("  PatchVice.exe /register      make the scheduled tasks (PatchVice must be under Program Files)");
@@ -259,6 +284,10 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /smartstatus   show the last status");
             sb.AppendLine("  PatchVice.exe /restartnotices   start the notices (tray) for the users who are signed in; the MSI runs this after an install (administrator)");
             sb.AppendLine("  PatchVice.exe /smartreset holds   clear the holds of the health check on this PC (administrator)");
+            sb.AppendLine("  PatchVice.exe /provision [/kind <list>] [/nobios] [/timeout <minutes>] [/maxsize <MB>] [/log <file>]   provisioning mode for Autopilot and task sequences");
+            sb.AppendLine("Rollback (1.3):");
+            sb.AppendLine("  PatchVice.exe /rollback /list              the installs that can be rolled back, with their ids");
+            sb.AppendLine("  PatchVice.exe /rollback <id> [/confirm]    put the earlier driver back on that device (administrator); without /confirm it only shows what it would do");
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");
             sb.AppendLine("Exit codes: 0 done or nothing to do, 1 updates found, 2 failed, 3010 restart needed, 4 PC not supported.");
             return sb.ToString().TrimEnd();
@@ -332,11 +361,19 @@ namespace PatchVice
             if (a.Mode == CliMode.Help) { say(Usage()); return ExitOk; }
             if (a.Mode == CliMode.None) { say(Usage()); return ExitFailed; }
             if (a.Mode == CliMode.Version) { say(deps.VersionLine != null ? deps.VersionLine() : AppInfo.Name + " " + (deps.Version ?? AppInfo.Version)); return ExitOk; }
+            if (a.Mode == CliMode.Rollback)
+            {
+                string rerr = RollbackCli.Check(a);
+                if (rerr != null) { say("PatchVice: " + rerr); return ExitFailed; }
+                if (deps.Rollback == null) { say("Rolling back is not available here."); return ExitFailed; }
+                return deps.Rollback(a);
+            }
             if (a.Mode == CliMode.Agent || a.Mode == CliMode.Register || a.Mode == CliMode.Unregister || a.Mode == CliMode.SmartStatus || a.Mode == CliMode.SmartReset || a.Mode == CliMode.RestartNotices)
             {
                 if (deps.Smart == null) { say("Smart updates are not available here."); return ExitFailed; }
                 return deps.Smart(a.Mode);
             }
+            if (a.Mode == CliMode.BiosSettings) return BiosSettingsCli.Run(a, deps, say);
             CliPolicy policy = deps.Policy ?? new CliPolicy();
             if (a.Mode == CliMode.Install && policy.ReadOnly)
             {
@@ -373,6 +410,7 @@ namespace PatchVice
                 IDeviceProbe probe = deps.Probe != null ? deps.Probe() : new DeviceProbe();
                 scan = scanner.Scan(device, src, probe, CancellationToken.None, delegate (string s) { say(s); });
                 if (io != null) io.Source = src;
+                AdvisoryCli.Prepare(scan, src, deps.AdvisoryFetcher);
             }
             catch (Exception ex)
             {
@@ -530,10 +568,17 @@ namespace PatchVice
                 if (f.State != UpdateState.Available && a.Mode != CliMode.Scan) continue;
                 if (f.State == UpdateState.NotApplicable) continue;
                 CatalogUpdate u = f.Update;
-                sb.AppendLine("  " + StateTag(f) + " " + Vendors.KindName(u.Kind) + ": " + u.Title + " " + (u.Version ?? "") + (u.Severity == Severity.Critical ? " [critical]" : "") + (string.IsNullOrEmpty(f.Reason) ? "" : " - " + f.Reason));
+                sb.AppendLine("  " + StateTag(f) + " " + Vendors.KindName(u.Kind) + ": " + u.Title + " " + (u.Version ?? "") + (u.Severity == Severity.Critical ? " [critical]" : "") + (string.IsNullOrEmpty(f.Reason) ? "" : " - " + f.Reason) + (f.State == UpdateState.Available ? SecurityTail(u) : ""));
             }
             foreach (string w in scan.Warnings) sb.AppendLine("Note: " + w);
             return sb.ToString().TrimEnd();
+        }
+
+        // " - Fixes INTEL-SA-01234 (CVE-2026-1234, 8.1)" or "", from the advisories of the scan.
+        static string SecurityTail(CatalogUpdate u)
+        {
+            string sec = AdvisoryRules.CliText(AdvisoryCli.For(u), 3);
+            return sec == null ? "" : " - " + sec;
         }
 
         static string StateTag(UpdateFinding f)
@@ -655,6 +700,7 @@ namespace PatchVice
                 w.Str("reason", f.Reason);
                 w.Str("category", u.Category);
                 w.Str("url", u.DownloadUrl);
+                w.Raw("advisories", AdvisoryCli.JsonText(AdvisoryCli.For(u)));
                 w.EndObj();
             }
             w.EndArr();
@@ -720,6 +766,7 @@ namespace PatchVice
             public void Num(string n, long v) { Pre(n); sb.Append(v.ToString(CultureInfo.InvariantCulture)); }
             public void NNum(string n, int? v) { Pre(n); sb.Append(v.HasValue ? v.Value.ToString(CultureInfo.InvariantCulture) : "null"); }
             public void Bool(string n, bool v) { Pre(n); sb.Append(v ? "true" : "false"); }
+            public void Raw(string n, string json) { Pre(n); sb.Append(json); }
             public void NBool(string n, bool? v) { Pre(n); sb.Append(v.HasValue ? (v.Value ? "true" : "false") : "null"); }
 
             public override string ToString()
