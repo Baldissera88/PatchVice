@@ -106,7 +106,7 @@ namespace PatchVice
             DateTime start = env.Now;
             string logFile = o.LogFile;
             if (string.IsNullOrEmpty(logFile))
-                logFile = Path.Combine(o.LogFolder ?? ProgramDataAcl.Logs, "PatchVice-Install-" + start.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".log");
+                logFile = WinPath.Combine(o.LogFolder ?? ProgramDataAcl.Logs, "PatchVice-Install-" + start.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".log");
             Run_ r = new Run_();
             r.O = o; r.Progress = progress; r.Cancel = cancel; r.Count = ordered.Count;
             r.Log = new InstallLog(logFile);
@@ -263,7 +263,7 @@ namespace PatchVice
 
             if (o.DryRun)
             {
-                string mainFile = Path.Combine(dir, Downloader.FileNameFor(u.FileName, u.DownloadUrl));
+                string mainFile = WinPath.Combine(dir, Downloader.FileNameFor(u.FileName, u.DownloadUrl));
                 r.Log.Info("Dry run: would download " + u.DownloadUrl + " (" + u.Size + " bytes) to " + dir);
                 Plan(r, u, flash, mainFile, dir);
                 return Finish(r, f, oc, InstallResult.Skipped, 0, "Dry run: would install " + (u.Title ?? u.Id) + " " + (u.Version ?? "") + ".", false);
@@ -327,7 +327,7 @@ namespace PatchVice
                 if (refuse != null) return Finish(r, f, oc, InstallResult.Skipped, 0, refuse, false);
             }
 
-            string logPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(r.Log.FilePath)), Downloader.SafeName(Vendors.Name(u.Vendor) + "-" + u.Id, "update") + "-" + env.Now.ToString("HHmmss", CultureInfo.InvariantCulture) + ".log");
+            string logPath = WinPath.Combine(WinPath.GetDirectoryName(WinPath.GetFullPath(r.Log.FilePath)), Downloader.SafeName(Vendors.Name(u.Vendor) + "-" + u.Id, "update") + "-" + env.Now.ToString("HHmmss", CultureInfo.InvariantCulture) + ".log");
 
             string suffix = "";
             bool suspendedNow = false;
@@ -443,7 +443,7 @@ namespace PatchVice
             allowed = false;
             string script = VendorRestartRules.ScriptOf(cmd);
             if (script == null) return null;
-            string path = Path.IsPathRooted(script) ? script : Path.Combine(dir, script);
+            string path = WinPath.IsPathRooted(script) ? script : WinPath.Combine(dir, script);
             string text;
             try
             {
@@ -459,10 +459,10 @@ namespace PatchVice
             catch (Exception) { ok = false; }
             if (!ok)
             {
-                r.Log.Warn("The script " + Path.GetFileName(path) + " restarts the PC and is not run now.");
+                r.Log.Warn("The script " + WinPath.GetFileName(path) + " restarts the PC and is not run now.");
                 return VendorRestartRules.ScriptRestartMessage;
             }
-            r.Log.Info("The script " + Path.GetFileName(path) + " may restart the PC. It runs now: nobody else is affected.");
+            r.Log.Info("The script " + WinPath.GetFileName(path) + " may restart the PC. It runs now: nobody else is affected.");
             allowed = true;
             return null;
         }
@@ -488,7 +488,7 @@ namespace PatchVice
 
         void Plan(Run_ r, CatalogUpdate u, bool bios, string file, string dir)
         {
-            string log = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(r.Log.FilePath)), "<item>.log");
+            string log = WinPath.Combine(WinPath.GetDirectoryName(WinPath.GetFullPath(r.Log.FilePath)), "item.log");
             if (bios)
             {
                 if (r.O.SuspendBitLocker && !InstallerRules.ExtraTrue(u, "SuspendsBitLocker"))
@@ -558,9 +558,9 @@ namespace PatchVice
             PatchProcessRules.Split(shown, out sexe, out sargs);
             exe = env.SystemTool(exe);
             // A program of the package folder (setup.exe after unpacking) is found there, not on the search path.
-            if (!Path.IsPathRooted(exe))
+            if (!WinPath.IsPathRooted(exe))
             {
-                string local = Path.Combine(dir, exe);
+                string local = WinPath.Combine(dir, exe);
                 if (File.Exists(local)) exe = local;
             }
             r.Log.Info("Run: \"" + exe + "\" " + sargs);

@@ -146,7 +146,7 @@ namespace PatchVice
             {
                 if (Path.DirectorySeparatorChar == '\\')
                 {
-                    ProcessStartInfo k = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), "/PID " + p.Id + " /T /F");
+                    ProcessStartInfo k = new ProcessStartInfo(WinPath.Combine(Environment.SystemDirectory, "taskkill.exe"), "/PID " + p.Id + " /T /F");
                     k.UseShellExecute = false;
                     k.CreateNoWindow = true;
                     using (Process t = Process.Start(k)) { if (t != null) t.WaitForExit(10000); }

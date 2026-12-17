@@ -17,7 +17,7 @@ namespace PatchVice
             this.path = path;
             try
             {
-                string dir = Path.GetDirectoryName(path);
+                string dir = WinPath.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             }
             catch (Exception) { }

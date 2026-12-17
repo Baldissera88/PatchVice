@@ -8,7 +8,7 @@ namespace PatchVice.Tests
 
     public static class InstallerTests
     {
-        sealed class Rig : IDisposable
+        internal sealed class Rig : IDisposable
         {
             public string Dir = TestKit.TempDir();
             public FakeFetcher Fetcher = new FakeFetcher();

@@ -15,7 +15,7 @@ namespace PatchVice
         public string Actual;
 
         public HashMismatchException(string file, string algorithm, string expected, string actual)
-            : base("The downloaded file " + System.IO.Path.GetFileName(file) + " does not match the checksum of the catalog (" + algorithm + "). It was deleted and not run.")
+            : base("The downloaded file " + WinPath.GetFileName(file) + " does not match the checksum of the catalog (" + algorithm + "). It was deleted and not run.")
         {
             File = file; Algorithm = algorithm; Expected = expected; Actual = actual;
         }
@@ -76,7 +76,7 @@ namespace PatchVice
 
         public string DirFor(CatalogUpdate u)
         {
-            return Path.Combine(Path.Combine(baseFolder, Vendors.Name(u.Vendor)), SafeName(u.Id, "update"));
+            return WinPath.Combine(WinPath.Combine(baseFolder, Vendors.Name(u.Vendor)), SafeName(u.Id, "update"));
         }
 
         // The file name of the main installer: the catalog's name, else the end of the address.
@@ -118,7 +118,7 @@ namespace PatchVice
                 cancel.ThrowIfCancellationRequested();
                 PackageFile f = all[i];
                 string name = FileNameFor(f.FileName, f.Url);
-                string dest = Path.Combine(dir, name);
+                string dest = WinPath.Combine(dir, name);
                 bool needHash = i == 0 || !f.External;
                 bool reused = One(f, dest, needHash, i + 1, all.Count, progress, cancel);
                 if (!reused) allReused = false;
@@ -133,7 +133,7 @@ namespace PatchVice
         {
             bool hasHash = !string.IsNullOrEmpty(f.Sha256) || !string.IsNullOrEmpty(f.Md5);
             if (!hasHash && needHash && RequireHash)
-                throw new InvalidOperationException("The catalog gives no checksum for " + Path.GetFileName(dest) + ", so it will not be run.");
+                throw new InvalidOperationException("The catalog gives no checksum for " + WinPath.GetFileName(dest) + ", so it will not be run.");
             if (File.Exists(dest) && hasHash && Matches(dest, f.Sha256, f.Md5, cancel)) return true;
             if (File.Exists(dest)) { try { File.Delete(dest); } catch (Exception) { } }
             string part = dest + ".part";
@@ -141,7 +141,7 @@ namespace PatchVice
             {
                 long max = f.Size > 0 ? f.Size + 1024 * 1024 : 4L * 1024 * 1024 * 1024;
                 DownloadProgress p = new DownloadProgress();
-                p.FileName = Path.GetFileName(dest); p.Index = index; p.Count = count; p.Total = f.Size;
+                p.FileName = WinPath.GetFileName(dest); p.Index = index; p.Count = count; p.Total = f.Size;
                 Action<long, long> report = delegate (long done, long total)
                 {
                     if (progress == null) return;
@@ -168,7 +168,7 @@ namespace PatchVice
             if (!File.Exists(file)) throw new FileNotFoundException("The downloaded file is missing.", file);
             if (string.IsNullOrEmpty(u.Sha256) && string.IsNullOrEmpty(u.Md5))
             {
-                if (RequireHash) throw new InvalidOperationException("The catalog gives no checksum for " + Path.GetFileName(file) + ", so it will not be run.");
+                if (RequireHash) throw new InvalidOperationException("The catalog gives no checksum for " + WinPath.GetFileName(file) + ", so it will not be run.");
                 return;
             }
             Verify(file, u.Sha256, u.Md5, CancellationToken.None);
@@ -187,7 +187,7 @@ namespace PatchVice
                 else if (!string.IsNullOrEmpty(u.Md5)) { alg = "MD5"; expected = Clean(u.Md5); }
                 else
                 {
-                    if (RequireHash) throw new InvalidOperationException("The catalog gives no checksum for " + Path.GetFileName(file) + ", so it will not be run.");
+                    if (RequireHash) throw new InvalidOperationException("The catalog gives no checksum for " + WinPath.GetFileName(file) + ", so it will not be run.");
                     return s;
                 }
                 string actual = Hash(s, alg == "MD5", CancellationToken.None);
