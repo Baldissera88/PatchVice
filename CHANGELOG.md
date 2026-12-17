@@ -6,12 +6,28 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.2.1** (latest) | PatchVice never installs an older or the same version: checked when it scans and again right before each install, for Dell, HP and Lenovo and every kind. Lenovo checks now follow Lenovo's own rules (driver date and version, Windows build, firmware revision), a package for hardware the PC doesn't have is not for this PC, duplicate packages are merged, and titles are shorter | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| **1.2.2** (latest) | Installs over a 1.2.1 test build ("Another version of this product is already installed" before). A rebuild of the same version now upgrades in place too | Run the MSI over 1.0.0 or 1.1.0 (same upgrade code). Smart updates stay as they were. The new policies have safe defaults |
+| 1.2.1 | PatchVice never installs an older or the same version: checked when it scans and again right before each install, for Dell, HP and Lenovo and every kind. Lenovo checks now follow Lenovo's own rules (driver date and version, Windows build, firmware revision), a package for hardware the PC doesn't have is not for this PC, duplicate packages are merged, and titles are shorter | |
 | 1.2.0 | No unintended restarts. Smart updates get a Mode (Off, Report only, On) and a restart rule (Remind or Deadline). A forced restart happens only outside active hours, after proof that the user was told (2 notices, 24 hours), never while the user is typing, never during a call or a presentation (grace 72 hours), can be postponed once by 1 hour, and only when the status is fresh. With nobody signed in the restart takes 60 seconds, an unknown user or idle time holds it, and with another user signed in no one can choose Restart now. A countdown is stopped when the policy turns off. Vendor self-restarts are blocked: HP -r and its variants, Dell /r, Lenovo reboot type 1 and 4 only when nobody is signed in, msiexec /norestart REBOOT=ReallySuppress, Inno /NORESTART, script wrappers read before they run, and a restart watch. PatchVice also finds other update tools on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) and shows them on the PC, on Home, in the status, in the PV1 line (`conflicts=`) and in a Fleet column. The PV1 line also carries `mode=` | |
 | 1.1.0 | Smart updates: drivers, firmware and BIOS installed in the background in rings, with one restart window instead of a restart every day, notices the user can answer, a health check after the restart, and a Fleet and Packages view for administrators | |
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.2.2
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{D8510C0E-0705-421F-954D-A0D7AC74516D}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+
+### Install
+
+- The MSI installs over the 1.2.1 test build. Windows Installer said "Another version of this product is already installed", because that build and the final 1.2.1 had the same product code.
+- A rebuild of the same version (with a new product code) now also upgrades in place, so this can't happen again.
 
 ## PatchVice 1.2.1
 
@@ -201,17 +217,18 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.2.1 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.2.2 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {DB694FFB-F3CF-4E25-A34A-5DC68144AF93} /qn` |
+| Uninstall command | `msiexec /x {D8510C0E-0705-421F-954D-A0D7AC74516D} /qn` |
+| Product code (1.2.2) | `{D8510C0E-0705-421F-954D-A0D7AC74516D}` |
 | Product code (1.2.1) | `{DB694FFB-F3CF-4E25-A34A-5DC68144AF93}` |
 | Product code (1.2.0) | `{B2E87172-0ED7-4BDA-8376-08D186CD227A}` |
 | Product code (1.1.0) | `{A3767909-DD60-4E92-AD3F-D0E621EC4A68}` |
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.2.1 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.2.2 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
