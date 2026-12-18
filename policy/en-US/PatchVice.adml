@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.4" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>PatchVice</displayName>
   <description>Policy settings for PatchVice, the BIOS, driver and firmware update tool for Dell, HP and Lenovo.</description>
   <resources>
@@ -394,6 +394,44 @@ If you enable this policy, the icon is locked. If you disable this policy, users
       <string id="ServiceTray_Help">The PatchVice Service starts the notice icon in every session that is signed in, at sign-in and unlock, and checks every minute that it runs.
 
 If you disable this policy, the service does not start or watch the icon. If you enable this policy or do not configure it, it does. This is the default.</string>
+      <string id="SUPPORTED_PatchVice_1_4">PatchVice 1.4.0 or later</string>
+      <string id="PatchViceSecureBoot">Secure Boot certificates</string>
+      <string id="PatchViceFleetHolds">Fleet holds</string>
+      <string id="PatchViceCompare">Compare and switch</string>
+      <string id="SecureBootCertCheck">Show the state of the 2023 Secure Boot certificates</string>
+      <string id="SecureBootCertCheck_Help">Microsoft's 2011 Secure Boot certificates expire in 2026. PatchVice reads whether the 2023 certificates are in the firmware of the PC (KEK and DB) and whether the boot manager is signed with the 2023 certificate, and says it in plain words: on Home when they are not done, on the BIOS settings page, with PatchVice.exe /secureboot, and in the status line of Smart updates (sbc=). When a newer BIOS is needed first, it names the BIOS that PatchVice has for the PC. This only reads; it changes nothing.
+
+If you disable this policy, PatchVice does not read or show the state of the certificates.
+
+If you enable this policy or do not configure it, the state is shown. This is the default.</string>
+      <string id="SecureBootCertUpdate">Let Smart updates start the update of the 2023 Secure Boot certificates</string>
+      <string id="SecureBootCertUpdate_Help">If you enable this policy, Smart updates start the Windows update of the 2023 Secure Boot certificates on a PC where nothing has been set yet. It happens only right before a restart that PatchVice makes anyway, with BitLocker suspended for that restart. Windows then adds the certificates in steps over the next restarts.
+
+PatchVice never touches a PC where Intune or a group policy sets AvailableUpdates (AvailableUpdatesPolicy), a PC with HighConfidenceOptOut, a PC where Secure Boot is off, or a PC that needs a newer BIOS first. It never writes a firmware variable itself.
+
+If you disable this policy or do not configure it, PatchVice only shows the state of the certificates. This is the default.</string>
+      <string id="HoldFeed">Hold feed of the fleet</string>
+      <string id="HoldFeed_Help">The address of the hold feed: the file PatchVice-holds.json that Fleet (Save hold feed) or PatchVice.exe /fleetholds makes. It lists updates that failed on the Pilot and Early PCs and are held for everyone else. Use an https address (default port, no user name), a share path such as \\server\share\PatchVice-holds.json, or a folder that holds that file. The file must be at most 64 KB and 1000 holds.
+
+A feed can only add holds. It never makes an update install sooner. If the feed cannot be read, the last good copy is used for the number of days of the policy Days to use the last good hold feed, and a failure never stops a Smart updates run. Allow only the people who make the feed to write to the share, and give Domain Computers read access.
+
+If you do not configure this policy, no hold feed is used.</string>
+      <string id="HoldFeedMaxAgeDays">Days to use the last good hold feed</string>
+      <string id="HoldFeedMaxAgeDays_Help">When the hold feed cannot be read, PatchVice uses the last copy it read for this many days, then stops using it. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
+      <string id="AutoHoldMinFailures">Fleet hold: failures needed</string>
+      <string id="AutoHoldMinFailures_Help">Used by Fleet and PatchVice.exe /fleetholds on the administrator PC. An update is held for everyone when it failed to install, or failed the health check, on at least this many PCs of the Pilot and Early rings. It must also reach the percentage of the policy Fleet hold: percent of PCs. A value from 1 to 100 is valid. If you do not configure this policy, the value is 2.</string>
+      <string id="AutoHoldFailRatePercent">Fleet hold: percent of PCs</string>
+      <string id="AutoHoldFailRatePercent_Help">Used by Fleet and PatchVice.exe /fleetholds on the administrator PC. An update is held for everyone when it failed on at least this percent of the Pilot and Early PCs that tried it, and on at least the number of PCs of the policy Fleet hold: failures needed. A value from 1 to 100 is valid. If you do not configure this policy, the value is 10 percent.</string>
+      <string id="CompareHpiaPath">Path of HP Image Assistant for Compare</string>
+      <string id="CompareHpiaPath_Help">The path of HPImageAssistant.exe, or of the folder that holds it. The Compare page and PatchVice.exe /compare /run use it to ask HP Image Assistant what it would install, in list mode only; nothing is installed. If you do not configure this policy, PatchVice looks in C:\HPIA and in Program Files\HP\HPIA.</string>
+      <string id="SwitchDisableServices">Let Switch also turn off the Dell service</string>
+      <string id="SwitchDisableServices_Help">The command Turn off vendor updates (and PatchVice.exe /switch /apply /confirm) disables the scheduled update tasks of Dell, HP and Lenovo tools, writes down what it changed and can put it back. Nothing is uninstalled.
+
+If you enable this policy and Dell Command | Update is the scheduler on the PC, the Dell Client Management Service is set to disabled as well, and Undo restores its start type. If you disable this policy or do not configure it, only scheduled tasks are changed. This is the default.</string>
+      <string id="RunVendorDetection">Run Lenovo detection programs</string>
+      <string id="RunVendorDetection_Help">Some Lenovo packages have no rule that PatchVice can read; they come with a small detection program of their own. When this is on, PatchVice runs that program while scanning, the way Lenovo System Update does, but only after it checks that the package lists the file with a size and a checksum, that it comes from the package folder on download.lenovo.com, that it matches the checksum and that Lenovo signed it. It runs without a window, stops after 60 seconds, and never runs through a shell.
+
+If you disable this policy, PatchVice never runs a detection program, and those packages show Not sure. If you enable this policy or do not configure it, the programs are run. This is the default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="GraphClientId">
@@ -563,6 +601,25 @@ If you disable this policy, the service does not start or watch the icon. If you
       </presentation>
       <presentation id="ProvisionMaxItemMB">
         <decimalTextBox refId="ProvisionMaxItemMB" defaultValue="1024" spinStep="1">MB</decimalTextBox>
+      </presentation>
+      <presentation id="HoldFeed">
+        <textBox refId="HoldFeed">
+          <label>https address or share path</label>
+        </textBox>
+      </presentation>
+      <presentation id="HoldFeedMaxAgeDays">
+        <decimalTextBox refId="HoldFeedMaxAgeDays" defaultValue="14" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="AutoHoldMinFailures">
+        <decimalTextBox refId="AutoHoldMinFailures" defaultValue="2" spinStep="1">PCs</decimalTextBox>
+      </presentation>
+      <presentation id="AutoHoldFailRatePercent">
+        <decimalTextBox refId="AutoHoldFailRatePercent" defaultValue="10" spinStep="1">Percent</decimalTextBox>
+      </presentation>
+      <presentation id="CompareHpiaPath">
+        <textBox refId="CompareHpiaPath">
+          <label>File or folder path</label>
+        </textBox>
       </presentation>
     </presentationTable>
   </resources>

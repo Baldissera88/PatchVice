@@ -27,7 +27,7 @@ How a release is made, on the author's Windows PC. `release.ps1` does the build,
 
 3. **Check the release.** `./release-check.sh` checks that the version is the same in `src/AssemblyInfo.cs`, `PatchVice.wxs` and `README.md`, that the top section of `CHANGELOG.md` is for it, dated and with items, that every picture the documents link is in `docs/images` and shows no Linux path, and that no tracked file has a word that must not be in the repository. With `--no-tests` it skips the build and the tests. The workflow runs it with `--no-tests`.
 
-4. **Build and test.** `./build.sh` must print `EXE_OK`, or `.\build.ps1` on Windows. `./package.sh` builds the exe and the MSI, gives the MSI its long names, writes `SHA256SUMS.txt` with `./sums.sh` and must print `PACKAGE_OK`. `./tests/run.sh` must end with `ALL TESTS PASSED`. Go through the checklist below for anything that changed. Then commit and push:
+4. **Build and test.** `./build.sh` must print `EXE_OK`, or `.\build.ps1` on Windows. `./package.sh` builds the exe and the MSI, gives the MSI its long names, makes the policy templates `PatchVice-ADMX-<version>.zip` with `./admx-pack.sh` (the GPO and the Intune copy, checked), writes `SHA256SUMS.txt` with `./sums.sh` and must print `PACKAGE_OK`. `./tests/run.sh` must end with `ALL TESTS PASSED`. Go through the checklist below for anything that changed. Then commit and push:
 
    ```powershell
    git commit -am "PatchVice 1.1.0"
@@ -86,7 +86,7 @@ How a release is made, on the author's Windows PC. `release.ps1` does the build,
 
 7. **Hashes and notes.** `release.ps1` writes `out\release\<version>\SHA256SUMS.txt` and `out\release\<version>\release-notes.md`: the top section of `CHANGELOG.md`, a table of the files with their SHA-256, and the install and uninstall commands. Read the notes before you publish.
 
-   `SHA256SUMS.txt` has one `<hash>  <file>` line, as `sha256sum` writes it, for `PatchVice.msi` and `PatchVice.exe`. PatchVice installs an update from Help > Check for updates only when the downloaded file has the hash this file gives. A release without it is only offered as a download.
+   `SHA256SUMS.txt` has one `<hash>  <file>` line, as `sha256sum` writes it, for `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe` and `PatchVice-ADMX-<version>.zip`. PatchVice installs an update from Help > Check for updates only when the downloaded file has the hash this file gives. A release without it is only offered as a download.
 
 8. **The GitHub release.** Run `release.ps1` with `-Publish` (and `-Prerelease` for a pre-release, with the same signing parameters as in step 5):
 
@@ -94,7 +94,7 @@ How a release is made, on the author's Windows PC. `release.ps1` does the build,
    .\release.ps1 -Publish
    ```
 
-   It builds and signs again, so the hashes in the notes are those of the uploaded files. It makes the tag `v<version>` on the pushed commit, pushes it, and creates the release "PatchVice <version>" with `PatchVice.exe`, `PatchVice.msi` and `SHA256SUMS.txt`, and the notes of step 7. Check that all three files are attached. Then download the files from the release and compare them with `Get-FileHash` and `SHA256SUMS.txt`. Do not mark a normal release as a pre-release: PatchVice asks GitHub for the latest release, which leaves pre-releases out.
+   It builds and signs again, so the hashes in the notes are those of the uploaded files. It makes the tag `v<version>` on the pushed commit, pushes it, and creates the release "PatchVice <version>" with `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice.msi`, `PatchVice-ADMX-<version>.zip` and `SHA256SUMS.txt`, and the notes of step 7. Check that all files are attached. Then download the files from the release and compare them with `Get-FileHash` and `SHA256SUMS.txt`. Do not mark a normal release as a pre-release: PatchVice asks GitHub for the latest release, which leaves pre-releases out.
 
    If `gh` fails after the tag was pushed, the script says so. Delete the tag (`git push origin :refs/tags/v<version>` and `git tag -d v<version>`) and run it again.
 

@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback", "compare", "switch", "secureboot" };
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback", "compare", "switch", "secureboot", "fleetholds" };
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)

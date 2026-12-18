@@ -2,7 +2,7 @@
 
 A practical guide to PatchVice 1.0.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
 
-**In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Packages](#packages) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
+**In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Packages](#packages) · [Secure Boot certificates](#secure-boot-certificates) · [Fleet holds](#fleet-holds) · [Compare and switch](#compare-and-switch) · [Lenovo: fewer Not sure](#lenovo-detection-programs-and-ssd-firmware) · [ADMX for Group Policy and Intune](#admx-for-group-policy-and-intune) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
 
 ## The window
 
@@ -300,6 +300,22 @@ PatchVice.exe /biossettings /apply /confirm [/biospassword-file <file>]   # admi
 
 With a policy, the Smart updates line of a PC has `bios=<n>` (the settings that differ) and Fleet shows it in the column **BIOS settings**.
 
+## Secure Boot certificates
+
+The certificates in your PC's firmware that start Windows expire in 2026 (June and October). Windows replaces them in steps: the KEK and DB certificates, then the boot manager. PatchVice shows where this PC stands: a card on **Home** when it is not done, a section on **BIOS settings**, and `PatchVice.exe /secureboot [/json]`.
+
+| Status | What it means | What to do |
+|---|---|---|
+| Updated | The 2023 certificates are in place | Nothing |
+| In progress | Windows is adding them | Restart the PC |
+| Needs BIOS | The firmware cannot take the new KEK before a BIOS update | Install the BIOS update (PatchVice names it), then the steps can finish |
+| Not started | Nothing has been requested yet | Windows adds them with its updates, or use the policy below |
+| Task missing | The Windows task `Secure-Boot-Update` is missing or off | Turn it on again, or install the latest Windows update |
+| Error | Windows reported an error | Install the latest Windows and BIOS updates |
+| Secure Boot off, Legacy BIOS | Not applicable | Nothing |
+
+The policy `SecureBootCertUpdate` (off by default) lets Smart updates start the Windows update of the certificates on a PC where nothing has been set, right before a restart that PatchVice makes anyway, with BitLocker suspended for that restart. It never touches a PC where Intune or a group policy sets `AvailableUpdates`, or that has `HighConfidenceOptOut`. A BIOS that a PC needs for the certificates counts as a security fix for `SecurityFixesSkipWait` (reason "Secure Boot certificates"). With Smart updates the status line has `sbc=` and Fleet has a column and a count. Policy `SecureBootCertCheck` = 0 turns the reading off.
+
 ## Provisioning
 
 `PatchVice.exe /provision` brings a new PC current while Windows is being set up, so the user gets it with the newest BIOS, firmware and drivers. It runs without notices and questions, installs the drivers first and the BIOS last, and never restarts the PC: it returns 3010 and Intune or the task sequence restarts.
@@ -346,6 +362,54 @@ The MSI installs **PatchVice Service** (`PatchViceSvc.exe`, "PatchVice Service" 
 - The tray and the service talk over a named pipe that only signed-in users and administrators can open. A user's choice (Restart now, tonight, later) goes the same way, and the status and choice files still work when the pipe does not.
 - **LockTray.** On managed PCs the icon menu has no Exit and shows a disabled line "Managed by your organization". It is on by default when Smart updates are set by policy; set `LockTray` to 0 or 1 to decide. The service starts a locked icon again within a minute if it ends; an unlocked icon that the user exits stays closed until the next sign-in or unlock. **ServiceTray** = 0 stops the service from starting the icon.
 - The portable `PatchVice.exe` has no service: it uses `/register` and the tasks.
+
+## Fleet holds
+
+An update that fails on the Pilot and Early PCs is held for everyone, so the Broad ring never gets it.
+
+1. Make the status remediation current (the script of 1.4 reports `hf=` and `hi=`) and roll Smart updates out in rings.
+2. Open **Fleet**, the **Smart updates** tab, read the status, then open the **Holds** tab.
+3. Each row is an update with the PCs that tried it and the PCs where it failed, by ring. Held rows are red: an update is held when it failed on at least `AutoHoldMinFailures` PCs (2) and `AutoHoldFailRatePercent` percent (10) of the Pilot and Early PCs that tried it. Choose a row and **Hold**, **Release** or **Pin**. These are your own decisions and are kept on your PC.
+4. **Save hold feed...** writes `PatchVice-holds.json`. Put it on a share the PCs can read (read access for Domain Computers, write access only for you) or on an https site, and set the policy `HoldFeed` to the address.
+5. The PCs read it at every Smart updates run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs" and the update is not installed. To release an update, **Release** it and save the feed again; a feed that is not refreshed lets its automatic holds end after 14 days. **Copy as policy holds** gives the held updates as text for the `Hold` policy, one a line.
+
+A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy for `HoldFeedMaxAgeDays` (14) days, the Smart status says the feed could not be read, and the run goes on.
+
+Scheduled, for example every night from a task on a server:
+
+```powershell
+PatchVice.exe /fleetholds /in C:\PatchVice\export /out \\server\share\PatchVice-holds.json
+```
+
+`/in` is the exported Smart updates CSV of Fleet, or a folder of exported remediation output. The command uses your decisions from `%LocalAppData%\PatchVice\fleet-holds-overrides.json`; for a task under another account give `/overrides <file>`. Exit 0 is written, 2 is failed (the old feed is left as it was).
+
+## Compare and switch
+
+Use this to show a customer, or to check yourself, what PatchVice finds next to the vendor's own tool.
+
+1. Open **Compare**. It shows which vendor tool is on this PC: Dell Command Update, HP Image Assistant or Lenovo Thin Installer.
+2. **Run comparison** (or `PatchVice.exe /compare /run`). The tool is only asked to list, with a 10 minute limit, and never installs. Dell Command Update needs administrator rights to scan; set the policy `CompareHpiaPath` when HP Image Assistant is not in `C:\HPIA`.
+3. Read the rows: **Both**, **Only PatchVice**, **Only the vendor tool** and **Different version**, each with the reason (PatchVice never installs an older version, a detection rule says it is installed, your policy turns it off, the tool's catalog has not got it yet). The summary says, for example, "PatchVice found 14, Dell Command Update found 12: 11 the same, 3 only PatchVice, 1 only Dell Command Update."
+4. **Export CSV** and **Export HTML** make a report for the customer; the HTML is one file with no script and no link. On the command line: `/compare /run /csv <file> /html <file>`.
+
+For a demo without the real tool: `PatchVice.exe --demo dell`, `hp` or `lenovo`.
+
+**Switch to PatchVice.** Under "Switch to PatchVice" PatchVice shows how the vendor tool is set and which Smart updates settings match (schedule, kinds, BIOS): copy or save them as a `.reg` file or as policy text. **Turn off vendor updates** disables only the scheduled update tasks of the vendor tools, after a confirmation, and writes down what it changed in `%ProgramData%\PatchVice\Switch\changes.json`; **Undo** puts it back exactly. With the policy `SwitchDisableServices` = 1 it also disables the Dell Client Management Service when Dell Command Update is the scheduler. PatchVice never uninstalls the tool; it shows the uninstall command for you to use. Command line: `/switch /report`, `/switch /apply /confirm` and `/switch /undo`.
+
+## Lenovo detection programs and SSD firmware
+
+Some Lenovo packages have no rule that PatchVice can read; they come with a small program of their own. PatchVice runs that program while scanning, the same way Lenovo System Update does, but only after it checks that the package lists it with a size and a checksum, that it comes from the package folder on `download.lenovo.com`, that it matches the checksum and that Lenovo signed it. It runs without a window, stops after 60 seconds and never runs through a shell. Set the policy `RunVendorDetection` to 0 to stop this; those packages then show Not sure. A reason such as "not signed by Lenovo" or "could not be downloaded" says why a program was not run.
+
+For SSD firmware PatchVice does not need the program: it reads the model and firmware of your drives and shows "Your drive: model, firmware revision". A package for a drive this PC does not have is "Not for this PC", so the same utility no longer shows twice. Drive firmware is never installed without you selecting it.
+
+## ADMX for Group Policy and Intune
+
+`PatchVice-ADMX-<version>.zip` has two copies of the same policies. They set the same registry values.
+
+- **Group Policy.** Copy `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` into the Central Store (and its `en-US` folder) and replace the old files. The name of the template never changes and each version holds all earlier policies, so your settings stay. The policies are under **Computer Configuration > Administrative Templates > PatchVice**.
+- **Intune.** Import `Intune\PatchVice-1.4.admx` and `Intune\en-US\PatchVice-1.4.adml` under **Devices > Configuration > Import ADMX**. Intune keeps an imported template by its name, so each version has its own (`...PatchVice.v1_4`). Import the new one next to the old one, move your profiles, then delete the old. Intune allows 20 imported ADMX files and only en-US.
+
+The CHANGELOG lists the new policies of each version, so you know when a new import is needed. The template needs no other ADMX file.
 
 ## Command palette and keyboard shortcuts
 

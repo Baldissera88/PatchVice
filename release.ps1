@@ -12,13 +12,13 @@
     signed exe (or takes an MSI built with package.sh, see -MsiPath), signs the MSI and checks both signatures.
     It writes SHA256SUMS.txt and release-notes.md to out\release\<version>: the top CHANGELOG.md entry and a
     table of the files with their SHA-256. SHA256SUMS.txt has a "<hash>  <file>" line for PatchVice.msi,
-    PatchVice.exe and PatchViceSvc.exe, as sums.sh writes it. PatchVice checks an update against it.
+    PatchVice.exe, PatchViceSvc.exe and PatchVice-ADMX-<version>.zip (made by admx-pack.ps1), as sums.sh writes it. PatchVice checks an update against it.
 
     Signing is optional. Give a certificate with -Thumbprint or -PfxPath, or Azure Trusted Signing
     with -TrustedSigningMetadata. Without any of them the files are not signed.
 
     With -Publish it creates the tag v<version> on the commit, pushes it, and creates the GitHub release with
-    PatchVice.exe, PatchViceSvc.exe, PatchVice.msi and SHA256SUMS.txt.
+    PatchVice.exe, PatchViceSvc.exe, PatchVice.msi, PatchVice-ADMX-<version>.zip and SHA256SUMS.txt.
 
     -WhatIf runs the checks and says what would be done, and changes nothing.
 
@@ -404,6 +404,10 @@ if ($script:signTool -and $PSCmdlet.ShouldProcess('PatchVice.exe', 'Sign')) {
 
 # The service image goes into the MSI: sign it too.
 $svcExe = Join-Path -Path $PSScriptRoot -ChildPath 'PatchViceSvc.exe'
+$admxZip = Join-Path -Path $PSScriptRoot -ChildPath "PatchVice-ADMX-$version.zip"
+if ($PSCmdlet.ShouldProcess($admxZip, 'Make the policy templates with admx-pack.ps1')) {
+    & (Join-Path -Path $PSScriptRoot -ChildPath 'admx-pack.ps1')
+}
 if ($script:signTool -and (Test-Path -Path $svcExe) -and $PSCmdlet.ShouldProcess('PatchViceSvc.exe', 'Sign')) {
     Invoke-Sign -Path $svcExe
 }
@@ -442,7 +446,8 @@ if ($PSCmdlet.ShouldProcess($outDir, 'Write SHA256SUMS.txt and release-notes.md'
     $files = @(
         @{ Name = 'PatchVice.msi'; Path = $msi },
         @{ Name = 'PatchVice.exe'; Path = $exe },
-        @{ Name = 'PatchViceSvc.exe'; Path = $svcExe }
+        @{ Name = 'PatchViceSvc.exe'; Path = $svcExe },
+        @{ Name = "PatchVice-ADMX-$version.zip"; Path = $admxZip }
     )
     $sums = @()
     $table = @('| File | SHA-256 |', '|---|---|')
@@ -481,7 +486,7 @@ if ($PSCmdlet.ShouldProcess($outDir, 'Write SHA256SUMS.txt and release-notes.md'
 # Publish.
 
 if ($Publish) {
-    $ghArgs = @('release', 'create', $tag, $exe, $svcExe, $msi, $sumsPath, '--title', "PatchVice $version", '--notes-file', $notesPath, '--verify-tag')
+    $ghArgs = @('release', 'create', $tag, $exe, $svcExe, $msi, $admxZip, $sumsPath, '--title', "PatchVice $version", '--notes-file', $notesPath, '--verify-tag')
     if ($Prerelease) {
         $ghArgs += '--prerelease'
     }

@@ -117,6 +117,7 @@ namespace PatchVice
     {
         public static int Main(string[] args)
         {
+            Wiring.UseWindowsSources();
             ServiceBase.Run(new ServiceBase[] { new SvcHost() });
             return 0;
         }

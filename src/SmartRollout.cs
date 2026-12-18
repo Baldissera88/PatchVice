@@ -23,6 +23,8 @@ namespace PatchVice
         public const string RegisterName = "Register-PatchViceSmartUpdates.ps1";
         public const string UnregisterName = "Unregister-PatchViceSmartUpdates.ps1";
         public const string StatusName = "Report-PatchViceSmartStatus.ps1";
+        // The version of the status script text; raised when the text or the fields it writes change (1.4: hf, hi, sbc). Upload the new script to Intune when it is higher than the one there.
+        public const string StatusVersion = "1.4";
         public const string RemediationDisplayName = "PatchVice Smart updates status";
         public const string RegKey = @"SOFTWARE\PatchVice\Smart";
         public const string PolicyKey = @"SOFTWARE\Policies\PatchVice\Smart";
@@ -115,6 +117,7 @@ exit $code
         public static string StatusScript()
         {
             string s = @"# " + StatusName + @"
+# Script version " + StatusVersion + @" (PatchVice 1.4)
 # Intune remediation (Devices, Scripts and remediations, Remediations): a detection script only, no remediation script.
 # Run it as the system account, with the 64-bit PowerShell host, no signature check, once a day.
 # It reads HKLM\SOFTWARE\PatchVice\Smart and writes ONE line (at most " + MaxLine + @" characters):

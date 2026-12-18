@@ -9,7 +9,7 @@ namespace PatchVice
 
     // Runs the detection program of a Lenovo package (<_ExternalDetection>), as Lenovo System Update does, but only when the program
     // is one the package XML itself lists with a size and a checksum, on download.lenovo.com in the folder of the package, and after
-    // it is checked: checksum, Authenticode signature, signer is Lenovo. See docs/1.4-parts/D-lenovo-detection.md.
+    // it is checked: checksum, Authenticode signature, signer is Lenovo. See docs/GUIDE.md.
     public interface IExternalDetector
     {
         // True: installed (exit code is one of returnCodes). False: not installed. Unsupported: could not be checked, with the reason.

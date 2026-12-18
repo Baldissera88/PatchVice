@@ -8,3 +8,5 @@ SHA256SUMS.txt
 *.pdb
 tests/*.exe
 out/
+PatchVice-ADMX-*.zip
+dist/

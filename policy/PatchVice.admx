@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.4" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="patchvice" namespace="Baldissera88.Policies.PatchVice" />
-    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
   </policyNamespaces>
   <resources minRequiredRevision="1.0" />
   <supportedOn>
@@ -11,6 +10,7 @@
       <definition name="SUPPORTED_PatchVice_1_1" displayName="$(string.SUPPORTED_PatchVice_1_1)" />
       <definition name="SUPPORTED_PatchVice_1_2" displayName="$(string.SUPPORTED_PatchVice_1_2)" />
       <definition name="SUPPORTED_PatchVice_1_3" displayName="$(string.SUPPORTED_PatchVice_1_3)" />
+      <definition name="SUPPORTED_PatchVice_1_4" displayName="$(string.SUPPORTED_PatchVice_1_4)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -31,6 +31,15 @@
       <parentCategory ref="PatchVice" />
     </category>
     <category name="PatchViceService" displayName="$(string.PatchViceService)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceSecureBoot" displayName="$(string.PatchViceSecureBoot)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceFleetHolds" displayName="$(string.PatchViceFleetHolds)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceCompare" displayName="$(string.PatchViceCompare)">
       <parentCategory ref="PatchVice" />
     </category>
   </categories>
@@ -808,6 +817,81 @@
     <policy name="ServiceTray" class="Machine" displayName="$(string.ServiceTray)" explainText="$(string.ServiceTray_Help)" key="Software\Policies\PatchVice" valueName="ServiceTray">
       <parentCategory ref="PatchViceService" />
       <supportedOn ref="SUPPORTED_PatchVice_1_3" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="SecureBootCertCheck" class="Machine" displayName="$(string.SecureBootCertCheck)" explainText="$(string.SecureBootCertCheck_Help)" key="Software\Policies\PatchVice" valueName="SecureBootCertCheck">
+      <parentCategory ref="PatchViceSecureBoot" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="SecureBootCertUpdate" class="Machine" displayName="$(string.SecureBootCertUpdate)" explainText="$(string.SecureBootCertUpdate_Help)" key="Software\Policies\PatchVice\Smart" valueName="SecureBootCertUpdate">
+      <parentCategory ref="PatchViceSecureBoot" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="HoldFeed" class="Machine" displayName="$(string.HoldFeed)" explainText="$(string.HoldFeed_Help)" presentation="$(presentation.HoldFeed)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceFleetHolds" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <elements>
+        <text id="HoldFeed" valueName="HoldFeed" required="true" />
+      </elements>
+    </policy>
+    <policy name="HoldFeedMaxAgeDays" class="Machine" displayName="$(string.HoldFeedMaxAgeDays)" explainText="$(string.HoldFeedMaxAgeDays_Help)" presentation="$(presentation.HoldFeedMaxAgeDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceFleetHolds" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <elements>
+        <decimal id="HoldFeedMaxAgeDays" valueName="HoldFeedMaxAgeDays" required="true" minValue="1" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="AutoHoldMinFailures" class="Machine" displayName="$(string.AutoHoldMinFailures)" explainText="$(string.AutoHoldMinFailures_Help)" presentation="$(presentation.AutoHoldMinFailures)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceFleetHolds" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <elements>
+        <decimal id="AutoHoldMinFailures" valueName="AutoHoldMinFailures" required="true" minValue="1" maxValue="100" />
+      </elements>
+    </policy>
+    <policy name="AutoHoldFailRatePercent" class="Machine" displayName="$(string.AutoHoldFailRatePercent)" explainText="$(string.AutoHoldFailRatePercent_Help)" presentation="$(presentation.AutoHoldFailRatePercent)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceFleetHolds" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <elements>
+        <decimal id="AutoHoldFailRatePercent" valueName="AutoHoldFailRatePercent" required="true" minValue="1" maxValue="100" />
+      </elements>
+    </policy>
+    <policy name="CompareHpiaPath" class="Machine" displayName="$(string.CompareHpiaPath)" explainText="$(string.CompareHpiaPath_Help)" presentation="$(presentation.CompareHpiaPath)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceCompare" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <elements>
+        <text id="CompareHpiaPath" valueName="CompareHpiaPath" required="true" />
+      </elements>
+    </policy>
+    <policy name="SwitchDisableServices" class="Machine" displayName="$(string.SwitchDisableServices)" explainText="$(string.SwitchDisableServices_Help)" key="Software\Policies\PatchVice" valueName="SwitchDisableServices">
+      <parentCategory ref="PatchViceCompare" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="RunVendorDetection" class="Machine" displayName="$(string.RunVendorDetection)" explainText="$(string.RunVendorDetection_Help)" key="Software\Policies\PatchVice" valueName="RunVendorDetection">
+      <parentCategory ref="PatchVice" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_4" />
       <enabledValue>
         <decimal value="1" />
       </enabledValue>

@@ -4,7 +4,8 @@
 #   2. a top section in CHANGELOG.md for that version, with its date and at least one item;
 #   3. every picture that README.md, CHANGELOG.md and docs/GUIDE.md link in docs/images exists, and none has a Linux path
 #      (/tmp/, /root/, /home/) in its bytes, or in its text when tesseract is installed (PV_NO_OCR=1 skips it);
-#   4. no tracked file with a word from the list of words that must not be in the repository (see below).
+#   4. no tracked file with a word from the list of words that must not be in the repository (see below);
+#   5. the policy templates PatchVice-ADMX-<version>.zip are made from policy/ and pass their checks (admx-pack.sh).
 # Then it builds and runs the tests, unless --no-tests is given.
 # Usage: ./release-check.sh [--no-tests]
 set -e
@@ -78,6 +79,9 @@ found=$( (git grep -n -I -i -E "$words" -- . ':!release-check.sh' || true; git g
 [ -z "$found" ] || fail "tracked files have words that must not be in the repository:
 $found"
 echo "No tracked file has a word from the list."
+
+# 5. The policy templates: the GPO and the Intune file are made from policy/ and checked (see admx-pack.sh).
+./admx-pack.sh || fail "the policy templates could not be made or did not pass their checks."
 
 if [ "$1" != "--no-tests" ]; then
   ./build.sh

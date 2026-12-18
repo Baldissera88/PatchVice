@@ -48,4 +48,5 @@ jobs:
           path: |
             PatchVice.exe
             PatchVice.msi
+            PatchVice-ADMX-*.zip
             SHA256SUMS.txt

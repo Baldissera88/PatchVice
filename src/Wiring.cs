@@ -42,6 +42,13 @@ namespace PatchVice
     // The one place that makes the real objects: catalogs, the source, the scanner, the downloader and the installer.
     public static class Wiring
     {
+        // 1.4: the Windows sources that code in other files reads through a static hook. Called once at the start of the app and of the service.
+        public static void UseWindowsSources()
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
+            if (StorageFirmware.Source == null) StorageFirmware.Source = new StorageInfoWmi();
+        }
+
         // An administrator can install. The demo pretends to be one.
         public static bool IsAdmin
         {

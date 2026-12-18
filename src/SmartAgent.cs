@@ -173,7 +173,7 @@ namespace PatchVice
             }
 
             // 1.4 (B, fleet hold): holds from the hold feed, added to the holds of the policy for this run.
-            FleetHoldMerge.ApplyFeed(settings, d.HoldFeed, now, delegate (string t) { Log(d, t); });
+            HoldFeedResult feedResult = FleetHoldMerge.ApplyFeed(settings, d.HoldFeed, now, delegate (string t) { Log(d, t); });
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
             // Report only: scan, plan and write the status, but install nothing and never restart or start a countdown.
@@ -556,6 +556,7 @@ namespace PatchVice
 
             status.Summary = Summary(installed, status, plan, state);
             if (rolledBack.Count > 0) status.Summary = Cut(status.Summary + " " + string.Join(" ", rolledBack.ToArray()), 500);
+            if (feedResult != null && !string.IsNullOrEmpty(feedResult.Note)) status.Summary = Cut(status.Summary + " " + feedResult.Note, 500); // 1.4: the hold feed could not be read, say so
             Finish(d, settings, state, status, now);
             Log(d, status.Summary);
             return state.RestartPendingSince.HasValue ? ExitRestartPending : ExitOk;

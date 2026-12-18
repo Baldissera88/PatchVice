@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-005fb8">
+  <img alt="Version 1.4.0" src="https://img.shields.io/badge/version-1.4.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -22,6 +22,8 @@
 A PC needs a new BIOS, a newer graphics or network driver, or a firmware update for its dock, and the three big makers each have their own tool for it. PatchVice reads the catalog that Dell, HP or Lenovo publishes for the model, compares it with what is installed, and says **in plain words** which updates are new, which are not, and why. It installs the ones you choose, with downloads that are checked first, the BIOS last, and a restart that is never forced.
 
 Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
+
+**New in 1.4: certificates, fleet holds and compare.** PatchVice says whether the 2023 Secure Boot certificates are in place, holds an update for the whole fleet when it fails on the Pilot and Early PCs, shows what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install next to its own list (and helps you switch to PatchVice), and gives Lenovo packages fewer "Not sure" results. The policy templates come in a zip for Group Policy and for Intune.
 
 **New in 1.2: no unintended restarts.** Smart updates now never restart a PC that the person at it does not expect. A forced restart happens only outside active hours, after proof that the user was told (two notices, 24 hours), never while someone is typing and never during a call or a presentation (the grace is 72 hours). The user can postpone it once by one hour, and with another user signed in nobody can choose Restart now. A countdown stops when the policy turns off. Vendor installers are kept from restarting the PC by themselves: HP, Dell, msiexec and Inno switches are taken out, script wrappers are read first, and a restart that slips through is stopped. PatchVice also finds **other update tools** on the PC (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update and Thin Installer) that would fight with it, and shows them on the PC, on Home and in Fleet. The page [When does PatchVice restart a PC?](docs/SMART-UPDATES.md#when-does-patchvice-restart-a-pc) lists every case and every safeguard, so you can show it to your boss.
 
@@ -69,10 +71,14 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **Driver rollback (1.3).** PatchVice notes and copies the driver it replaces. **Roll back** on the History page, or `/rollback`, puts it back on that one device, and the AutoRollback policy does it after a failed health check.
 - **Provisioning mode (1.3).** `PatchVice.exe /provision` brings BIOS, firmware and drivers current during Autopilot or a task sequence, with no questions and no restart of its own.
 - **PatchVice Service (1.3).** Runs Smart updates and keeps the tray icon on, see [Service and tray](#service-and-tray).
+- **Secure Boot certificates (1.4).** Shows whether the 2023 certificates are in place, and what to do when a BIOS is needed first. Optionally Smart updates start the Windows update of them right before a restart they make anyway.
+- **Compare and switch (1.4).** Shows what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install next to PatchVice's list, with the reason for each difference, and a CSV and HTML report for a customer. **Switch to PatchVice** suggests matching Smart updates settings and turns off only the update tasks of the vendor tools, with Undo.
+- **Fewer "Not sure" for Lenovo (1.4).** Lenovo's own signed detection programs run while scanning (policy `RunVendorDetection`), and the SSD firmware packages are checked against the model and firmware of your drives.
 
 **Administrators** (sign in to Intune; PatchVice reads and publishes only what you ask for)
 
 - **Fleet.** Windows devices of Intune by vendor and model, with the BIOS version each reports against the newest BIOS in the vendor catalog: how many are behind, up to date, or not checked. It only reads, and it exports models and devices to CSV.
+- **Fleet auto-hold (1.4).** An update that fails on the Pilot and Early PCs is held for everyone. The PCs report what they installed and what failed, Fleet decides (Holds tab) and writes a small hold feed to a share or a web address; the PCs read it with the policy `HoldFeed`. A feed can only add holds.
 - **Security and BIOS settings in Fleet (1.3).** The Security tab shows how many PCs are exposed to each advisory, at most, known exploited first. The Smart updates tab has a column for the BIOS settings that differ.
 - **Provisioning app (1.3).** The Packages page builds and publishes the Intune app for `/provision`, and shows the Configuration Manager task sequence step.
 - **Driver approvals.** The Windows Update for Business driver and firmware profiles of your tenant: see which drivers Microsoft offers, and approve, decline or pause them, from a start date you choose.
@@ -83,7 +89,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 **Everywhere**
 
 - **Command line** for Intune and Configuration Manager: `/scan`, `/detect` and `/install`, with a JSON report and exit codes, and the Smart updates switches.
-- **Policies** in an ADMX template: the Smart updates settings, security advisories, BIOS settings, rollback, provisioning, the service and tray, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
+- **Policies** in an ADMX template, one for Group Policy and one for Intune: the Smart updates settings, security advisories, BIOS settings, rollback, provisioning, the service and tray, read only mode, no BIOS updates, which kinds are allowed, AC power, catalog mirrors, the Intune sign-in and the update and usage checks.
 - **Mirrors.** Read each vendor catalog from your own https mirror, for PCs behind a firewall.
 - **Read only mode.** One policy hides every install and publish button.
 - **Version and update check.** Home shows the installed version, how it was installed (MSI or portable), when PatchVice last checked GitHub, and a newer version with its release notes and an **Update** button. The check runs in the background when PatchVice opens, at most every 4 hours, and installs nothing until you press Update. The policy `DisableUpdateCheck` turns it off.
@@ -136,6 +142,17 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td><img src="docs/images/patchvice-compare.png" alt="Compare: PatchVice next to what the vendor tool would install, with a reason for each difference"></td>
+    <td><img src="docs/images/patchvice-fleet-holds.png" alt="Fleet, Holds: updates that failed on Pilot and Early PCs, with Hold, Release and Pin"></td>
+  </tr>
+  <tr>
+    <td align="center">Compare with the vendor tool</td>
+    <td align="center">Fleet: holds from failures on Pilot and Early PCs</td>
+  </tr>
+</table>
+
 ![Packages, Smart updates: platform scripts, status remediation, ring files, ADMX and the ConfigMgr MOF](docs/images/patchvice-smart-rollout.png)
 
 ## Smart updates
@@ -175,7 +192,8 @@ Get the latest version from [Releases](https://github.com/Baldissera88/PatchVice
 |---|---|
 | `PatchVice.msi` | You deploy to many PCs with Intune or Configuration Manager. Installs per machine and adds a Start menu shortcut |
 | `PatchVice.exe` | You want a portable tool on a USB stick, a share or a jump server. No install needed |
-| `SHA256SUMS.txt` | Checksums of the exe and MSI, to check a download |
+| `PatchVice-ADMX-<version>.zip` | The policy templates for Group Policy and Intune, see [Group Policy and Intune templates](#group-policy-and-intune-templates) |
+| `SHA256SUMS.txt` | Checksums of the files above, to check a download |
 
 Check a file you downloaded against `SHA256SUMS.txt`:
 
@@ -199,8 +217,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {A422B36E-1D40-4CE9-B700-BF05549AEF95} /qn` |
-| Detection | MSI product code `{A422B36E-1D40-4CE9-B700-BF05549AEF95}` (version 1.3.0) |
+| Uninstall command | `msiexec /x {ABE8779D-BCB7-4D84-92AC-9DBC4054BA00} /qn` |
+| Detection | MSI product code `{ABE8779D-BCB7-4D84-92AC-9DBC4054BA00}` (version 1.4.0) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
@@ -213,7 +231,7 @@ Each new version has a new product code, in the release notes. Add it as a new a
 
 ## Policies
 
-Use the administrative template in [`policy/`](policy) to set the rules for everyone: import `PatchVice.admx` and `en-US/PatchVice.adml` in Intune under **Devices > Configuration > Import ADMX**, or copy them to the Group Policy central store. The policies set these values under `HKLM\SOFTWARE\Policies\PatchVice`, and the Smart updates ones under `HKLM\SOFTWARE\Policies\PatchVice\Smart`. A policy set for the user under `HKCU\SOFTWARE\Policies\PatchVice` is read too, and the machine value wins.
+Use the administrative template to set the rules for everyone: `PatchVice-ADMX-<version>.zip` from the release has one copy for Group Policy and one for Intune, see [Group Policy and Intune templates](#group-policy-and-intune-templates). The source files are in [`policy/`](policy). The policies set these values under `HKLM\SOFTWARE\Policies\PatchVice`, and the Smart updates ones under `HKLM\SOFTWARE\Policies\PatchVice\Smart`. A policy set for the user under `HKCU\SOFTWARE\Policies\PatchVice` is read too, and the machine value wins.
 
 | Value | Type and data | Effect |
 |---|---|---|
@@ -287,7 +305,32 @@ Use the administrative template in [`policy/`](policy) to set the rules for ever
 | `LockTray` | DWORD `1` | The tray icon has no Exit and shows "Managed by your organization". On by default when Smart updates are set by policy |
 | `ServiceTray` | DWORD `1` | `0` stops PatchVice Service from starting and watching the tray icon. On by default |
 
+**Secure Boot certificates, fleet holds, compare and Lenovo detection** (new in 1.4; import the new template). Under `HKLM\SOFTWARE\Policies\PatchVice`, and `SecureBootCertUpdate`, `HoldFeed` and `HoldFeedMaxAgeDays` under `\Smart`.
+
+| Value | Type and data | Effect |
+|---|---|---|
+| `SecureBootCertCheck` | DWORD `1` | Read and show whether the 2023 Secure Boot certificates are in place. `0` turns the reading off. On by default |
+| `SecureBootCertUpdate` | DWORD `1` | Let Smart updates start the Windows update of the certificates right before a restart PatchVice makes, with BitLocker suspended for it. Never on a PC where Intune or a group policy sets `AvailableUpdates`, or with `HighConfidenceOptOut`. Off by default |
+| `HoldFeed` | text, an https address or a share path | Where the PCs read the hold feed of the fleet (`PatchVice-holds.json`, or a folder with it). It can only add holds. Not set: no feed |
+| `HoldFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the feed is used when it cannot be read (14 by default) |
+| `AutoHoldMinFailures` | DWORD 1 to 100 | Fleet and `/fleetholds`: hold an update that failed on at least this many Pilot and Early PCs (2 by default) |
+| `AutoHoldFailRatePercent` | DWORD 1 to 100 | ... and on at least this percent of the PCs that tried it (10 by default) |
+| `CompareHpiaPath` | text, a path | The place of `HPImageAssistant.exe` (or its folder) for Compare. Default: `C:\HPIA`, `Program Files\HP\HPIA` |
+| `SwitchDisableServices` | DWORD `1` | **Turn off vendor updates** also disables the Dell Client Management Service when Dell Command Update is the scheduler. `0`: scheduled tasks only (default) |
+| `RunVendorDetection` | DWORD `1` | Run the signed detection programs of Lenovo packages while scanning. `0` never runs one, and those packages show Not sure. On by default |
+
 The host of a mirror is trusted for catalogs and downloads, and downloads are still checked against the hash in the catalog. A mirror address that is not https is ignored. A setting that a policy fixes cannot be changed in Settings.
+
+## Group Policy and Intune templates
+
+`PatchVice-ADMX-<version>.zip` (in the release, listed in `SHA256SUMS.txt`) holds the same policies twice:
+
+| Folder | For | Name of the template |
+|---|---|---|
+| `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` | Group Policy, the Central Store | `Baldissera88.Policies.PatchVice`, the same in every version: the new file replaces the old one and your settings stay |
+| `Intune\PatchVice-1.4.admx` and `Intune\en-US\PatchVice-1.4.adml` | Intune, **Devices > Configuration > Import ADMX** | `Baldissera88.Policies.PatchVice.v1_4`, new for each major.minor version |
+
+Every version holds all the policies of the earlier ones. For Intune, import the new file next to the old one, move your profiles to it, and delete the old one when no profile uses it (Intune allows 20 imported ADMX files at most, and only en-US). The CHANGELOG has a **Policies** list for each version that adds some, so you know when a new import is needed. A zip with a README is made by `./admx-pack.sh` (or `admx-pack.ps1`).
 
 ## Command line
 
@@ -323,6 +366,18 @@ PatchVice.exe /rollback <id> /confirm         put the earlier driver back on tha
 PatchVice.exe /biossettings [/json [<file>]]  show the BIOS settings against the policy
 PatchVice.exe /biossettings /apply /confirm [/biospassword-file <file>]   write them for the next restart (administrator)
 PatchVice.exe /serviceconfig                  set the options of PatchVice Service and remove old tasks (administrator)
+```
+
+The switches of 1.4:
+
+```text
+PatchVice.exe /secureboot [/json [<file>]]    the state of the 2023 Secure Boot certificates; exit code 1 when they are not done
+PatchVice.exe /compare [/run] [/json [<file>]] [/csv <file>] [/html <file>]   PatchVice against the vendor tool; /run asks the tool for its list (exit 0 the same, 1 different, 2 failed, 4 no vendor tool)
+PatchVice.exe /switch /report [/dellexport]   how the vendor tools are set, and the Smart updates settings that match
+PatchVice.exe /switch /apply /confirm         turn off the update tasks of the vendor tools (administrator); nothing is uninstalled
+PatchVice.exe /switch /undo                   put back what /switch /apply turned off (administrator)
+PatchVice.exe /fleetholds /in <csv or folder> /out <file> [/minfailures <n>] [/failrate <percent>] [/overrides <file>]
+                                              make the hold feed from the exported Smart updates status (exit 0 written, 2 failed)
 ```
 
 | Switch | Meaning |
@@ -456,7 +511,7 @@ On Windows, with the C# compiler that ships with .NET Framework:
 .\bump.ps1 1.1.0     # set a new version
 ```
 
-On Linux, with Mono and msitools: `./build.sh` builds the exe, `./package.sh` the exe and the MSI, `./tests/run.sh` runs the tests, `./release-check.sh` checks a release before it is built, and `./bump.sh 1.1.0` sets a new version. The [GitHub workflow](.github/workflows/build.yml) builds and tests on every push. [docs/RELEASE.md](docs/RELEASE.md) describes how a release is made, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how PatchVice is built.
+On Linux, with Mono and msitools: `./build.sh` builds the exe, `./package.sh` the exe and the MSI, `./tests/run.sh` runs the tests, `./admx-pack.sh` makes the policy templates zip, `./release-check.sh` checks a release before it is built, and `./bump.sh 1.1.0` sets a new version. The [GitHub workflow](.github/workflows/build.yml) builds and tests on every push. [docs/RELEASE.md](docs/RELEASE.md) describes how a release is made, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how PatchVice is built.
 
 ## More documentation
 

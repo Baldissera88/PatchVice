@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.3.0** (latest) | Security advisories on updates (CVE, score, known exploited) and a skip-wait for serious fixes, BIOS settings read and applied at the restart, driver rollback (also automatic), provisioning mode for Autopilot and task sequences, PatchVice Service with a tray that stays on, Fleet Security tab and BIOS settings column, and fixes for ASUS and other unsupported makers | |
+| **1.4.0** (latest) | Secure Boot 2023 certificates (state, next step, optional start with the restart), fleet auto-hold with a hold feed, Compare with Dell Command Update, HP Image Assistant and Lenovo Thin Installer and Switch to PatchVice, fewer "Not sure" results for Lenovo (detection programs, SSD firmware), and versioned policy templates for Group Policy and Intune | |
+| 1.3.0 | Security advisories on updates (CVE, score, known exploited) and a skip-wait for serious fixes, BIOS settings read and applied at the restart, driver rollback (also automatic), provisioning mode for Autopilot and task sequences, PatchVice Service with a tray that stays on, Fleet Security tab and BIOS settings column, and fixes for ASUS and other unsupported makers | |
 | 1.2.9 | A restart that is already waiting no longer stops drivers and software: they install and finish with that restart. BIOS and firmware still wait for the restart | |
 | 1.2.8 | Lenovo hardware ids without the bus (as `VEN_8086&DEV_51CA&SUBSYS_231417AA`) are found inside the full id, as Lenovo System Update does: the Intel AX211 Bluetooth driver is offered again | |
 | 1.2.7 | The Smart updates page shows your tray icon as running when PatchVice is opened without administrator rights | |
@@ -21,6 +22,45 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.4.0
+
+18 December 2026.
+
+| | |
+|---|---|
+| Product code | `{ABE8779D-BCB7-4D84-92AC-9DBC4054BA00}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.4.0.zip`, `SHA256SUMS.txt` |
+
+### Added
+
+- **Secure Boot certificates.** Microsoft's 2011 Secure Boot certificates expire in 2026. PatchVice now says whether the 2023 certificates are in place on a PC (KEK, DB and boot manager), in plain words and with the next step: Home shows a card when they are not, the BIOS settings page has a section, and `PatchVice.exe /secureboot [/json]` prints it (exit code 1 when they are not done). A PC that needs a newer BIOS first says so, and names the BIOS PatchVice has for it. Reading only; nothing is changed by default.
+- **Secure Boot certificates and Smart updates.** A BIOS that a PC needs for the certificates counts as a security fix under `SecurityFixesSkipWait` (reason "Secure Boot certificates", at most as long as the Early ring). The optional policy `SecureBootCertUpdate` (off by default) lets Smart updates start the Windows update of the certificates right before a restart it makes, with BitLocker suspended for that restart, and never on a PC that Intune or a group policy manages or that is opted out. Policy `SecureBootCertCheck` (on by default) switches the reading off.
+- **Fleet auto-hold.** An update that fails on the Pilot and Early PCs is held for everyone. Every PC reports the updates that failed and the ones it installed in the last 14 days (PV1 `hf=` and `hi=`). The Fleet **Holds** tab counts them per update and holds an update that failed on at least 2 PCs and 10 percent of the PCs that tried it (`AutoHoldMinFailures`, `AutoHoldFailRatePercent`). Hold, Release and Pin are your own decisions.
+- **Hold feed.** **Save hold feed...** writes `PatchVice-holds.json` to a folder or file share; the PCs read it from the policy `HoldFeed` (https address or share path, at most 64 KB and 1000 holds, cached, last good copy used for 14 days, `HoldFeedMaxAgeDays`). A feed can only add holds. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs". If the feed could not be read, the Smart status says so.
+- `PatchVice.exe /fleetholds /in <csv or folder> /out <file>` makes the feed from the exported Smart updates status (the CSV of the Fleet tab, or a folder of exported remediation output), so it can be scheduled.
+- **Compare** page and `/compare`: PatchVice's updates next to what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install on this PC, with the reason for every difference, and a CSV and an HTML report for customers. The vendor tool is only asked to list, on request.
+- **Switch to PatchVice**: reads how the vendor tool is set and suggests matching Smart updates settings (`.reg` and policy text). **Turn off vendor updates** disables only the update scheduled tasks of Dell, HP and Lenovo tools after a confirmation, records what it changed, and **Undo** puts it back (`/switch /report`, `/switch /apply /confirm`, `/switch /undo`). Nothing is uninstalled.
+- **Lenovo detection programs.** Lenovo packages that use their own detection program (the NVMe SSD firmware utility, dock tools and others) are no longer all "Not sure": while scanning, PatchVice runs the small detection program that the package lists, as Lenovo System Update does, but only when it is listed in the package with a size and checksum, comes from the package folder on download.lenovo.com, matches the checksum and is signed by Lenovo. It runs without a window, stops after 60 seconds, and never through a shell. Policy `RunVendorDetection` (0 turns it off).
+- **SSD firmware.** PatchVice reads the model and firmware of your drives and compares them with the package. An update for a drive that this PC does not have is now "Not for this PC" (so the same utility no longer shows twice), and the details always say "Your drive: model, firmware revision". Drive firmware is never preselected.
+- **Policy templates for Group Policy and Intune.** `PatchVice-ADMX-1.4.0.zip` has the templates twice: for Group Policy (`PatchVice.admx`, a name that never changes, so a new file replaces the old one) and for Intune (`PatchVice-1.4.admx`, with its own name for this version, imported next to the old one). Both set the same registry values. The zip has a README and is listed in `SHA256SUMS.txt`.
+- **The PV1 line** has `sbc=` (upd, prog, bios, none, task, off, legacy, err, unk) before `sum=`, and `hf=` and `hi=` (failed and installed updates of the last 14 days, as `vendor:id`). Fleet, Smart updates: a Secure Boot certificates column, a count of PCs where they are not done, and CSV columns for the certificates and the two update lists. The status script is version 1.4: upload it again to Intune to get the new fields.
+
+### Changed
+
+- Lenovo patcher packages with no install check now explain what Lenovo System Update does with them and why PatchVice does not install them on its own; when the package gives a version marker (a file or registry version), PatchVice uses it.
+- The ADMX no longer needs `Windows.admx` (it has its own "supported on" entries), so Intune can import it alone. The template revision is the major and minor version (1.4).
+- The command line help lists `/secureboot`, `/fleetholds`, `/compare` and `/switch`.
+- `release.ps1` and `package.sh` make the policy templates zip and list it in `SHA256SUMS.txt`.
+
+### Fixed
+
+- The SSD firmware utility for a drive that this PC does not have no longer shows as a second "Not sure" entry.
+
+### Policies
+
+New in 1.4, so **import the new template** (Group Policy: replace the files in the Central Store; Intune: import `PatchVice-1.4.admx` next to the old one, see the README in the zip): `SecureBootCertCheck`, `SecureBootCertUpdate`, `HoldFeed`, `HoldFeedMaxAgeDays`, `AutoHoldMinFailures`, `AutoHoldFailRatePercent`, `CompareHpiaPath`, `SwitchDisableServices`, `RunVendorDetection`. No existing policy changed its name, key or value.
 
 ## PatchVice 1.3.0
 
@@ -400,13 +440,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.3.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.4.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {A422B36E-1D40-4CE9-B700-BF05549AEF95} /qn` |
+| Uninstall command | `msiexec /x {ABE8779D-BCB7-4D84-92AC-9DBC4054BA00} /qn` |
+| Product code (1.4.0) | `{ABE8779D-BCB7-4D84-92AC-9DBC4054BA00}` |
 | Product code (1.3.0) | `{A422B36E-1D40-4CE9-B700-BF05549AEF95}` |
 | Product code (1.2.9) | `{6A1FD5E7-0F4E-4E28-A3E9-86091ACEC77A}` |
 | Product code (1.2.8) | `{42A86EF6-E999-494E-AFA4-0548BCC3CE97}` |
@@ -422,4 +463,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.3.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.4.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

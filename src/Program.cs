@@ -66,6 +66,7 @@ namespace PatchVice
         [STAThread]
         static void Main(string[] args)
         {
+            Wiring.UseWindowsSources();
             AppDomain.CurrentDomain.UnhandledException += delegate (object sender, UnhandledExceptionEventArgs e)
             {
                 Exception ex = e.ExceptionObject as Exception;
