@@ -345,13 +345,16 @@ namespace PatchVice.Tests
             string bad = "{\"schema\":1,\"changes\":["
                 + "{\"kind\":\"task\",\"target\":\"C:\\\\evil.exe\",\"wasEnabled\":true},"
                 + "{\"kind\":\"task\",\"target\":\"\\\\a\\\\..\\\\b\",\"wasEnabled\":true},"
-                + "{\"kind\":\"task\",\"target\":\"\\\\Dell\\\\ok\",\"wasEnabled\":true},"
+                + "{\"kind\":\"task\",\"target\":\"\\\\Dell\\\\CommandUpdate\\\\Dell Command Update\",\"wasEnabled\":true},"
+                + "{\"kind\":\"task\",\"target\":\"\\\\Microsoft\\\\Windows\\\\Some Disabled Task\",\"wasEnabled\":true},"
                 + "{\"kind\":\"service\",\"target\":\"bad name\",\"previousStart\":\"auto\"},"
-                + "{\"kind\":\"service\",\"target\":\"Svc1\",\"previousStart\":\"boot\"},"
-                + "{\"kind\":\"service\",\"target\":\"Svc2\",\"previousStart\":\"demand\"},"
+                + "{\"kind\":\"service\",\"target\":\"DellClientManagementService\",\"previousStart\":\"boot\"},"
+                + "{\"kind\":\"service\",\"target\":\"DellClientManagementService\",\"previousStart\":\"demand\"},"
+                + "{\"kind\":\"service\",\"target\":\"RemoteRegistry\",\"previousStart\":\"auto\"},"
                 + "{\"kind\":\"other\",\"target\":\"x\"},5,null]}";
             List<SwitchChange> l = VendorSwitchApply.Parse(bad);
-            T.Equal(2, l.Count, "record data: only valid entries stay");
+            T.Equal(2, l.Count, "record data: only valid entries stay (a vendor update task and the Dell service; no other task or service)");
+            T.Check(l.Count == 2 && l[0].Kind == "task" && l[1].Kind == "service" && l[1].Target == VendorSwitch.DellServiceName, "record data: the entries that stay");
             T.Equal(0, VendorSwitchApply.Parse("not json").Count, "record data: not json");
             T.Equal(0, VendorSwitchApply.Parse(null).Count, "record data: null");
             T.Check(!VendorSwitchApply.ValidTask("\\x\"y") && !VendorSwitchApply.ValidTask("x") && VendorSwitchApply.ValidTask("\\a b\\c"), "record data: task path rules");

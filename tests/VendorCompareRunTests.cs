@@ -176,6 +176,31 @@ namespace PatchVice.Tests
             T.Check(rep.Error != null, "run hp: another code is an error");
         }
 
+        // As an administrator the tool runs elevated: the check of its folder and signature decides first; not elevated, no check.
+        public static void TestElevatedToolCheck()
+        {
+            Func<string, Vendor, string> saved = VendorCompareService.ElevatedToolCheck;
+            try
+            {
+                List<string> asked = new List<string>();
+                VendorCompareService.ElevatedToolCheck = delegate (string exe, Vendor v) { asked.Add(exe + "|" + v); return "users can change the folder"; };
+                VendorFx.FakeFiles f = new VendorFx.FakeFiles();
+                f.Text[@"C:\HPIA\HPImageAssistant.exe"] = "";
+                VendorFx.FakeRunner r = new VendorFx.FakeRunner();
+                VendorReport rep = Svc(f, r, true).Run(Vendor.HP, VendorTools.Detect(Vendor.HP, VendorFx.Env(true), f, new FakeReg(), new FakeTasks(), new FakeApps()), CancellationToken.None, null);
+                T.Equal(0, r.Calls.Count, "elevated: a tool that fails the check is not run");
+                T.Check(rep.Error != null && rep.Error.Contains("users can change the folder"), "elevated: the reason is shown: " + rep.Error);
+                T.Check(asked.Count == 1 && asked[0] == @"C:\HPIA\HPImageAssistant.exe|HP", "elevated: checked with the path and the maker");
+                asked.Clear();
+                rep = Svc(f, r, false).Run(Vendor.HP, VendorTools.Detect(Vendor.HP, VendorFx.Env(false), f, new FakeReg(), new FakeTasks(), new FakeApps()), CancellationToken.None, null);
+                T.Equal(0, asked.Count, "not elevated: no check (it runs as the user)");
+                T.Equal(1, r.Calls.Count, "not elevated: runs");
+                VendorCompareService.ElevatedToolCheck = delegate (string exe, Vendor v) { return null; };
+                T.Check(VendorCompareService.CheckElevated("x.exe", Vendor.Dell, true) == null, "a passing check lets it run");
+            }
+            finally { VendorCompareService.ElevatedToolCheck = saved; }
+        }
+
         public static void TestRunLenovo()
         {
             VendorFx.FakeFiles f = new VendorFx.FakeFiles();

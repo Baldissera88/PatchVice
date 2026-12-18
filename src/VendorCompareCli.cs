@@ -145,6 +145,7 @@ namespace PatchVice
                 if (folder == null) return null;
                 string args = VendorCommands.DellExportSettings(folder);
                 if (!VendorCommands.IsReadOnly(args)) return null;
+                if (VendorCompareService.CheckElevated(dell.CliPath, Vendor.Dell, Env.Admin) != null) return null;
                 ProcessResult p = Runner.Run(dell.CliPath, args, folder, 120000, cancel, null);
                 if (p == null || !p.Started || p.ExitCode != 0) return null;
                 foreach (string f in Files.Files(folder, "*.xml", 5))

@@ -129,7 +129,16 @@ namespace PatchVice
             error = null;
             FileInfo fi = new FileInfo(file);
             if (fi.Length > HoldFeed.MaxBytes) { error = "The file is larger than " + HoldFeed.MaxBytes / 1024 + " KB."; return null; }
-            byte[] b = File.ReadAllBytes(file);
+            // Read at most one byte more than allowed, so a file that grows after the check above is never read whole.
+            byte[] b;
+            using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (MemoryStream ms = new MemoryStream())
+            {
+                byte[] buf = new byte[8192];
+                int n;
+                while (ms.Length <= HoldFeed.MaxBytes && (n = fs.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
+                b = ms.ToArray();
+            }
             if (b.Length > HoldFeed.MaxBytes) { error = "The file is larger than " + HoldFeed.MaxBytes / 1024 + " KB."; return null; }
             try { return new UTF8Encoding(false, true).GetString(b); }
             catch (Exception) { error = "The file is not text."; return null; }

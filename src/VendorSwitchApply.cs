@@ -105,13 +105,16 @@ namespace PatchVice
                 object we = Json.Get(d, "wasEnabled");
                 c.WasEnabled = we is bool && (bool)we;
                 c.PreviousStart = Json.Get(d, "previousStart") as string;
+                // Only what Apply can have changed: an update task of a vendor tool, and the Dell service. Anything else in the file
+                // was not written by PatchVice, and Undo must never turn it on.
                 if (c.Kind == "task")
                 {
-                    if (!ValidTask(c.Target)) continue;
+                    if (!ValidTask(c.Target) || VendorSwitch.ToolOfTask(c.Target) == null) continue;
                 }
                 else if (c.Kind == "service")
                 {
-                    if (c.Target == null || !ServiceName.IsMatch(c.Target) || Array.IndexOf(StartTypes, c.PreviousStart) < 0) continue;
+                    if (c.Target == null || !ServiceName.IsMatch(c.Target) || !string.Equals(c.Target, VendorSwitch.DellServiceName, StringComparison.OrdinalIgnoreCase)
+                        || Array.IndexOf(StartTypes, c.PreviousStart) < 0) continue;
                 }
                 else continue;
                 l.Add(c);
@@ -323,6 +326,8 @@ namespace PatchVice
             try
             {
                 if (!File.Exists(file)) return null;
+                // A record in a folder that users can change was not written by PatchVice: Undo does not act on it.
+                if (!ShadowSafety.IsAdminOnly(Path.GetDirectoryName(file))) return null;
                 byte[] b = SafeIo.ReadLimited(file, 1024 * 1024);
                 return b == null ? null : Encoding.UTF8.GetString(b);
             }

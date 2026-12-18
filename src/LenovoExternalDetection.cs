@@ -29,6 +29,13 @@ namespace PatchVice
         DetectSignature Check(string file);
     }
 
+    // Optional on IDetectionFiles: holds the file open so that nobody can change, rename or delete it (FileShare.Read) from before its
+    // checksum is read until the program has ended. Null or an exception: the file cannot be held, and it is not run.
+    public interface IDetectionHold
+    {
+        IDisposable Hold(string file);
+    }
+
     public interface IDetectionFiles
     {
         // Downloads the file next to nothing else, into an admin-only (elevated) or per-user folder. Returns its path. Throws on failure.
@@ -189,7 +196,6 @@ namespace PatchVice
     public sealed class LenovoExternalDetector : IExternalDetector
     {
         public const int TimeoutMs = 60000;
-        static readonly Regex LenovoName = new Regex(@"\bLenovo\b", RegexOptions.IgnoreCase);
 
         readonly CatalogUpdate pkg;
         readonly string bootId;
@@ -257,6 +263,24 @@ namespace PatchVice
             }
             if (string.IsNullOrEmpty(path)) return Fail("it could not be downloaded");
 
+            IDisposable held = null;
+            IDetectionHold holder = files as IDetectionHold;
+            if (holder != null)
+            {
+                try { held = holder.Hold(path); }
+                catch (Exception ex)
+                {
+                    if (ex is OutOfMemoryException) throw;
+                    held = null;
+                }
+                if (held == null) return Fail("the file could not be held unchanged while it is checked and run");
+            }
+            using (held) return Checked(cmd, file, path, returnCodes);
+        }
+
+        // The checksum, the signature and the run, while the file is held (see IDetectionHold).
+        RuleResult Checked(DetectCommand cmd, PackageFile file, string path, List<int> returnCodes)
+        {
             bool md5 = string.IsNullOrEmpty(file.Sha256);
             string want = (md5 ? file.Md5 : file.Sha256).ToUpperInvariant();
             string have;
@@ -287,9 +311,9 @@ namespace PatchVice
 
         public static bool SignedByLenovo(string subject)
         {
-            foreach (string n in TrustRules.Names(subject))
-                if (LenovoName.IsMatch(n)) return true;
-            return false;
+            // The name must start with the word Lenovo ("Lenovo", "Lenovo (Beijing) Limited"), as for Lenovo installers; a name that
+            // only contains it ("Not Lenovo Ltd") is not Lenovo.
+            return TrustRules.SubjectMatchesVendor(Vendor.Lenovo, subject, new string[0]);
         }
 
         // Same https folder on download.lenovo.com (default port): the file sits next to the package XML.

@@ -21,8 +21,14 @@ namespace PatchVice
             return WinPath.Combine(root, "LenovoDetect");
         }
 
-        sealed class RealFiles : IDetectionFiles
+        sealed class RealFiles : IDetectionFiles, IDetectionHold
         {
+            // FileShare.Read: nobody can write, rename or delete the file while it is held; Windows can still start it.
+            public IDisposable Hold(string file)
+            {
+                return new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            }
+
             public string Download(CatalogUpdate package, PackageFile file, CancellationToken cancel)
             {
                 CatalogUpdate one = new CatalogUpdate();
@@ -33,7 +39,17 @@ namespace PatchVice
                 one.Size = file.Size;
                 one.Sha256 = file.Sha256;
                 one.Md5 = file.Md5;
-                Downloader d = new Downloader(new PatchHttp(Policy.MirrorHosts(), PcSettings.ProxyUrl), Folder());
+                string root = Folder();
+                Downloader d = new Downloader(new PatchHttp(Policy.MirrorHosts(), PcSettings.ProxyUrl), root);
+                if (ProgramDataAcl.IsAdmin())
+                {
+                    // Elevated or SYSTEM: the program runs only from a folder that no user can change, every folder down to it.
+                    string dir = d.DirFor(one);
+                    Directory.CreateDirectory(dir);
+                    string[] chain = { ProgramDataAcl.Root, ProgramDataAcl.Downloads, root, WinPath.GetDirectoryName(dir), dir };
+                    foreach (string c in chain)
+                        if (!ShadowSafety.IsAdminOnly(c)) throw new InvalidOperationException("the folder " + c + " is not for administrators only");
+                }
                 return d.Download(one, null, cancel).MainFile;
             }
 

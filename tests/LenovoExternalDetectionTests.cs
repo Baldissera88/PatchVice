@@ -192,6 +192,56 @@ namespace PatchVice.Tests
             s.Subject = "CN=LENOVO Group, O=Other Holding, C=CN";
             T.Equal(RuleValue.True, Make(Ok(), f, s, r, null, "b6").Detect(Cmd, Zero()).Value, "Lenovo in CN, any case");
             T.Check(LenovoExternalDetector.SignedByLenovo("CN=Lenovo, O=Lenovo, C=US") && !LenovoExternalDetector.SignedByLenovo(null) && !LenovoExternalDetector.SignedByLenovo("CN=Dell Inc."), "SignedByLenovo");
+            T.Check(!LenovoExternalDetector.SignedByLenovo("CN=Not Lenovo Ltd, O=Not Lenovo Ltd, C=US"), "a name that only has Lenovo as a later word is not Lenovo");
+            T.Check(!LenovoExternalDetector.SignedByLenovo("CN=Tools for Lenovo PCs, O=Some Vendor, C=US"), "Lenovo inside a name is not Lenovo");
+        }
+
+        sealed class HeldFiles : IDetectionFiles, IDetectionHold
+        {
+            public bool CanHold = true;
+            public int Holds, Released;
+            public bool HeldWhileRun;
+            public string Download(CatalogUpdate package, PackageFile file, CancellationToken cancel) { return "/tmp/pvdetect/n3pex03w/" + file.FileName; }
+            public string Hash(string file, bool md5) { return new string('A', 64); }
+            public IDisposable Hold(string file)
+            {
+                if (!CanHold) return null;
+                Holds++;
+                return new Release(this);
+            }
+            sealed class Release : IDisposable
+            {
+                readonly HeldFiles o;
+                public Release(HeldFiles o) { this.o = o; }
+                public void Dispose() { o.Released++; }
+            }
+        }
+
+        sealed class CheckHeldRunner : IProcessRunner
+        {
+            public HeldFiles Files;
+            public int Runs;
+            public ProcessResult Run(string fileName, string arguments, string workDir, int timeoutMs, CancellationToken cancel, Action<string> outputLine)
+            {
+                Runs++;
+                Files.HeldWhileRun = Files.Holds > Files.Released;
+                ProcessResult r = new ProcessResult();
+                r.Started = true; r.ExitCode = 0;
+                return r;
+            }
+        }
+
+        public static void TestFileHeldFromChecksumUntilEnd()
+        {
+            HeldFiles f = new HeldFiles(); FakeSig s = new FakeSig(); CheckHeldRunner r = new CheckHeldRunner(); r.Files = f;
+            RuleResult x = new LenovoExternalDetector(Ok(), "h1", f, s, r, null, CancellationToken.None).Detect(Cmd, Zero());
+            T.Equal(RuleValue.True, x.Value, "held: runs");
+            T.Check(f.HeldWhileRun, "the file is held while the program runs");
+            T.Equal(1, f.Released, "released after the run");
+            f.CanHold = false;
+            x = new LenovoExternalDetector(Ok(), "h2", f, s, r, null, CancellationToken.None).Detect(Cmd, Zero());
+            Refused(x, "could not be held", "a file that cannot be held is not run");
+            T.Equal(1, r.Runs, "not run when it cannot be held");
         }
 
         public static void TestDownloadFailureTimeoutNotStarted()

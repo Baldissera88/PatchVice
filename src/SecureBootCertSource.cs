@@ -265,13 +265,15 @@ namespace PatchVice
         }
 
         [DllImport("advapi32.dll", SetLastError = true)]
-        static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TokenPrivileges state, uint length, IntPtr previous, IntPtr returned);
+        static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TokenPrivileges state, uint length, ref TokenPrivileges previous, out uint returned);
 
         const uint TokenAdjustPrivileges = 0x20, TokenQuery = 0x8, PrivEnabled = 2;
         const int ErrorInsufficientBuffer = 122;
 
-        static bool SetPrivilege(bool on)
+        // wasOn: the privilege was switched on already before this call (then it is left on afterwards, see Read).
+        static bool SetPrivilege(bool on, out bool wasOn)
         {
+            wasOn = false;
             IntPtr token = IntPtr.Zero;
             try
             {
@@ -280,9 +282,14 @@ namespace PatchVice
                 tp.Count = 1;
                 tp.Attributes = on ? PrivEnabled : 0;
                 if (!LookupPrivilegeValueW(null, "SeSystemEnvironmentPrivilege", out tp.Luid)) return false;
-                if (!AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero)) return false;
+                TokenPrivileges before = new TokenPrivileges();
+                uint returned;
+                if (!AdjustTokenPrivileges(token, false, ref tp, (uint)Marshal.SizeOf(typeof(TokenPrivileges)), ref before, out returned)) return false;
                 // AdjustTokenPrivileges succeeds with ERROR_NOT_ALL_ASSIGNED (1300) when the account does not hold the privilege.
-                return Marshal.GetLastWin32Error() == 0;
+                if (Marshal.GetLastWin32Error() != 0) return false;
+                // The previous state lists only the privileges that this call changed: none listed means it was as asked already.
+                wasOn = on ? (before.Count == 0 || (before.Attributes & PrivEnabled) != 0) : (before.Count > 0 && (before.Attributes & PrivEnabled) != 0);
+                return true;
             }
             finally
             {
@@ -295,7 +302,8 @@ namespace PatchVice
             problem = null;
             try
             {
-                if (!SetPrivilege(true)) { problem = "the privilege to read firmware variables is not available"; return null; }
+                bool wasOn;
+                if (!SetPrivilege(true, out wasOn)) { problem = "the privilege to read firmware variables is not available"; return null; }
                 try
                 {
                     int size = 64 * 1024;
@@ -318,7 +326,7 @@ namespace PatchVice
                     problem = "the variable " + name + " is larger than expected";
                     return null;
                 }
-                finally { SetPrivilege(false); }
+                finally { bool ignored; if (!wasOn) SetPrivilege(false, out ignored); }
             }
             catch (DllNotFoundException) { problem = "firmware variables are not available here"; return null; }
             catch (EntryPointNotFoundException) { problem = "firmware variables are not available here"; return null; }

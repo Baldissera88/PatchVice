@@ -388,7 +388,7 @@ PatchVice.exe /fleetholds /in C:\PatchVice\export /out \\server\share\PatchVice-
 Use this to show a customer, or to check yourself, what PatchVice finds next to the vendor's own tool.
 
 1. Open **Compare**. It shows which vendor tool is on this PC: Dell Command Update, HP Image Assistant or Lenovo Thin Installer.
-2. **Run comparison** (or `PatchVice.exe /compare /run`). The tool is only asked to list, with a 10 minute limit, and never installs. Dell Command Update needs administrator rights to scan; set the policy `CompareHpiaPath` when HP Image Assistant is not in `C:\HPIA`.
+2. **Run comparison** (or `PatchVice.exe /compare /run`). The tool is only asked to list, with a 10 minute limit, and never installs. Dell Command Update needs administrator rights to scan; set the policy `CompareHpiaPath` when HP Image Assistant is not in `C:\HPIA`. As administrator, PatchVice runs the vendor tool only from a folder that users cannot change and only when the maker signed it: `C:\HPIA` made in the root of the drive can be changed by every user by default, so put HP Image Assistant under Program Files (or a folder with the same access) and point `CompareHpiaPath` there.
 3. Read the rows: **Both**, **Only PatchVice**, **Only the vendor tool** and **Different version**, each with the reason (PatchVice never installs an older version, a detection rule says it is installed, your policy turns it off, the tool's catalog has not got it yet). The summary says, for example, "PatchVice found 14, Dell Command Update found 12: 11 the same, 3 only PatchVice, 1 only Dell Command Update."
 4. **Export CSV** and **Export HTML** make a report for the customer; the HTML is one file with no script and no link. On the command line: `/compare /run /csv <file> /html <file>`.
 

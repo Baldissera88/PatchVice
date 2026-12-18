@@ -320,12 +320,46 @@ namespace PatchVice
             return f;
         }
 
-        ProcessResult Go(string exe, string args, string folder, CancellationToken cancel)
+        // As an administrator the vendor tool runs elevated: only from a folder that users cannot change (C:\HPIA, made in the root of
+        // the drive, can be changed by every user by default) and only when the vendor signed it. Null: it may run; else the reason.
+        // Tests set this; null: the real check on Windows, none elsewhere.
+        public static Func<string, Vendor, string> ElevatedToolCheck;
+
+        static string RealElevatedToolCheck(string exe, Vendor vendor)
+        {
+            if (Path.DirectorySeparatorChar != '\\') return null;
+            string dir = null;
+            try { dir = Path.GetDirectoryName(exe); }
+            catch (Exception) { }
+            if (string.IsNullOrEmpty(dir) || !ShadowSafety.IsAdminOnly(dir))
+                return "PatchVice runs as administrator and users can change the folder " + (dir ?? exe) + ", so it does not run " + Path.GetFileName(exe)
+                    + " from there. Put the tool in a folder only administrators can change (for example under Program Files).";
+            TrustResult t = Trust.CheckVendor(exe, vendor, null);
+            if (t == null || !t.Valid) return Path.GetFileName(exe) + " was not run: " + (t != null && t.Message != null ? t.Message : "its signature could not be checked.");
+            return null;
+        }
+
+        public static string CheckElevated(string exe, Vendor vendor, bool admin)
+        {
+            if (!admin) return null;
+            Func<string, Vendor, string> check = ElevatedToolCheck ?? RealElevatedToolCheck;
+            try { return check(exe, vendor); }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        ProcessResult Go(string exe, string args, string folder, Vendor vendor, CancellationToken cancel)
         {
             if (!VendorCommands.IsReadOnly(args) || VendorCommands.HasForbiddenWord(args))
             {
                 ProcessResult bad = new ProcessResult();
                 bad.Error = "This command is not allowed in a comparison.";
+                return bad;
+            }
+            string why = CheckElevated(exe, vendor, env.Admin);
+            if (why != null)
+            {
+                ProcessResult bad = new ProcessResult();
+                bad.Error = why;
                 return bad;
             }
             return runner.Run(exe, args, folder, TimeoutMinutes * 60 * 1000, cancel, null);
@@ -347,7 +381,7 @@ namespace PatchVice
             try
             {
                 Say(progress, "Asking Dell Command | Update what it would install...");
-                ProcessResult p = Go(tool.CliPath, VendorCommands.DellScan(folder), folder, cancel);
+                ProcessResult p = Go(tool.CliPath, VendorCommands.DellScan(folder), folder, Vendor.Dell, cancel);
                 r.Ran = p.Started;
                 string bad = Why(p, tool.Name);
                 if (bad != null) { r.Error = bad; return; }
@@ -376,7 +410,7 @@ namespace PatchVice
             try
             {
                 Say(progress, "Asking HP Image Assistant what it would install...");
-                ProcessResult p = Go(tool.CliPath, VendorCommands.HpiaList(folder), folder, cancel);
+                ProcessResult p = Go(tool.CliPath, VendorCommands.HpiaList(folder), folder, Vendor.HP, cancel);
                 r.Ran = p.Started;
                 string bad = Why(p, tool.Name);
                 if (bad != null) { r.Error = bad; return; }
@@ -408,7 +442,7 @@ namespace PatchVice
             try
             {
                 Say(progress, "Asking Lenovo Thin Installer what it would install...");
-                ProcessResult p = Go(tool.CliPath, VendorCommands.LenovoList, folder, cancel);
+                ProcessResult p = Go(tool.CliPath, VendorCommands.LenovoList, folder, Vendor.Lenovo, cancel);
                 r.Ran = p.Started;
                 string bad = Why(p, tool.Name);
                 if (bad != null) { r.Error = bad; return; }
