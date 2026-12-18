@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.4.4** (latest) | The columns of the lists (Drivers and the others) no longer start squeezed to a few pixels | |
+| **1.4.5** (latest) | SSD firmware packages that do not name a drive: PatchVice now reads the package readme to tell "Not for this PC" from "Not sure" | |
+| 1.4.4 | The columns of the lists (Drivers and the others) no longer start squeezed to a few pixels | |
 | 1.4.3 | The restart banner no longer counts leftover file deletions (print spooler), the tray notifier shows as running when its file cannot be read, and the tray repairs the access of its own file | |
 | 1.4.2 | Home shows the version as a small chip by the title and a slim bar only when an update is ready (What's new, Update), and the restart banner says what asks for the restart | |
 | 1.4.1 | SSD firmware is checked against the drives of the PC for Dell and HP too, as for Lenovo: a package for another drive is "Not for this PC" and a matching one is compared by firmware | |
@@ -26,6 +27,22 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.4.5
+
+18 December 2026.
+
+| | |
+|---|---|
+| Product code | `{A82C5FBF-9279-46FC-9D15-63C58FC9E892}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.4.5.zip`, `SHA256SUMS.txt` |
+
+No policy changed in this version: the templates of 1.4.0 still fit, and the Intune template can stay as it is.
+
+### Changed
+
+- **SSD firmware that says nothing about the drive.** Some Lenovo packages ("NVMe Solid State Drive Firmware Update Utility") name no drive in their XML, so PatchVice showed "Not sure" for them even on a PC whose drive is clearly another maker. The code to read the readme of the package was there but was never connected. Now PatchVice reads the readme (the address Lenovo gives in the package, https on a vendor host, at most 128 KB, kept in the cache folder for 30 days), finds the drives it names, and shows "Not for this PC" when none of them is the drive of the PC. When the readme names no drive either, it stays "Not sure". One failed download (offline, blocked) stops the others for 10 minutes, so a scan never waits for several time-outs.
 
 ## PatchVice 1.4.4
 
@@ -510,13 +527,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.4.4 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.4.5 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {01A9509C-90F6-4F28-AE29-D666B5F60B09} /qn` |
+| Uninstall command | `msiexec /x {A82C5FBF-9279-46FC-9D15-63C58FC9E892} /qn` |
+| Product code (1.4.5) | `{A82C5FBF-9279-46FC-9D15-63C58FC9E892}` |
 | Product code (1.4.4) | `{01A9509C-90F6-4F28-AE29-D666B5F60B09}` |
 | Product code (1.4.3) | `{FE05334C-47D4-4D3E-BBF2-A388B1C28D08}` |
 | Product code (1.4.2) | `{16206806-205B-411F-A5EF-F24B9A0D7380}` |
@@ -537,4 +555,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.4.4 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.4.5 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

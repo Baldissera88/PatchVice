@@ -47,6 +47,7 @@ namespace PatchVice
         {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
             if (StorageFirmware.Source == null) StorageFirmware.Source = new StorageInfoWmi();
+            if (StorageFirmware.ReadmeSource == null) StorageFirmware.ReadmeSource = StorageReadme.ForUpdate;
         }
 
         // An administrator can install. The demo pretends to be one.
