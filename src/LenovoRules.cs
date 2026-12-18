@@ -31,13 +31,19 @@ namespace PatchVice
     {
         public static RuleResult Evaluate(string xml, DeviceInfo device, IDeviceProbe probe)
         {
+            return Evaluate(xml, device, probe, null);
+        }
+
+        // 1.4 D: ext runs the detection program of an _ExternalDetection (null: it is not run).
+        public static RuleResult Evaluate(string xml, DeviceInfo device, IDeviceProbe probe, IExternalDetector ext)
+        {
             if (string.IsNullOrEmpty(xml)) return new RuleResult(RuleValue.Unsupported, "No rule given.");
             try
             {
                 XmlDocument doc = new XmlDocument();
                 doc.XmlResolver = null;
                 doc.LoadXml(xml);
-                return Evaluate(doc.DocumentElement, device, probe);
+                return Evaluate(doc.DocumentElement, device, probe, ext);
             }
             catch (XmlException)
             {
@@ -47,8 +53,14 @@ namespace PatchVice
 
         public static RuleResult Evaluate(XmlElement root, DeviceInfo device, IDeviceProbe probe)
         {
+            return Evaluate(root, device, probe, null);
+        }
+
+        public static RuleResult Evaluate(XmlElement root, DeviceInfo device, IDeviceProbe probe, IExternalDetector ext)
+        {
             if (root == null) return new RuleResult(RuleValue.Unsupported, "No rule given.");
             Ctx c = new Ctx();
+            c.External = ext;
             c.Device = device ?? new DeviceInfo();
             c.Probe = probe;
             try { return c.Eval(root); }
@@ -125,6 +137,9 @@ namespace PatchVice
             return null;
         }
 
+        // 1.4 D: what to tell about a package with an empty DetectInstall.
+        public const string NoCheckNote = " Lenovo System Update has nothing to test either: it offers such a package whenever its conditions fit the PC. PatchVice cannot tell whether it is installed, so it shows \"Not sure\" and never installs it on its own.";
+
         // Words for a version rule: "^1.2" -> "1.2 or older", "1.2^" -> "1.2 or newer", "1.2" -> "exactly 1.2".
         public static string DescribeSpec(string spec)
         {
@@ -148,6 +163,7 @@ namespace PatchVice
         {
             public DeviceInfo Device;
             public IDeviceProbe Probe;
+            public IExternalDetector External;
 
             public RuleResult Eval(XmlElement e)
             {
@@ -170,14 +186,25 @@ namespace PatchVice
                     case "_registrykeyvalue": return RegValue(e);
                     case "_windowsbuildversion": return BuildVersion(e);
                     case "_firmware": return Firmware(e);
-                    case "_externaldetection":
-                        return new RuleResult(RuleValue.Unsupported, "Lenovo uses its own detection program here, and PatchVice does not run vendor programs.");
+                    case "_externaldetection": return External_(e); // 1.4 D
                 }
                 List<XmlElement> kids = Kids(e);
                 if (kids.Count > 0 && !n.StartsWith("_")) return Or(kids);
-                if (kids.Count == 0 && n == "detectinstall") return new RuleResult(RuleValue.Unsupported, "Lenovo gives no install check for this package.");
+                if (kids.Count == 0 && n == "detectinstall") return new RuleResult(RuleValue.Unsupported, "Lenovo gives no install check for this package." + NoCheckNote);
                 if (kids.Count == 0 && n == "dependencies") return new RuleResult(RuleValue.Unsupported, "Lenovo gives no conditions for this package.");
                 return new RuleResult(RuleValue.Unsupported, "A check named " + e.LocalName + " is not known to PatchVice.");
+            }
+
+            // 1.4 D: Lenovo's own detection program, run (safely) only when a detector is given.
+            RuleResult External_(XmlElement e)
+            {
+                if (External == null)
+                    return new RuleResult(RuleValue.Unsupported, "Lenovo uses its own detection program here, and PatchVice does not run vendor programs.");
+                string cmd = FirstText(e, "Command");
+                if (cmd == null && e.ChildNodes.Count == 1 && e.FirstChild is XmlText) cmd = e.InnerText.Trim();
+                List<int> codes = LenovoExternalDetection.ReturnCodes(e);
+                if (codes == null) return LenovoExternalDetector.Fail("its ReturnCode is not a number");
+                return External.Detect(cmd, codes);
             }
 
             static List<XmlElement> Kids(XmlElement e)

@@ -1,0 +1,7 @@
+# Intune owns the update (policy value present, nothing requested yet)
+uefi=1
+secureboot=1
+AvailableUpdatesPolicy=0x0
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=enabled

@@ -18,6 +18,7 @@ namespace PatchVice
         public const string Updates = "updates";
         public const string Drivers = "drivers";
         public const string BiosSettings = "biossettings";
+        public const string Compare = "compare";                 // 1.4: PatchVice against the vendor tools, and switching
         public const string Software = "software";
         public const string Smart = "smart";
         public const string History = "history";
@@ -27,7 +28,7 @@ namespace PatchVice
 
         public static readonly string[] All =
         {
-            Home, Updates, Smart, Drivers, BiosSettings, Software, History, Fleet, Packages, Settings
+            Home, Updates, Smart, Compare, Drivers, BiosSettings, Software, History, Fleet, Packages, Settings
         };
     }
 

@@ -41,7 +41,7 @@ namespace PatchVice
     //   "warnings": [ "..." ]
     // }
     // "updates" holds the findings that match /kind and /severity, Available ones first.
-    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices, Version, Rollback, BiosSettings }
+    public enum CliMode { None, Scan, Install, Detect, Help, Agent, Register, Unregister, SmartStatus, SmartReset, RestartNotices, Version, Rollback, BiosSettings, SecureBoot }
 
     public enum CliSeverity { All, Recommended, Critical }
 
@@ -163,6 +163,7 @@ namespace PatchVice
                     case "restartnotices": if (!SetMode(a, CliMode.RestartNotices)) return a; break;
                     case "version": if (!SetMode(a, CliMode.Version)) return a; break;
                     case "biossettings": if (!SetMode(a, CliMode.BiosSettings)) return a; break;
+                    case "secureboot": if (!SetMode(a, CliMode.SecureBoot)) return a; break; // 1.4 (A, Secure Boot certificates)
                     case "apply": a.BiosApply = true; break;
                     case "fromshadow":
                         a.FromShadow = true;
@@ -175,7 +176,7 @@ namespace PatchVice
                     case "json": case "log": case "biospassword-file": case "kind": case "severity":
                         string v = inline;
                         // /biossettings /json without a file prints the JSON to the console.
-                        if (name == "json" && v == null && Array.Exists(args, delegate (string x) { return string.Equals((x ?? "").Trim().TrimStart('-', '/'), "biossettings", StringComparison.OrdinalIgnoreCase); })
+                        if (name == "json" && v == null && Array.Exists(args, delegate (string x) { return string.Equals((x ?? "").Trim().TrimStart('-', '/'), "biossettings", StringComparison.OrdinalIgnoreCase) || string.Equals((x ?? "").Trim().TrimStart('-', '/'), "secureboot", StringComparison.OrdinalIgnoreCase); })
                             && (i + 1 >= args.Length || (args[i + 1] ?? "").Trim().StartsWith("/", StringComparison.Ordinal) || (args[i + 1] ?? "").Trim().StartsWith("-", StringComparison.Ordinal)))
                             v = "-";
                         if (v == null)
@@ -286,9 +287,16 @@ namespace PatchVice
             sb.AppendLine("  PatchVice.exe /smartreset holds   clear the holds of the health check on this PC (administrator)");
             sb.AppendLine("  PatchVice.exe /provision [/kind <list>] [/nobios] [/timeout <minutes>] [/maxsize <MB>] [/log <file>]   provisioning mode for Autopilot and task sequences");
             sb.AppendLine("  PatchVice.exe /serviceconfig   set the options of PatchVice Service (delayed start, restart after a failure) and remove the old scheduled tasks (administrator)");
+            // 1.4 (A, Secure Boot certificates)
+            sb.AppendLine("  PatchVice.exe /secureboot [/json [<file>]]   the state of the 2023 Secure Boot certificates; exit code 1 when they are not done");
             sb.AppendLine("Rollback (1.3):");
             sb.AppendLine("  PatchVice.exe /rollback /list              the installs that can be rolled back, with their ids");
             sb.AppendLine("  PatchVice.exe /rollback <id> [/confirm]    put the earlier driver back on that device (administrator); without /confirm it only shows what it would do");
+            // 1.4 (B, fleet hold)
+            sb.AppendLine("  PatchVice.exe /fleetholds /in <csv or folder> /out <PatchVice-holds.json> [/minfailures <n>] [/failrate <percent>]");
+            sb.AppendLine("                                             decides from the exported Smart updates status of the fleet which updates failed on the Pilot and Early rings, and writes the hold feed");
+            sb.AppendLine("Compare and switch (1.4):");
+            sb.AppendLine(CompareCli.Usage());
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");
             sb.AppendLine("Exit codes: 0 done or nothing to do, 1 updates found, 2 failed, 3010 restart needed, 4 PC not supported.");
             return sb.ToString().TrimEnd();
@@ -375,6 +383,7 @@ namespace PatchVice
                 return deps.Smart(a.Mode);
             }
             if (a.Mode == CliMode.BiosSettings) return BiosSettingsCli.Run(a, deps, say);
+            if (a.Mode == CliMode.SecureBoot) return SecureBootCertCli.Run(a, deps, say); // 1.4 (A)
             CliPolicy policy = deps.Policy ?? new CliPolicy();
             if (a.Mode == CliMode.Install && policy.ReadOnly)
             {

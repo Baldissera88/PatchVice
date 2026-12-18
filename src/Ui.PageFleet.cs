@@ -55,6 +55,8 @@ namespace PatchVice
             BuildApprovals();
             BuildSmart();
             BuildSecurity();
+            BuildHolds();
+            Body.Controls.Add(holdsView);
             Body.Controls.Add(securityView);
             Body.Controls.Add(smartView);
             Body.Controls.Add(approvalsView);
@@ -89,10 +91,10 @@ namespace PatchVice
             Label perm = AdminUi.Note("The sign-in asks for DeviceManagementManagedDevices.Read.All (devices) and DeviceManagementConfiguration.ReadWrite.All (driver approvals). An administrator may have to consent to them once. Turn the box off to ask only for what publishing apps needs. It takes effect at the next sign-in.", wraps);
             signCard = Parts.CardOf("Sign in to Intune", why, new SignInStrip(), chkAdmin, perm);
             top.Add(signCard);
-            tabs.SetTabs("Devices by model", "Driver approvals", "Smart updates", "Security");
+            tabs.SetTabs("Devices by model", "Driver approvals", "Smart updates", "Security", "Holds");
             tabs.AccessibleName = "Fleet sections";
             tabs.Dock = DockStyle.Fill;
-            tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); if (tabs.Selected == 1) MaybeReadProfiles(); if (tabs.Selected == 2) MaybeReadSmart(); if (tabs.Selected == 3) FillSecurity(); };
+            tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); if (tabs.Selected == 1) MaybeReadProfiles(); if (tabs.Selected == 2) MaybeReadSmart(); if (tabs.Selected == 3) FillSecurity(); if (tabs.Selected == 4) FillHolds(); };
             top.Add(tabs);
         }
 
@@ -213,6 +215,7 @@ namespace PatchVice
             approvalsView.Visible = i == 1;
             smartView.Visible = i == 2;
             securityView.Visible = i == 3;
+            holdsView.Visible = i == 4;
             SyncAll();
         }
 
@@ -391,6 +394,7 @@ namespace PatchVice
             FillSummary();
             FillModels();
             if (tabs.Selected == 3) FillSecurity();
+            if (tabs.Selected == 4) FillHolds();
             SyncAll();
         }
 

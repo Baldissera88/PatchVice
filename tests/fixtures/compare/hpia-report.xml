@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageAssistantReport>
+  <Recommendations>
+    <Recommendation>
+      <TargetComponent>Driver</TargetComponent>
+      <TargetVersion>31.0.101.5186</TargetVersion>
+      <ReferenceVersion>31.0.101.4502</ReferenceVersion>
+      <Solution>
+        <Softpaq>
+          <Id>sp151047</Id>
+          <Name>Intel Graphics Driver</Name>
+          <Version>31.0.101.5186</Version>
+          <Category>Driver - Graphics</Category>
+        </Softpaq>
+      </Solution>
+    </Recommendation>
+    <Recommendation>
+      <TargetComponent>BIOS</TargetComponent>
+      <TargetVersion>01.15.00</TargetVersion>
+      <Solution>
+        <Softpaq><Id>sp153612</Id><Name>HP Elite Mobile Workstation System BIOS</Name><Version>01.15.00</Version></Softpaq>
+      </Solution>
+    </Recommendation>
+  </Recommendations>
+</ImageAssistantReport>

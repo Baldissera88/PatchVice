@@ -1,0 +1,17 @@
+2026-03-02 09:14:01 [INFO] Lenovo Thin Installer 1.4.0.20 started
+2026-03-02 09:14:05 [INFO] Search: type A, action LIST
+2026-03-02 09:14:19 [INFO] Package ID: r1xku43w; Title: Intel Wi-Fi 6E AX211 Driver; Version: 23.60.0.5; Type: 2
+2026-03-02 09:14:19 [INFO] Package ID: n3zuj29w; Title: ThinkPad T14 Gen 4 BIOS Update; Version: 1.43; Type: 3
+2026-03-02 09:14:19 [INFO] Package ID: r1ihv07w; Title: Lenovo Dock Firmware (ThinkPad Thunderbolt 4 Dock); Version: 2.1.0; Type: 4
+
+Package ID: r1gl0cw
+Title: Intel Chipset Driver
+Version: 10.1.19444.8378
+Type: 2
+
+PackageID: r0mod55w
+Title: Lenovo Vantage Service
+Version: 3.14.2
+Type: 1
+2026-03-02 09:14:30 [INFO] 5 packages found
+2026-03-02 09:14:30 [INFO] Done, no reboot needed

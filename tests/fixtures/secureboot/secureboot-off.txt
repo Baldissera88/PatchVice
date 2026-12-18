@@ -1,0 +1,6 @@
+# Secure Boot is turned off in the BIOS
+uefi=1
+secureboot=0
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=enabled

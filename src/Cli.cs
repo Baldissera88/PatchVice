@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback" };
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback", "compare", "switch", "secureboot" };
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)
@@ -54,6 +54,9 @@ namespace PatchVice
             deps.Smart = delegate (CliMode m) { return SmartCli.Run(m, Say); };
             deps.VersionLine = AppVersionLine.Here;
             deps.Rollback = delegate (CliArgs ra) { return RollbackCli.Run(ra, Say, RollbackCli.NewService(), Wiring.NewHistory()); };
+            if (FleetHoldCli.Handles(args)) { int holdCode = FleetHoldCli.Run(args, Say); Flush(); return holdCode; }
+            // 1.4 (C): /compare and /switch
+            if (CompareCli.Handles(args)) { int compareCode = CompareCli.Run(args, CompareDeps.Real(), Say, SmartConflictsReal.ThisVendor()); Flush(); return compareCode; }
             if (ProvisionCli.Handles(args)) { int provisionCode = ProvisionCli.Run(args, deps, Say); Flush(); return provisionCode; }
             CliArgs parsed = PatchCli.Parse(args);
             if (parsed.Error == null && parsed.Mode == CliMode.Install && !Wiring.IsAdmin)

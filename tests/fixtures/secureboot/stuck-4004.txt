@@ -1,0 +1,11 @@
+# DB and boot manager done, the KEK waits for a KEK signed by the OEM (a BIOS update)
+uefi=1
+secureboot=1
+AvailableUpdates=0x4004
+Servicing.UEFICA2023Status=InProgress
+Servicing.WindowsUEFICA2023Capable=1
+Servicing.UEFICA2023Error=0
+task=enabled
+event=1795@2026-12-10T03:14:00
+event=1799@2026-12-10T03:13:40
+event=1036@2026-12-09T03:12:00

@@ -1,0 +1,11 @@
+# Windows 11 24H2, all steps done (event 1808)
+uefi=1
+secureboot=1
+AvailableUpdates=0x0
+Servicing.UEFICA2023Status=Updated
+Servicing.WindowsUEFICA2023Capable=2
+Servicing.UEFICA2023Error=0
+task=enabled
+event=1808@2026-11-20T04:02:11
+event=1799@2026-11-20T03:58:40
+event=1036@2026-11-19T03:10:02

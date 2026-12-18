@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shape of "dcu-cli.exe /configure -exportSettings=<folder>", written from memory; made-up values. -->
+<Settings>
+  <General>
+    <UpdateType>bios,firmware,driver</UpdateType>
+    <UpdateSeverity>security,critical,recommended</UpdateSeverity>
+  </General>
+  <Schedule>
+    <ScheduleMode>Weekly</ScheduleMode>
+    <AutomationMode>DownloadInstallAndNotify</AutomationMode>
+  </Schedule>
+</Settings>

@@ -12,11 +12,12 @@ namespace PatchVice
     {
         readonly ListBar bar;
         readonly ListView list;
-        readonly NoticeBar modeBar, adminBar, problemBar;
+        readonly NoticeBar modeBar, adminBar, problemBar, secureBootBar; // 1.4 (A): secureBootBar
         readonly FlatButton copy, apply, reread;
         BiosReport report;
         List<BiosSettingState> shown = new List<BiosSettingState>();
         bool reading;
+        SecureBootCertResult secureBoot; // 1.4 (A)
 
         public override string Id { get { return PageIds.BiosSettings; } }
         public override string Title { get { return "BIOS settings"; } }
@@ -39,6 +40,9 @@ namespace PatchVice
             modeBar.Visible = false;
             adminBar.Visible = false;
             problemBar.Visible = false;
+            // 1.4 (A): the section "Secure Boot certificates": the state of the 2023 certificates, the steps and what to do next.
+            secureBootBar = new NoticeBar("", Chips.Accent, Glyph.Shield, null, null);
+            secureBootBar.Visible = false;
 
             list = PcLists.Make("BIOS settings", 4, "Setting|215", "Current|120", "Wanted|100", "Status|165", "What it means|400");
             list.Dock = DockStyle.Fill;
@@ -47,6 +51,7 @@ namespace PatchVice
             Stack.Add(problemBar);
             Stack.Add(modeBar);
             Stack.Add(adminBar);
+            Stack.Add(secureBootBar);
             Stack.Add(bar);
             Stack.Gap = Dpi.S(10);
             Finish();
@@ -57,9 +62,31 @@ namespace PatchVice
         {
             base.Activate(ctx, state);
             if (report == null) Load();
+            if (secureBoot == null) LoadSecureBoot();
         }
 
-        public override void RefreshPage() { Load(); }
+        // 1.4 (A): read in the background; the scan tells the BIOS that PatchVice has for this PC.
+        void LoadSecureBoot()
+        {
+            PreloadDemo(); // the demo has a scan, so the BIOS can be named
+            SecureBootCertUi.Load(this, ScanState.Current, delegate (SecureBootCertResult r)
+            {
+                secureBoot = r;
+                ShowSecureBoot();
+            });
+        }
+
+        void ShowSecureBoot()
+        {
+            if (secureBoot == null) { secureBootBar.Visible = false; Stack.Place(); return; }
+            SecureBootCertState st = SecureBootCertRules.WithBios(secureBoot.State, SecureBootCertService.AvailableBios(ScanState.Current));
+            secureBootBar.Message = SecureBootCertUi.Message(st, true);
+            secureBootBar.Tone = SecureBootCertUi.Tone(st);
+            secureBootBar.Visible = true;
+            Stack.Place();
+        }
+
+        public override void RefreshPage() { Load(); LoadSecureBoot(); }
 
         public override void FocusFirst() { list.Focus(); }
 
@@ -336,6 +363,7 @@ namespace PatchVice
         {
             Load();
             Fill();
+            if (secureBoot == null) LoadSecureBoot(); // 1.4 (A)
             if (list.Items.Count > 0) list.Items[0].Selected = true;
         }
     }

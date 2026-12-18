@@ -1,0 +1,274 @@
+namespace PatchVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Text;
+    using System.Text.RegularExpressions;
+
+    // One disk of this PC: the model and firmware revision Windows reports. No serial number.
+    public sealed class DiskInfo
+    {
+        public string Model;
+        public string FirmwareRevision;
+        // "NVMe", "SATA" and so on, for the text only.
+        public string BusType;
+    }
+
+    public interface IStorageInfo
+    {
+        // The internal NVMe and SATA disks; an empty list when nothing could be read.
+        List<DiskInfo> Disks();
+    }
+
+    public enum StorageResult { NotChecked, NotApplicable, Installed, Available, Unsure }
+
+    public sealed class StorageVerdict
+    {
+        public StorageResult Result;
+        // Plain words for the details of the update.
+        public string Reason;
+        // "Your drive: SAMSUNG MZVL2512HDJD-00BL7, firmware GXA7801Q." Always set when disks are known.
+        public string YourDrive;
+        public DiskInfo Drive;
+        // The firmware the package brings, when known.
+        public string TargetFirmware;
+    }
+
+    // Lenovo SSD firmware packages (Storage, "Solid State Drive Firmware ..."): PatchVice reads the disks itself and decides without
+    // running Lenovo's detection program. A package for a drive that this PC does not have is not applicable.
+    public static class StorageFirmware
+    {
+        // Set by Wiring or the scan; null: no disk information (Mono, tests that do not set it).
+        public static IStorageInfo Source;
+        // The readme text of a package, or null. Only asked when the package XML names no drive.
+        public static Func<CatalogUpdate, string> ReadmeSource;
+
+        public static bool IsStoragePackage(CatalogUpdate u)
+        {
+            if (u == null || u.Vendor != Vendor.Lenovo) return false;
+            string title = (u.Title ?? "") + " " + (u.Extra.ContainsKey("RawTitle") ? u.Extra["RawTitle"] : "");
+            string cat = u.Category ?? "";
+            if (title.IndexOf("Solid State Drive", StringComparison.OrdinalIgnoreCase) >= 0 && title.IndexOf("Firmware", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (cat.IndexOf("Storage", StringComparison.OrdinalIgnoreCase) >= 0
+                && (title.IndexOf("Firmware", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("SSD", StringComparison.OrdinalIgnoreCase) >= 0)) return true;
+            return false;
+        }
+
+        // The verdict for the package on this PC, or null when it is not a storage package or the disks are not known.
+        public static StorageVerdict Check(CatalogUpdate u)
+        {
+            if (!IsStoragePackage(u)) return null;
+            IStorageInfo src = Source;
+            if (src == null) return null;
+            List<DiskInfo> disks;
+            try { disks = src.Disks(); }
+            catch (Exception ex)
+            {
+                if (ex is OutOfMemoryException) throw;
+                return null;
+            }
+            return Check(u, disks, ReadmeSource);
+        }
+
+        public static StorageVerdict Check(CatalogUpdate u, List<DiskInfo> disks, Func<CatalogUpdate, string> readme)
+        {
+            if (!IsStoragePackage(u) || disks == null || disks.Count == 0) return null;
+            StorageVerdict v = new StorageVerdict();
+            v.Result = StorageResult.Unsure;
+            v.YourDrive = YourDriveText(disks);
+
+            string text = PackageText(u);
+            List<StorageModelRef> refs = StorageModels.Extract(text);
+            List<string> brands = StorageModels.Brands(text);
+            string extra = null;
+            if (refs.Count == 0 && brands.Count == 0 && readme != null)
+            {
+                try { extra = readme(u); } catch (Exception ex) { if (ex is OutOfMemoryException) throw; extra = null; }
+                if (!string.IsNullOrEmpty(extra))
+                {
+                    refs = StorageModels.Extract(extra);
+                    brands = StorageModels.Brands(extra);
+                }
+            }
+            if (refs.Count == 0 && brands.Count == 0)
+            {
+                v.Reason = "Lenovo's package does not say which drive it is for.";
+                return v;
+            }
+
+            // Which drives does the package name?
+            List<DiskInfo> matched = new List<DiskInfo>();
+            int disagree = 0;
+            DiskInfo firstDisagree = null;
+            foreach (DiskInfo d in disks)
+            {
+                List<StorageModelRef> dr = StorageModels.Extract(d.Model);
+                List<string> db = StorageModels.Brands(d.Model);
+                if (AnyMatch(refs, dr)) { matched.Add(d); continue; }
+                if (Disagrees(refs, brands, dr, db))
+                {
+                    disagree++;
+                    if (firstDisagree == null) firstDisagree = d;
+                }
+            }
+            if (matched.Count == 0)
+            {
+                if (disagree == disks.Count)
+                {
+                    v.Result = StorageResult.NotApplicable;
+                    bool sameMaker = false;
+                    foreach (string b in StorageModels.Brands(firstDisagree.Model)) if (brands.Contains(b)) sameMaker = true;
+                    string forText = sameMaker ? StorageModels.Describe(brands, refs) : string.Join(" or ", brands.ToArray());
+                    string hasText = sameMaker ? DriveName(firstDisagree) : string.Join(" or ", StorageModels.Brands(firstDisagree.Model).ToArray());
+                    if (hasText.Length == 0) hasText = DriveName(firstDisagree);
+                    v.Reason = "This update is for " + Article(forText) + " SSD; this PC has " + Article(hasText) + " SSD. " + v.YourDrive;
+                    return v;
+                }
+                v.Reason = "PatchVice cannot tell whether this update is for the drive of this PC.";
+                return v;
+            }
+
+            // A drive matches: compare the firmware.
+            DiskInfo drive = matched[0];
+            v.Drive = drive;
+            List<string> targets = FirmwareTargets(u, text + " " + (extra ?? ""));
+            string fw = (drive.FirmwareRevision ?? "").Trim();
+            if (fw.Length == 0)
+            {
+                v.Reason = "This update is for your drive, but Windows does not report its firmware revision.";
+                return v;
+            }
+            foreach (string t in targets)
+                if (t.Equals(fw, StringComparison.OrdinalIgnoreCase))
+                {
+                    v.Result = StorageResult.Installed;
+                    v.TargetFirmware = t;
+                    v.Reason = "The firmware of your drive (" + fw + ") is the one this update brings. " + v.YourDrive;
+                    return v;
+                }
+            foreach (string t in targets)
+            {
+                int? c = CompareFirmware(t, fw);
+                if (!c.HasValue) continue;
+                v.TargetFirmware = t;
+                if (c.Value > 0)
+                {
+                    v.Result = StorageResult.Available;
+                    v.Reason = "Your drive has firmware " + fw + ". This update brings " + t + ". " + v.YourDrive;
+                }
+                else
+                {
+                    v.Result = StorageResult.Installed;
+                    v.Reason = "Your drive has firmware " + fw + ", the same or newer than " + t + " of this update. " + v.YourDrive;
+                }
+                return v;
+            }
+            v.Reason = "This update is for your drive, but PatchVice cannot compare its firmware (" + fw + ") with this package.";
+            return v;
+        }
+
+        // The title, description and the rules of the package (hardware ids and detection command arguments).
+        static string PackageText(CatalogUpdate u)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append(u.Title).Append(' ');
+            string raw;
+            if (u.Extra.TryGetValue("RawTitle", out raw)) sb.Append(raw).Append(' ');
+            sb.Append(u.Description).Append(' ');
+            string x;
+            if (u.Extra.TryGetValue("DetectInstall", out x)) sb.Append(x).Append(' ');
+            if (u.Extra.TryGetValue("Dependencies", out x)) sb.Append(x).Append(' ');
+            return sb.ToString();
+        }
+
+        static bool AnyMatch(List<StorageModelRef> a, List<StorageModelRef> b)
+        {
+            foreach (StorageModelRef x in a)
+                foreach (StorageModelRef y in b)
+                    if (StorageModels.Same(x, y)) return true;
+            return false;
+        }
+
+        // True when the package surely is not for this disk: another maker, or the same maker with another model of the same kind.
+        static bool Disagrees(List<StorageModelRef> pkgRefs, List<string> pkgBrands, List<StorageModelRef> dr, List<string> db)
+        {
+            if (db.Count > 0 && pkgBrands.Count > 0)
+            {
+                bool shared = false;
+                foreach (string b in db) if (pkgBrands.Contains(b)) shared = true;
+                if (!shared) return true;
+            }
+            foreach (bool ordering in new bool[] { true, false })
+            {
+                bool p = false, d = false;
+                foreach (StorageModelRef r in pkgRefs) if (r.Ordering == ordering) p = true;
+                foreach (StorageModelRef r in dr) if (r.Ordering == ordering) d = true;
+                if (p && d) return true;
+            }
+            return false;
+        }
+
+        static string DriveName(DiskInfo d)
+        {
+            if (d == null) return "another";
+            List<string> b = StorageModels.Brands(d.Model);
+            List<StorageModelRef> r = StorageModels.Extract(d.Model);
+            string s = StorageModels.Describe(b, r);
+            return s.Length > 0 ? s : (d.Model ?? "another").Trim();
+        }
+
+        static string Article(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "another";
+            return (Regex.IsMatch(s, "^([AEIOUaeiou]|SK\\b)") ? "an " : "a ") + s;
+        }
+
+        public static string YourDriveText(List<DiskInfo> disks)
+        {
+            if (disks == null || disks.Count == 0) return "";
+            List<string> parts = new List<string>();
+            foreach (DiskInfo d in disks)
+            {
+                string m = string.IsNullOrEmpty(d.Model) ? "unknown model" : d.Model.Trim();
+                string f = string.IsNullOrEmpty(d.FirmwareRevision) ? "not known" : d.FirmwareRevision.Trim();
+                parts.Add(m + ", firmware " + f);
+            }
+            return (disks.Count == 1 ? "Your drive: " : "Your drives: ") + string.Join("; ", parts.ToArray()) + ".";
+        }
+
+        // The firmware revisions the package may bring: its version, and "firmware version X" in the text.
+        static List<string> FirmwareTargets(CatalogUpdate u, string text)
+        {
+            List<string> l = new List<string>();
+            if (!string.IsNullOrEmpty(u.Version)) l.Add(u.Version.Trim());
+            foreach (Match m in Regex.Matches(text ?? "", @"\b(?:firmware|FW)(?:\s+(?:version|revision|rev\.?))?\s*(?:is|to|:|=)?\s*([A-Z][A-Z0-9]{5,9})\b", RegexOptions.IgnoreCase))
+            {
+                string t = m.Groups[1].Value;
+                if (Regex.IsMatch(t, "[0-9]") && !l.Contains(t)) l.Add(t);
+            }
+            return l;
+        }
+
+        // The same shape (letters and digits in the same places) and the same leading letters: the rest decides. Anything else: not comparable.
+        static int? CompareFirmware(string target, string installed)
+        {
+            if (Shape(target) != Shape(installed)) return null;
+            if (!LeadLetters(target).Equals(LeadLetters(installed), StringComparison.OrdinalIgnoreCase)) return null;
+            return Versions.TryCompare(target, installed);
+        }
+
+        static string Shape(string s)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (char c in s ?? "") sb.Append(char.IsDigit(c) ? '9' : char.IsLetter(c) ? 'A' : c);
+            return sb.ToString();
+        }
+
+        static string LeadLetters(string s)
+        {
+            int i = 0;
+            while (i < s.Length && char.IsLetter(s[i])) i++;
+            return s.Substring(0, i);
+        }
+    }
+}

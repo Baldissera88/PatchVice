@@ -8,7 +8,7 @@ namespace PatchVice
     public sealed class HomePage : PcPage
     {
         readonly PcColumn col = new PcColumn();
-        readonly NoticeBar readOnly, admin, restart, tools;
+        readonly NoticeBar readOnly, admin, restart, tools, secureBoot; // 1.4 (A): secureBoot
         readonly StatusCard status = new StatusCard();
         readonly DeviceCard device = new DeviceCard();
         readonly ScanNotesCard notes = new ScanNotesCard();
@@ -29,6 +29,10 @@ namespace PatchVice
 
             tools = new NoticeBar("", Chips.Warn, Glyph.Warning, "Open Smart updates", delegate { Go(PageIds.Smart, null); });
             tools.Visible = false;
+
+            // 1.4 (A): the 2023 Secure Boot certificates, when they are not done.
+            secureBoot = new NoticeBar("", Chips.Warn, Glyph.Shield, "BIOS settings", delegate { Go(PageIds.BiosSettings, null); });
+            secureBoot.Visible = false;
 
             scan = LocalUi.Head("Scan now", Glyph.Reload, true, delegate { ScanNow(false, scan); });
             scan.AccessibleName = "Scan this PC for updates";
@@ -52,6 +56,7 @@ namespace PatchVice
             actions.Add(logVice);
             install.Visible = CanInstall;
 
+            HandleCreated += delegate { ShowSecureBoot(); };
             readOnly.Visible = Policy.ReadOnly;
             admin.Visible = false;
             restart.Visible = false;
@@ -63,6 +68,7 @@ namespace PatchVice
             col.Add(admin);
             col.Add(restart);
             col.Add(tools);
+            col.Add(secureBoot);
             col.Add(status);
             col.Add(device);
             col.Add(new VersionCard());
@@ -99,6 +105,8 @@ namespace PatchVice
 
         public override void RefreshPage()
         {
+            sbResult = null;
+            sbTried = false;
             RefreshAll();
         }
 
@@ -131,6 +139,7 @@ namespace PatchVice
             admin.Visible = !Wiring.IsAdmin && !Policy.ReadOnly;
             notes.SetNotes(r != null ? PcText.NotesOf(r) : null);
             notes.Visible = r != null && notes.Count > 0;
+            ShowSecureBoot();
             bool any = r != null && r.Supported && r.Error == null && r.AvailableCount > 0;
             install.Visible = CanInstall;
             install.Enabled = any && Wiring.IsAdmin && !ScanState.Scanning;
@@ -141,6 +150,34 @@ namespace PatchVice
             scan.Enabled = !ScanState.Scanning;
             refresh.Enabled = !ScanState.Scanning;
             recent.Set(PcService.ReadHistory(5), 5);
+            col.Place();
+        }
+
+        // 1.4 (A): read in the background (the scan tells the BIOS PatchVice has for this PC); the bar is shown when the certificates are not done.
+        SecureBootCertResult sbResult;
+        bool sbLoading, sbTried;
+
+        void ShowSecureBoot()
+        {
+            if (!sbTried && !sbLoading && Policy.SecureBootCertCheck && (IsHandleCreated || DemoMode.Active))
+            {
+                sbLoading = true;
+                sbTried = true;
+                SecureBootCertUi.Load(this, Scan, delegate (SecureBootCertResult res)
+                {
+                    sbLoading = false;
+                    sbResult = res;
+                    ShowSecureBoot();
+                });
+            }
+            bool show = sbResult != null && SecureBootCertRules.ShowsCard(sbResult.State);
+            if (show)
+            {
+                SecureBootCertState st = SecureBootCertRules.WithBios(sbResult.State, SecureBootCertService.AvailableBios(Scan));
+                secureBoot.Message = SecureBootCertUi.Message(st, false);
+                secureBoot.Tone = SecureBootCertUi.Tone(st);
+            }
+            secureBoot.Visible = show;
             col.Place();
         }
 

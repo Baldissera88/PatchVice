@@ -98,11 +98,17 @@ namespace PatchVice
         public Func<DeviceInfo, SmartBiosInfo> BiosInfo;
         // Right before a restart PatchVice makes: writes BIOS settings when the policy enforces them. Returns the outcome text or null.
         public Func<DeviceInfo, Action<string>, string> BiosEnforce;
+        // 1.4 (A, Secure Boot certificates): the state of the 2023 certificates (null result: the check is off), and, right before a restart
+        // PatchVice makes, the optional start of their update (policy SecureBootCertUpdate; returns a log line or null).
+        public Func<DeviceInfo, SmartSecureBootInfo> SecureBootInfo;
+        public Func<DeviceInfo, Action<string>, string> SecureBootStart;
         // Policy AutoRollback: rolls back the driver behind a new health finding, with the hold added to the state. Null result: nothing done.
         public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
         // Enforced BIOS settings may ask for a restart of their own (signature of the changes): false when the same changes already
         // asked SmartBiosAsks.MaxAsks times and did not take. Null: always (tests of 1.3.0).
         public Func<string, bool> BiosMayAskRestart;
+        // 1.4 (B, fleet hold): the hold feed, read once per run (HoldFeedClient). Null: not used. The feed only adds holds.
+        public Func<HoldFeedResult> HoldFeed;
     }
 
     public static class SmartAgent
@@ -166,6 +172,8 @@ namespace PatchVice
                 return ExitOk;
             }
 
+            // 1.4 (B, fleet hold): holds from the hold feed, added to the holds of the policy for this run.
+            FleetHoldMerge.ApplyFeed(settings, d.HoldFeed, now, delegate (string t) { Log(d, t); });
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
             // Report only: scan, plan and write the status, but install nothing and never restart or start a countdown.
@@ -229,6 +237,8 @@ namespace PatchVice
             }
             catch (Exception) { sec.SkipWait = false; }
             if (bios != null) { sec.BiosChanges = bios.Changes; sec.BiosEnforce = bios.Enforce; }
+            SmartSecureBootInfo sbInfo = ReadSecureBoot(d, device); // 1.4 (A)
+            sec.SecureBootNeedsBios = sbInfo != null && sbInfo.NeedsBios;
 
             SmartPlan plan = PlanWith(d, findings, settings, state, signals, device, sec);
             foreach (PlannedUpdate p in plan.Items)
@@ -407,6 +417,7 @@ namespace PatchVice
             }
 
             SmartStatus status = Basic(settings, now, state, others);
+            if (sbInfo != null) SecureBootStatus.Set(status, sbInfo.Code); // 1.4 (A)
             SmartSecurityStatus.Set(status, advisories != null ? (int?)AdvisoryRules.CountOpenHigh(scan, advisories) : null, bios != null && bios.HasPolicy ? (int?)bios.Differing : null);
             status.Items = plan.Items;
             foreach (PlannedUpdate p in plan.Items)
@@ -522,6 +533,7 @@ namespace PatchVice
                     }
                 }
                 if (go) EnforceBios(d, device);
+                if (go) StartSecureBoot(d, device); // 1.4 (A): the optional start of the certificate update, before a restart PatchVice makes
                 if (go) err = d.System.StartRestart(rd.Seconds, comment);
                 if (!go) { }
                 else if (err == null)
@@ -703,6 +715,7 @@ namespace PatchVice
         {
             if (ran) state.LastRun = now;
             status.Conflicts = ReadConflicts(d);
+            if (SecureBootStatus.Code(status) == null) { SmartSecureBootInfo sb = ReadSecureBoot(d, null); if (sb != null) SecureBootStatus.Set(status, sb.Code); } // 1.4 (A)
             d.Store.Save(state);
             d.Store.SaveStatus(status);
             d.Registry.Write(SmartStatusWriter.Values(status, state, now, settings.Schedule));
@@ -844,6 +857,26 @@ namespace PatchVice
                 if (!string.IsNullOrEmpty(text)) Log(d, "BIOS settings: " + text);
             }
             catch (Exception ex) { Log(d, "BIOS settings could not be written before the restart: " + ex.Message); }
+        }
+
+        // 1.4 (A): the state of the 2023 Secure Boot certificates. Never fails a run.
+        static SmartSecureBootInfo ReadSecureBoot(SmartAgentDeps d, DeviceInfo device)
+        {
+            if (d.SecureBootInfo == null) return null;
+            try { return d.SecureBootInfo(device); }
+            catch (Exception ex) { Log(d, "The Secure Boot certificates could not be read: " + ex.Message); return null; }
+        }
+
+        // 1.4 (A): right before a restart PatchVice makes. The result is logged; a failure never blocks the restart.
+        static void StartSecureBoot(SmartAgentDeps d, DeviceInfo device)
+        {
+            if (d.SecureBootStart == null) return;
+            try
+            {
+                string text = d.SecureBootStart(device, delegate (string line) { Log(d, line); });
+                if (!string.IsNullOrEmpty(text)) Log(d, text);
+            }
+            catch (Exception ex) { Log(d, "The Secure Boot certificate update could not be started: " + ex.Message); }
         }
 
         static SmartPlan PlanWith(SmartAgentDeps d, List<UpdateFinding> findings, SmartSettings settings, SmartState state, SmartSignals signals, DeviceInfo device, SmartSecurity sec)

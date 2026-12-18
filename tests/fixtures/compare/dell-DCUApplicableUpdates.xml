@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shape of the report of "dcu-cli.exe /scan -report=<folder>", written from memory: the element names are a best guess
+     (name, version, date, category, type, release, urgency). Made-up values for a Latitude 7440. -->
+<ApplicableUpdates>
+  <updates>
+    <update>
+      <release>RYKP3</release>
+      <name>Dell Latitude 7440 System BIOS</name>
+      <version>1.12.0</version>
+      <date>2026-02-18</date>
+      <category>BIOS</category>
+      <type>BIOS</type>
+      <urgency>Recommended</urgency>
+    </update>
+    <update>
+      <release>NX92P</release>
+      <name>Intel Wi-Fi 6E AX211 Wireless Driver</name>
+      <version>23.60.0.5</version>
+      <date>2026-01-29</date>
+      <category>Network</category>
+      <type>Driver</type>
+      <urgency>Urgent</urgency>
+    </update>
+    <update>
+      <release>9T3XD</release>
+      <name>Intel Management Engine Components Installer</name>
+      <version>2442.8.6.0</version>
+      <date>2025-12-12</date>
+      <category>Chipset</category>
+      <type>Driver</type>
+      <urgency>Recommended</urgency>
+    </update>
+    <update>
+      <release>QH44C</release>
+      <name>Dell Thunderbolt Dock WD22TB4 Firmware</name>
+      <version>1.0.25</version>
+      <date>2026-01-08</date>
+      <category>Dock/Stand</category>
+      <type>Firmware</type>
+      <urgency>Optional</urgency>
+    </update>
+    <update>
+      <release>7PL2K</release>
+      <name>Dell Optimizer</name>
+      <version>6.1.1020.0</version>
+      <date>2025-11-30</date>
+      <category>Application</category>
+      <type>Application</type>
+      <urgency>Optional</urgency>
+    </update>
+    <update>
+      <release>D5VW8</release>
+      <name>Realtek High Definition Audio Driver</name>
+      <version>6.0.9650.1</version>
+      <date>2025-10-02</date>
+      <category>Audio</category>
+      <type>Driver</type>
+      <urgency>Recommended</urgency>
+    </update>
+  </updates>
+</ApplicableUpdates>

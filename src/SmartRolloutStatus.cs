@@ -24,6 +24,11 @@ namespace PatchVice
         public List<string> Conflicts;
         // 1.3: open high or critical security advisories (cves=) and BIOS settings that differ from the policy (bios=). Null: not in the line.
         public int? Cves, Bios;
+        // 1.4 (A): the state of the 2023 Secure Boot certificates (sbc=): upd, prog, bios, none, task, off, legacy, err or unk. Null: not in the line.
+        public string Sbc;
+        // 1.4 (B, fleet hold): the updates that failed (hf=) and that were installed (hi=) in the last 14 days, vendor:id, newest first,
+        // at most 8 each. Null: not in the line (an older agent).
+        public List<string> FailedKeys, InstalledKeys;
     }
 
     // The PV1 line of the status remediation: the mirror of the script (Line) and the strict reader (Parse).
@@ -61,6 +66,15 @@ namespace PatchVice
             if (conflicts.Length > 0) head += "|conflicts=" + conflicts;
             if (s.Cves.HasValue) head += "|cves=" + Num(s.Cves);
             if (s.Bios.HasValue) head += "|bios=" + Num(s.Bios);
+            string sbc = SecureBootCertRules.CleanCode(s.Sbc); // 1.4 (A)
+            if (sbc != null) head += "|sbc=" + sbc;
+            // 1.4 (B, fleet hold): hf= and hi=, whole entries that fit; 60 characters stay free for the other fields and the summary.
+            if (s.FailedKeys != null || s.InstalledKeys != null)
+            {
+                int keyRoom = SmartRollout.MaxLine - head.Length - 60 - 14;
+                if (s.FailedKeys != null) { string hf = FleetHoldKeys.Fit(s.FailedKeys, keyRoom); head += "|hf=" + hf; keyRoom -= hf.Length; }
+                if (s.InstalledKeys != null) head += "|hi=" + FleetHoldKeys.Fit(s.InstalledKeys, keyRoom);
+            }
             head += "|sum=";
             int room = Math.Max(0, SmartRollout.MaxLine - head.Length);
             string sum = Clean(s.Summary, SmartRollout.MaxLine);
@@ -153,6 +167,9 @@ namespace PatchVice
                     case "conflicts": s.Conflicts = SmartConflicts.ParseList(v); break;
                     case "cves": s.Cves = Int(v); break;
                     case "bios": s.Bios = Int(v); break;
+                    case "sbc": s.Sbc = SecureBootCertRules.CleanCode(v); break; // 1.4 (A)
+                    case "hf": s.FailedKeys = FleetHoldKeys.ParseList(v); break;
+                    case "hi": s.InstalledKeys = FleetHoldKeys.ParseList(v); break;
                     case "sum": s.Summary = Clean(v, SmartRollout.MaxLine); break;
                 }
             }
@@ -180,6 +197,8 @@ namespace PatchVice
     public sealed class SmartSummary
     {
         public int Devices, Reporting, RestartPending, Overdue, Health, Errors, NotReporting, Conflicts, ReportOnly;
+        // 1.4 (A): PCs that report a Secure Boot certificate state that is not done (see SecureBootCertRules.NeedsAttention).
+        public int SecureBoot;
     }
 
     public static class SmartFleet
@@ -273,6 +292,20 @@ namespace PatchVice
         public static bool HasHealth(SmartDevice d) { return d.Status != null && d.Status.Health.GetValueOrDefault() > 0; }
         public static bool HasError(SmartDevice d) { return d.Status != null && !string.IsNullOrEmpty(d.Status.Error); }
         public static bool HasConflicts(SmartDevice d) { return d.Status != null && d.Status.Conflicts != null && d.Status.Conflicts.Count > 0; }
+        // 1.4 (A): the PC reports Secure Boot certificates that are not done (Legacy BIOS and Secure Boot off do not count).
+        public static bool HasSecureBootWork(SmartDevice d)
+        {
+            SecureBootCertStatus? c = d.Status == null ? null : SecureBootCertRules.FromCode(d.Status.Sbc);
+            return c.HasValue && SecureBootCertRules.NeedsAttention(c.Value);
+        }
+
+        // "Updated", "Needs BIOS", "In progress"...; empty when the PC does not say (the check is off, an older agent).
+        public static string SecureBootText(SmartDevice d)
+        {
+            SecureBootCertStatus? c = d.Status == null ? null : SecureBootCertRules.FromCode(d.Status.Sbc);
+            return c.HasValue ? SecureBootCertRules.Label(c.Value) : "";
+        }
+
         public static bool IsRestart(SmartDevice d) { return d.Status != null && d.Status.RestartPending == true; }
         // The PC only reports (policy SmartMode = ReportOnly): it installs nothing and never restarts.
         public static bool IsReportOnly(SmartDevice d) { return d.Status != null && d.Status.Mode == "ReportOnly" && d.Status.On != false; }
@@ -291,6 +324,7 @@ namespace PatchVice
                 if (HasError(d)) r.Errors++;
                 if (HasConflicts(d)) r.Conflicts++;
                 if (IsReportOnly(d)) r.ReportOnly++;
+                if (HasSecureBootWork(d)) r.SecureBoot++; // 1.4 (A)
             }
             return r;
         }
@@ -387,7 +421,7 @@ namespace PatchVice
             char c = string.IsNullOrEmpty(sep) ? ',' : sep[0];
             StringBuilder b = new StringBuilder();
             AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Mode", "Waiting", "Installed", "Held", "Restart pending",
-                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Error", "Summary");
+                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Secure Boot certificates", "Failed updates (14 days)", "Installed updates (14 days)", "Error", "Summary");
             foreach (SmartDevice d in list)
             {
                 Pv1Status s = d.Status;
@@ -399,6 +433,8 @@ namespace PatchVice
                     IsOverdue(d, now) ? "Yes" : "No", s == null ? "" : N(s.Health), ConflictsText(d), s == null ? "" : N(s.Bios), s == null ? "" : N(s.Cves),
                     s == null || !s.Run.HasValue ? "" : s.Run.Value.ToString(iso, CultureInfo.InvariantCulture),
                     d.LastReport.HasValue ? d.LastReport.Value.ToUniversalTime().ToString(iso, CultureInfo.InvariantCulture) : "",
+                    SecureBootText(d),
+                    s == null || s.FailedKeys == null ? "" : string.Join(" ", s.FailedKeys.ToArray()), s == null || s.InstalledKeys == null ? "" : string.Join(" ", s.InstalledKeys.ToArray()),
                     s == null ? "No status line" : s.Error, s == null ? "" : s.Summary);
             }
             return b.ToString();
@@ -428,6 +464,7 @@ namespace PatchVice
                 case 6: r = (x == null ? -1 : x.Health.GetValueOrDefault()).CompareTo(y == null ? -1 : y.Health.GetValueOrDefault()); break;
                 case 7: r = (x == null || x.Conflicts == null ? 0 : x.Conflicts.Count).CompareTo(y == null || y.Conflicts == null ? 0 : y.Conflicts.Count); break;
                 case 8: r = (x == null ? -1 : x.Bios.GetValueOrDefault(-1)).CompareTo(y == null ? -1 : y.Bios.GetValueOrDefault(-1)); break;
+                case 10: r = string.Compare(SecureBootText(a), SecureBootText(b), StringComparison.OrdinalIgnoreCase); break; // 1.4 (A): the column Secure Boot
                 case 9: r = (x == null || !x.Run.HasValue ? DateTime.MinValue : x.Run.Value).CompareTo(y == null || !y.Run.HasValue ? DateTime.MinValue : y.Run.Value); break;
                 default: r = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); break;
             }

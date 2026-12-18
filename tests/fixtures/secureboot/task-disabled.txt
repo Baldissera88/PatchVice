@@ -1,0 +1,7 @@
+# the task is turned off
+uefi=1
+secureboot=1
+AvailableUpdates=0x0
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=disabled

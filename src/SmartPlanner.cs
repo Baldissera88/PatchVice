@@ -262,6 +262,9 @@ namespace PatchVice
                     SmartDisruptive.ContainsWord(u.Title, h))
                     return "Held by your administrator. It is not installed.";
             }
+            // 1.4 fleet hold: a hold of the hold feed (it only adds holds).
+            string byFleet = FleetHoldMerge.TextFor(s, u, key);
+            if (byFleet != null) return byFleet;
             foreach (string h in st.LocalHolds)
             {
                 if (string.IsNullOrEmpty(h)) continue;
@@ -438,7 +441,7 @@ namespace PatchVice
             if (busy > 0) parts.Add(busy.ToString() + SmartText.Plural(busy, " waits", " wait") + " for a better moment.");
             if (ring > 0) parts.Add(ring.ToString() + SmartText.Plural(ring, " waits", " wait") + " for its ring.");
             if (failed > 0) parts.Add(failed.ToString() + SmartText.Plural(failed, " failed and waits", " failed and wait") + " to retry.");
-            if (held > 0) parts.Add(held.ToString() + SmartText.Plural(held, " is held.", " are held."));
+            if (held > 0) parts.Add(held.ToString() + SmartText.Plural(held, " is held", " are held") + FleetHoldMerge.SummaryPart(plan) + ".");
             if (parts.Count == 0) return "Nothing to install.";
             return string.Join(" ", parts.ToArray());
         }

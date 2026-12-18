@@ -1,0 +1,8 @@
+# the administrator opted the PC out
+uefi=1
+secureboot=1
+AvailableUpdates=0x0
+HighConfidenceOptOut=1
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=enabled

@@ -1,0 +1,8 @@
+# DB done, the boot manager waits for a restart
+uefi=1
+secureboot=1
+AvailableUpdates=0x4104
+Servicing.UEFICA2023Status=InProgress
+Servicing.WindowsUEFICA2023Capable=1
+task=enabled
+event=1036@2026-12-12T03:00:00

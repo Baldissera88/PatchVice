@@ -213,6 +213,8 @@ namespace PatchVice
             };
             d.SecurityFixesSkipWait = delegate { return Policy.SecurityFixesSkipWait; };
             d.SecuritySkipWaitCvss = delegate { return Policy.SecuritySkipWaitCvss; };
+            d.SecureBootInfo = SecureBootCertService.AgentInfo; // 1.4 (A)
+            d.SecureBootStart = SecureBootCertService.StartForAgent;
             d.BiosInfo = BiosInfo;
             d.BiosEnforce = delegate (DeviceInfo device, Action<string> say)
             {
@@ -225,6 +227,9 @@ namespace PatchVice
                 if (!Policy.AutoRollback) return null;
                 return RollbackCli.NewService(new StateHolds(state)).AutoRollbackFor(h, Wiring.NewHistory());
             };
+            // 1.4 (B, fleet hold): the hold feed of the policy HoldFeed; this PC reports what it installed and what failed (hf=, hi=).
+            d.HoldFeed = delegate { return HoldFeedClient.ForThisPc(log).Read(Policy.HoldFeed, Policy.HoldFeedMaxAgeDays); };
+            FleetHoldStatus.History = delegate { return Wiring.NewHistory().Read(1000); };
             d.Log = log;
             return d;
         }

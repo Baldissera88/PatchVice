@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same report written with attributes, and with a version like "1.12.0,A03" (Dell writes both forms in some versions). -->
+<updates>
+  <update release="RYKP3" name="Dell Latitude 7440 System BIOS" version="1.12.0,A03" date="02/18/2026" category="BIOS" type="BIOS" urgency="Recommended" />
+  <update release="NX92P" name="Intel Wi-Fi 6E AX211 Wireless Driver" version="23.60.0.5" date="01/29/2026" category="Network" type="Driver" urgency="Urgent" />
+  <update name="No id here" version="1.0" category="Others" />
+  <update />
+</updates>

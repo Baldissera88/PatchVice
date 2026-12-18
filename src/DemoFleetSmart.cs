@@ -39,6 +39,23 @@ namespace PatchVice
             return l;
         }
 
+        // 1.4 (A): the state of the Secure Boot certificates of a demo PC; a few older agents do not say.
+        static string DemoSbc(int i)
+        {
+            if (i % 29 == 17) return null;
+            if (i % 61 == 4) return "off";
+            if (i % 59 == 8) return "legacy";
+            if (i % 47 == 3) return "err";
+            if (i % 53 == 9) return "task";
+            switch (i % 9)
+            {
+                case 5: case 6: return "prog";
+                case 7: return "bios";
+                case 8: return "none";
+            }
+            return "upd";
+        }
+
         public static List<SmartDevice> Devices()
         {
             DateTime now = DemoFleet.Now;
@@ -74,6 +91,7 @@ namespace PatchVice
                     s.Conflicts = Conflicts(i, f.Manufacturer);
                     s.Cves = i % 7 == 0 ? 2 : i % 5 == 0 ? 1 : 0;
                     if (i % 3 != 0) s.Bios = i % 11 == 0 ? 2 : i % 8 == 0 ? 1 : 0;
+                    s.Sbc = DemoSbc(i); // 1.4 (A)
                     s.Run = d.LastReport.Value.ToLocalTime().AddMinutes(-3);
                     if (i % 41 == 6) s.Error = "The Thunderbolt firmware could not be downloaded (0x80072EE7).";
                     s.Summary = s.Waiting + (s.Waiting == 1 ? " update waits" : " updates wait") + ", " + s.Installed + " installed." +

@@ -229,6 +229,8 @@ namespace PatchVice
             XmlElement detect = LenovoXml.Child(root, "DetectInstall");
             XmlElement deps = LenovoXml.Child(root, "Dependencies");
             XmlElement detectVersion = LenovoXml.Child(root, "DetectVersion");
+            if (install != null && (LenovoXml.Descendants(install, "_FileVersion").Count > 0 || LenovoXml.Descendants(install, "_RegistryKeyValue").Count > 0 || LenovoXml.Descendants(install, "_FileExists").Count > 0))
+                u.Extra["InstallMarker"] = "<And>" + string.Concat(MarkerRules(install)) + "</And>"; // 1.4 D
             if (detect != null) u.Extra["DetectInstall"] = detect.OuterXml;
             if (deps != null) u.Extra["Dependencies"] = deps.OuterXml;
             if (detectVersion != null) u.Extra["DetectVersion"] = detectVersion.OuterXml;
@@ -242,6 +244,15 @@ namespace PatchVice
             if (u.Kind == UpdateKind.Bios) u.CompareVersion = Versions.BiosComparable(u.Version);
             u.Family = Vendors.KindName(u.Kind) + ":" + Regex.Replace((u.Title ?? "").ToLowerInvariant(), @"[^a-z]+", " ").Trim();
             return u;
+        }
+
+        // The _FileVersion / _RegistryKeyValue / _FileExists rules found inside <Install>, as XML.
+        static List<string> MarkerRules(XmlElement install)
+        {
+            List<string> l = new List<string>();
+            foreach (string n in new string[] { "_FileVersion", "_RegistryKeyValue", "_FileExists" })
+                foreach (XmlElement e in LenovoXml.Descendants(install, n)) l.Add(e.OuterXml);
+            return l;
         }
 
         // "Intel HID Event Filter Driver - 11" and "Lenovo Base Utility - 10 (1607 or Later)/11" without the Windows suffix.
@@ -378,6 +389,7 @@ namespace PatchVice
         {
             List<UpdateFinding> list = new List<UpdateFinding>();
             if (catalog == null || device == null) return list;
+            using (LenovoExternalDetection.BeginScan()) // 1.4 D: the vendor detection program runs only inside a scan
             foreach (CatalogUpdate u in catalog.Updates)
             {
                 UpdateFinding f;
@@ -485,6 +497,45 @@ namespace PatchVice
             return string.IsNullOrEmpty(u.Version) ? "" : u.Version;
         }
 
+        // 1.4 D: a package with an empty DetectInstall (a patcher or hotfix): use a version marker the package XML gives, else null.
+        // 1) a file or registry rule inside <Install>; 2) for a "patch"/"hotfix" package, a Dependencies rule with an upper version
+        // bound (^) on a file or registry value that holds now: the old version is still there, so the fix is still needed.
+        // The answer is never preselected (see heuristic in EvaluateOne).
+        static RuleResult PatcherMarker(CatalogUpdate u, DeviceInfo device, IDeviceProbe probe, string detXml, string depXml, IExternalDetector ext)
+        {
+            if (u.Kind == UpdateKind.Bios) return null;
+            if (!string.IsNullOrEmpty(detXml) && Regex.IsMatch(detXml, @"<(?!/?DetectInstall\b)[A-Za-z_]", RegexOptions.IgnoreCase)) return null;
+            string inst = Rule(u, "InstallMarker");
+            if (!string.IsNullOrEmpty(inst))
+            {
+                RuleResult r = LenovoRules.Evaluate(inst, device, probe, ext);
+                if (r.Value == RuleValue.True) return new RuleResult(RuleValue.True, "The marker that this package leaves is there. " + r.Explanation);
+                if (r.Value == RuleValue.False) return new RuleResult(RuleValue.False, "The marker that this package leaves is not there. " + r.Explanation);
+                return null;
+            }
+            string name = (u.Title ?? "") + " " + (u.Id ?? "");
+            if (string.IsNullOrEmpty(depXml) || !Regex.IsMatch(name, "patch|hotfix", RegexOptions.IgnoreCase)) return null;
+            if (!Regex.IsMatch(depXml, @"<(_FileVersion|_RegistryKeyValue)\b", RegexOptions.IgnoreCase)
+                || !Regex.IsMatch(depXml, @"<Version[^>]*>\s*(\^[^<\s]|[^<^]+\^[^<\s])", RegexOptions.IgnoreCase)) return null;
+            // Each such rule on its own: Lenovo reads a Dependencies list as "any of these".
+            List<string> rules = new List<string>();
+            try
+            {
+                XmlDocument doc = LenovoXml.Load(depXml);
+                foreach (string n in new string[] { "_FileVersion", "_RegistryKeyValue" })
+                    foreach (XmlElement e in LenovoXml.Descendants(doc.DocumentElement, n))
+                        if (Regex.IsMatch(e.OuterXml, @"<Version[^>]*>\s*(\^[^<\s]|[^<^]+\^[^<\s])", RegexOptions.IgnoreCase)) rules.Add(e.OuterXml);
+            }
+            catch (XmlException) { return null; }
+            foreach (string rule in rules)
+            {
+                RuleResult r = LenovoRules.Evaluate(rule, device, probe, ext);
+                if (r.Value == RuleValue.True)
+                    return new RuleResult(RuleValue.False, "The version that this fix replaces is still on this PC. " + r.Explanation + " Lenovo gives no install check, so this is not selected.");
+            }
+            return null;
+        }
+
         static UpdateFinding EvaluateOne(DeviceInfo device, CatalogUpdate u, IDeviceProbe probe)
         {
             UpdateFinding f = new UpdateFinding();
@@ -509,10 +560,11 @@ namespace PatchVice
 
             // Dependencies: is the package for this PC at all.
             string note = null;
+            IExternalDetector ext = LenovoExternalDetection.For(u, device); // 1.4 D
             string depXml = Rule(u, "Dependencies");
             if (!string.IsNullOrEmpty(depXml))
             {
-                RuleResult dep = LenovoRules.Evaluate(depXml, device, probe);
+                RuleResult dep = LenovoRules.Evaluate(depXml, device, probe, ext);
                 if (dep.Value == RuleValue.False)
                 {
                     f.State = UpdateState.NotApplicable;
@@ -528,10 +580,35 @@ namespace PatchVice
             // DetectInstall: is it installed.
             RuleResult det = null;
             string detXml = Rule(u, "DetectInstall");
-            if (!string.IsNullOrEmpty(detXml)) det = LenovoRules.Evaluate(detXml, device, probe);
             bool heuristic = false;
 
-            if (det != null && det.Value == RuleValue.True)
+            // 1.4 D: SSD firmware is checked first, from the disks of this PC, without Lenovo's detection program.
+            StorageVerdict sv = StorageFirmware.Check(u);
+            bool storageDecided = false;
+            if (sv != null)
+            {
+                u.Extra["YourDrive"] = sv.YourDrive ?? "";
+                if (sv.Result == StorageResult.NotApplicable)
+                {
+                    f.State = UpdateState.NotApplicable;
+                    f.Reason = sv.Reason;
+                    return f;
+                }
+                if (sv.Result == StorageResult.Installed || sv.Result == StorageResult.Available)
+                {
+                    storageDecided = true;
+                    heuristic = true; // drive firmware is never preselected
+                    f.State = sv.Result == StorageResult.Installed ? UpdateState.UpToDate : UpdateState.Available;
+                    f.Reason = sv.Reason;
+                    if (sv.Drive != null) f.InstalledVersion = sv.Drive.FirmwareRevision;
+                }
+            }
+            if (!storageDecided && !string.IsNullOrEmpty(detXml)) det = LenovoRules.Evaluate(detXml, device, probe, ext);
+            RuleResult marker = storageDecided ? null : PatcherMarker(u, device, probe, detXml, depXml, ext);
+            if (marker != null) { det = marker; heuristic = marker.Value == RuleValue.False; }
+
+            if (storageDecided) { }
+            else if (det != null && det.Value == RuleValue.True)
             {
                 f.State = UpdateState.UpToDate;
                 f.Reason = "Lenovo's check says it is installed. " + det.Explanation;
@@ -611,7 +688,7 @@ namespace PatchVice
             }
 
             // Drivers for hardware this PC does not have are not for it.
-            if ((f.State == UpdateState.Available || f.State == UpdateState.Unknown) && (f.MatchedDriver == null || f.MatchRank < 2) && u.HardwareIds.Count > 0
+            if (!storageDecided && (f.State == UpdateState.Available || f.State == UpdateState.Unknown) && (f.MatchedDriver == null || f.MatchRank < 2) && u.HardwareIds.Count > 0
                 && (u.Kind == UpdateKind.Driver || u.Kind == UpdateKind.Firmware || u.Kind == UpdateKind.Dock)
                 && device.Drivers != null && device.Drivers.Count > 0)
             {
@@ -620,11 +697,14 @@ namespace PatchVice
                 return f;
             }
 
-            if (f.State == UpdateState.Available && f.MatchedDriver != null && !string.IsNullOrEmpty(f.InstalledVersion) && u.Kind != UpdateKind.Bios)
+            if (storageDecided) { }
+            else if (f.State == UpdateState.Available && f.MatchedDriver != null && !string.IsNullOrEmpty(f.InstalledVersion) && u.Kind != UpdateKind.Bios)
                 f.Reason = "Installed " + f.InstalledVersion + ". This is " + VersionText(u) + When(u.ReleaseDate) + ". " + (det != null ? det.Explanation : "");
             else if (f.State == UpdateState.Available && string.IsNullOrEmpty(VersionText(u)) == false && u.Kind != UpdateKind.Bios)
                 f.Reason = "Version " + VersionText(u) + When(u.ReleaseDate) + " is not installed. " + (det != null ? det.Explanation : "");
             f.Reason = f.Reason.Trim();
+            // 1.4 D: always show the drive of this PC for an SSD firmware package.
+            if (sv != null && !string.IsNullOrEmpty(sv.YourDrive) && f.Reason.IndexOf(sv.YourDrive, StringComparison.Ordinal) < 0) f.Reason += " " + sv.YourDrive;
             if (note != null && f.State != UpdateState.NotApplicable) f.Reason += " Not all of Lenovo's checks could be run here: " + note;
 
             bool hasHash = !string.IsNullOrEmpty(u.Sha256) || !string.IsNullOrEmpty(u.Md5);

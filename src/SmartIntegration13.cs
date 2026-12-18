@@ -18,6 +18,9 @@ namespace PatchVice
         // BIOS settings that differ and can be written (the plan of BiosSettingsService), and whether the policy enforces them.
         public int BiosChanges;
         public bool BiosEnforce;
+        // 1.4 (A): the PC needs a newer BIOS before the 2023 Secure Boot certificates can be added; an Available BIOS then counts as a
+        // security fix (reason "Secure Boot certificates") under the same policy SecurityFixesSkipWait.
+        public bool SecureBootNeedsBios;
     }
 
     // The planner with the 1.3 facts. The real planner implements it; a fake planner of a test need not.
@@ -108,13 +111,22 @@ namespace PatchVice
         // True when this update may skip (part of) its ring wait because of a security fix.
         public static bool Skips(SmartSecurity sec, CatalogUpdate u)
         {
-            if (sec == null || !sec.SkipWait || sec.Map == null || u == null) return false;
+            if (sec == null || !sec.SkipWait || u == null) return false;
+            if (SecureBootBios(sec, u)) return true; // 1.4 (A)
+            if (sec.Map == null) return false;
             return AdvisoryRules.MeetsSkipWait(sec.Map.For(u), sec.Cvss);
+        }
+
+        // 1.4 (A): a BIOS update for a PC whose Secure Boot certificates wait for it.
+        public static bool SecureBootBios(SmartSecurity sec, CatalogUpdate u)
+        {
+            return sec != null && sec.SecureBootNeedsBios && u != null && u.Kind == UpdateKind.Bios;
         }
 
         // "Security fix (CVE-2026-1234, known exploited)" or "Security fix (CVE-2026-1234, CVSS 9.8)": the advisory that decides.
         public static string Label(SmartSecurity sec, CatalogUpdate u)
         {
+            if (SecureBootBios(sec, u)) return Marker + "Secure Boot certificates)"; // 1.4 (A)
             if (sec == null || sec.Map == null || u == null) return Marker + "security advisory)";
             List<Advisory> l = new List<Advisory>(sec.Map.For(u));
             AdvisoryRules.Sort(l);

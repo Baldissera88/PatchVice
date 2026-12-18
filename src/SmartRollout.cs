@@ -121,6 +121,8 @@ exit $code
 # PV1|ring=Early|sched=Weekly|on=1|waiting=3|installed=2|held=1|restart=1|deadline=2026-12-18T17:00|health=0|run=2026-12-16T13:12|err=|sum=text
 # When other update tools are found on the PC, |conflicts=WindowsUpdateDrivers,DellCommandUpdate comes before |sum=.
 # |cves=<open high advisories> and |bios=<BIOS settings that differ from the policy> (1.3) follow |conflicts= and are left out when not known.
+# |hf=<failed updates> and |hi=<installed updates> (1.4, vendor:id keys of the last 14 days) follow the other fields and are left out when not known.
+# |sbc=upd, prog, bios, none, task, off, legacy, err or unk (1.4, the 2023 Secure Boot certificates) follows |bios= and is left out when not known.
 # |mode=Off, ReportOnly or On follows |on= (1.2 and later; ReportOnly installs nothing and never restarts the PC).
 # sched is the restart schedule: Daily, Weekly or Monthly (the Schedule value, else the policy RestartSchedule, else Weekly).
 # Exit 0: no restart pending and no health problem. Exit 1: a restart is pending or a device has a problem.
@@ -237,6 +239,34 @@ $cves = Get-Known $key 'Cves'
 if ($null -ne $cves) { $head += '|cves=' + $cves }
 $bios = Get-Known $key 'BiosDiffering'
 if ($null -ne $bios) { $head += '|bios=' + $bios }
+# 1.4 (A): the state of the 2023 Secure Boot certificates, as the agent saw it (one of nine codes).
+$sbc = Get-Text $key 'SecureBootCert' 8
+if ($sbc -in @('upd', 'prog', 'bios', 'none', 'task', 'off', 'legacy', 'err', 'unk')) { $head += '|sbc=' + $sbc }
+# 1.4 (B, fleet hold): the updates that failed (hf) and that were installed (hi) in the last 14 days, as vendor:id, newest first.
+# Whole entries only, at most 8 each, and they leave room (60 characters) for the other fields and the summary.
+function Get-KeyList($Key, [string]$Name, [int]$Room) {
+    $v = $null
+    try { $v = $Key.GetValue($Name) } catch { }
+    if ($null -eq $v) { return $null }
+    $out = New-Object System.Collections.Generic.List[string]
+    $len = 0
+    foreach ($p in ([string]$v).Split(',')) {
+        $k = $p.Trim().ToLowerInvariant()
+        if ($k.Length -eq 0 -or $k.Length -gt 80 -or $k -notmatch '^[a-z0-9._-]+:[a-z0-9._-]+$') { continue }
+        if ($out.Contains($k) -or $out.Count -ge 8) { continue }
+        $add = $k.Length
+        if ($out.Count -gt 0) { $add++ }
+        if ($len + $add -gt $Room) { break }
+        $out.Add($k)
+        $len += $add
+    }
+    return ($out -join ',')
+}
+$room = $MaxLine - $head.Length - 60 - 14
+$hf = Get-KeyList $key 'FailedKeys' $room
+if ($null -ne $hf) { $head += '|hf=' + $hf; $room -= $hf.Length }
+$hi = Get-KeyList $key 'InstalledKeys' $room
+if ($null -ne $hi) { $head += '|hi=' + $hi }
 $head += '|sum='
 ";
             s += @"$sum = Get-Text $key 'Summary' $MaxLine

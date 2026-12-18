@@ -177,6 +177,9 @@ namespace PatchVice.Tests
             public Func<DeviceInfo, Action<string>, string> BiosEnforce;
             public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
             public Func<string, bool> BiosMayAsk;
+            // 1.4 (A): Secure Boot certificates
+            public Func<DeviceInfo, SmartSecureBootInfo> SecureBootInfo;
+            public Func<DeviceInfo, Action<string>, string> SecureBootStart;
 
             public Rig()
             {
@@ -212,6 +215,8 @@ namespace PatchVice.Tests
                 d.SecuritySkipWaitCvss = delegate { return Cvss; };
                 d.BiosInfo = BiosInfo;
                 d.BiosEnforce = BiosEnforce;
+                d.SecureBootInfo = SecureBootInfo;
+                d.SecureBootStart = SecureBootStart;
                 d.AutoRollback = AutoRollback;
                 d.BiosMayAskRestart = BiosMayAsk;
                 if (PlannerWindow) d.InWindow = delegate (DateTime t, SmartSettings s, SmartState st) { return SmartPlanner.InWindow(t, s, st); };
@@ -1811,6 +1816,110 @@ namespace PatchVice.Tests
             bool said = false;
             foreach (string l in r.Log) if (l.Contains("access denied")) said = true;
             T.Check(said, "the failure is logged");
+        }
+
+        // ---------- 1.4 (A): Secure Boot certificates ----------
+
+        public static void TestSecureBootStartComesAfterBiosSettingsAndBeforeTheRestart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            List<string> order = new List<string>();
+            r.BiosEnforce = delegate (DeviceInfo d, Action<string> say) { order.Add("bios"); return null; };
+            r.SecureBootStart = delegate (DeviceInfo d, Action<string> say) { order.Add("sbc"); return "Secure Boot certificates: update started."; };
+            r.System.OnRestart = delegate { order.Add("restart"); };
+            r.Run();
+            T.Equal("bios,sbc,restart", string.Join(",", order.ToArray()), "settings, then the certificates, then the restart");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("Secure Boot certificates: update started.")) said = true;
+            T.Check(said, "logged");
+        }
+
+        public static void TestSecureBootStartFailureNeverBlocksTheRestart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Wednesday;
+            r.Settings.RestartWindowStartMinutes = 17 * 60;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            r.SecureBootStart = delegate (DeviceInfo d, Action<string> say) { throw new InvalidOperationException("no access"); };
+            r.Run();
+            T.Equal(1, r.System.Restarts.Count, "the restart still starts");
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("no access")) said = true;
+            T.Check(said, "the failure is logged");
+        }
+
+        public static void TestNoRestartMeansNoSecureBootStart()
+        {
+            Rig r = PendingRig(Now.AddHours(30));
+            r.Signals.S.UserSignedIn = false;
+            r.Settings.RestartDay = DayOfWeek.Friday;
+            r.Planner.F = delegate (List<UpdateFinding> l, SmartState st) { return new SmartPlan(); };
+            int calls = 0;
+            r.SecureBootStart = delegate (DeviceInfo d, Action<string> say) { calls++; return null; };
+            r.Run();
+            T.Equal(0, r.System.Restarts.Count, "no restart outside the window");
+            T.Equal(0, calls, "nothing started without a restart");
+            r = new Rig();
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.Add("A", UpdateKind.Driver, false);
+            calls = 0;
+            r.SecureBootStart = delegate (DeviceInfo d, Action<string> say) { calls++; return null; };
+            r.Run();
+            T.Equal(0, calls, "not at install time");
+        }
+
+        public static void TestSecureBootCodeReachesTheRegistryAndStatus()
+        {
+            Rig r = new Rig();
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.SecureBootInfo = delegate (DeviceInfo d) { SmartSecureBootInfo i = new SmartSecureBootInfo(); i.Status = SecureBootCertStatus.NeedsBios; i.Code = "bios"; i.NeedsBios = true; return i; };
+            r.Run();
+            T.Equal("bios", r.Registry.Values["SecureBootCert"], "registry value for the remediation");
+            r = new Rig();
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.Run();
+            T.Equal("", r.Registry.Values["SecureBootCert"], "no hook: empty");
+            r = new Rig();
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            r.SecureBootInfo = delegate (DeviceInfo d) { throw new InvalidOperationException("boom"); };
+            T.Check(r.Run() >= 0 && (string)r.Registry.Values["SecureBootCert"] == "", "a failing read never fails the run");
+        }
+
+        public static void TestSecureBootNeedsBiosSkipsTheBiosWait()
+        {
+            Rig r = new Rig();
+            r.RealPlanner = true;
+            r.SkipWait = true;
+            r.Settings.Ring = Ring.Broad;
+            r.Settings.Kinds = SmartSettingsReader.ParseKinds("driver,firmware,bios,software,dock,other");
+            r.Settings.WaitDays[UpdateKind.Bios] = 30;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            UpdateFinding f = r.Add("B1", UpdateKind.Bios, true);
+            f.Update.ReleaseDate = Now.Date.AddDays(-20);
+            r.SecureBootInfo = delegate (DeviceInfo d) { SmartSecureBootInfo i = new SmartSecureBootInfo(); i.Status = SecureBootCertStatus.NeedsBios; i.Code = "bios"; i.NeedsBios = true; return i; };
+            r.Run();
+            bool said = false;
+            foreach (string l in r.Log) if (l.Contains("Secure Boot certificates")) said = true;
+            T.Check(said, "the reason is logged for the BIOS that goes in now: " + string.Join(" | ", r.Log.ToArray()));
+            r = new Rig();
+            r.RealPlanner = true;
+            r.SkipWait = false;
+            r.Settings.Ring = Ring.Broad;
+            r.Settings.Kinds = SmartSettingsReader.ParseKinds("driver,firmware,bios,software,dock,other");
+            r.Settings.WaitDays[UpdateKind.Bios] = 30;
+            r.Signals.S.LastBoot = Now.AddDays(-2);
+            f = r.Add("B1", UpdateKind.Bios, true);
+            f.Update.ReleaseDate = Now.Date.AddDays(-20);
+            r.SecureBootInfo = delegate (DeviceInfo d) { SmartSecureBootInfo i = new SmartSecureBootInfo(); i.Status = SecureBootCertStatus.NeedsBios; i.Code = "bios"; i.NeedsBios = true; return i; };
+            r.Run();
+            said = false;
+            foreach (string l in r.Log) if (l.Contains("Secure Boot certificates")) said = true;
+            T.Check(!said, "policy off: no skipping");
         }
 
         public static void TestNoRestartMeansNoBiosWrite()

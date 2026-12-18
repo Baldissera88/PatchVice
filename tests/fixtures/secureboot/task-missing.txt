@@ -1,0 +1,7 @@
+# the task was removed by a clean-up script
+uefi=1
+secureboot=1
+AvailableUpdates=0x0
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=missing

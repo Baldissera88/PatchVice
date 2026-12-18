@@ -1,0 +1,9 @@
+# AvailableUpdates was set to 0x5944 (by Intune), the task has not run yet
+uefi=1
+secureboot=1
+AvailableUpdates=0x5944
+AvailableUpdatesPolicy=0x5944
+Servicing.UEFICA2023Status=InProgress
+Servicing.WindowsUEFICA2023Capable=0
+task=enabled
+event=1801@2026-12-01T09:00:00

@@ -1,0 +1,8 @@
+# nothing is set, Windows has not begun
+uefi=1
+secureboot=1
+AvailableUpdates=0x0
+Servicing.UEFICA2023Status=NotStarted
+Servicing.WindowsUEFICA2023Capable=0
+task=enabled
+event=1801@2026-12-01T09:00:00

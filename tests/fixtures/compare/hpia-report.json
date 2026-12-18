@@ -1,0 +1,62 @@
+{
+  "HPIA": {
+    "Version": "5.2.1",
+    "Recommendations": [
+      {
+        "TargetComponent": "BIOS",
+        "TargetVersion": "01.15.00",
+        "ReferenceVersion": "01.12.00",
+        "Recommendation": "Update",
+        "SoftPaq": {
+          "Id": "sp153612",
+          "Name": "HP Elite Mobile Workstation System BIOS",
+          "Version": "01.15.00 Rev.A",
+          "Category": "BIOS",
+          "Importance": "Recommended",
+          "ReleaseDate": "2026-02-10"
+        }
+      },
+      {
+        "TargetComponent": "Driver",
+        "TargetVersion": "31.0.101.5186",
+        "ReferenceVersion": "31.0.101.4502",
+        "Recommendation": "Update",
+        "SoftPaq": {
+          "Id": "sp151047",
+          "Name": "Intel Graphics Driver",
+          "Version": "31.0.101.5186",
+          "Category": "Driver - Graphics",
+          "Importance": "Critical",
+          "ReleaseDate": "2026-01-22"
+        }
+      },
+      {
+        "TargetComponent": "Driver",
+        "TargetVersion": "23.60.0.5",
+        "ReferenceVersion": "23.40.0.4",
+        "Recommendation": "Update",
+        "SoftPaq": {
+          "Id": "SP150988",
+          "Name": "Intel Wi-Fi 6E AX211 Driver",
+          "Version": "23.60.0.5",
+          "Category": "Driver - Network",
+          "Importance": "Recommended",
+          "ReleaseDate": "2026-01-15"
+        }
+      },
+      {
+        "TargetComponent": "Software",
+        "TargetVersion": "9.4.1",
+        "ReferenceVersion": "9.2.0",
+        "Recommendation": "Update",
+        "SoftPaq": { "Id": "sp149002", "Name": "HP Hotkey Support", "Version": "9.4.1", "Category": "Software - Solutions", "Importance": "Optional", "ReleaseDate": "2025-12-01" }
+      },
+      {
+        "TargetComponent": "Driver",
+        "TargetVersion": "1.0",
+        "Recommendation": "No recommendation",
+        "SoftPaq": { "Id": "sp100001", "Name": "Already fine", "Version": "1.0" }
+      }
+    ]
+  }
+}

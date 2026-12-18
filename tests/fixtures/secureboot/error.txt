@@ -1,0 +1,10 @@
+# Windows reports an error (access denied) without a firmware event
+uefi=1
+secureboot=1
+AvailableUpdates=0x5944
+Servicing.UEFICA2023Status=InProgress
+Servicing.WindowsUEFICA2023Capable=0
+Servicing.UEFICA2023Error=0x80070005
+Servicing.UEFICA2023ErrorEvent=1801
+task=enabled
+event=1801@2026-12-10T03:14:00

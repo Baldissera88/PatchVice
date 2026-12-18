@@ -63,6 +63,8 @@ namespace PatchVice
             int? cves = SmartSecurityStatus.Cves(s), bios = SmartSecurityStatus.Bios(s);
             d["Cves"] = cves.HasValue ? cves.Value : -1;
             d["BiosDiffering"] = bios.HasValue ? bios.Value : -1;
+            d["SecureBootCert"] = SecureBootStatus.Code(s) ?? ""; // 1.4 (A): the code for sbc=, empty when not known
+            FleetHoldStatus.Fill(d, st, now);
             d["ForceHeld"] = Cut(s.ForceHeldBecause ?? "", 300);
             d["BlockedVendorRestarts"] = s.BlockedVendorRestarts;
             d["LastError"] = Cut(s.LastError ?? "", 500);

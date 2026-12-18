@@ -38,6 +38,8 @@ namespace PatchVice
                 "Find the BIOS, driver, firmware and software updates for this PC and install them.", "scan bios firmware install dell hp lenovo"),
             new PageInfo(PageIds.Smart, "Smart updates", PageGroups.Updates, "SmartPage", Glyph.Reload, null, null,
                 "Drivers and BIOS kept current by themselves, with one restart window. What waits, and why.", "smart auto automatic schedule restart window ring health hold rollout"),
+            new PageInfo(PageIds.Compare, "Compare", PageGroups.Updates, "ComparePage", Glyph.Merge, null, null,
+                "PatchVice against Dell Command Update, HP Image Assistant and Lenovo tools: what each finds, and how to switch to PatchVice.", "compare vendor dell command update hp image assistant lenovo thin installer vantage system update switch replace"),
             new PageInfo(PageIds.Drivers, "Drivers", PageGroups.Updates, "DriversPage", Glyph.Rows, "Alt+3", null,
                 "The drivers installed on this PC, and which ones the vendor has a newer version of.", "inventory hardware pnp version date"),
             new PageInfo(PageIds.BiosSettings, "BIOS settings", PageGroups.Updates, "BiosSettingsPage", Glyph.Shield, null, null,

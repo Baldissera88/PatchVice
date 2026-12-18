@@ -1,0 +1,4 @@
+# Windows started in legacy BIOS mode: there is no State key
+uefi=0
+Servicing.UEFICA2023Status=NotStarted
+task=enabled
