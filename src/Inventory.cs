@@ -59,7 +59,7 @@ namespace PatchVice
                 d.BitLockerProtectionOn = BitLocker.ReadSystemDrive(out w);
                 if (w != null) d.Warnings.Add(w);
             });
-            Part(d, log, "pending restart", delegate { d.RebootPending = ReadRebootPending(bootStamp); });
+            Part(d, log, "pending restart", delegate { string why; d.RebootPending = ReadRebootPending(bootStamp, out why); d.RebootPendingReason = why; });
             log("Reading drivers...");
             Part(d, log, "drivers", delegate { ReadDrivers(d); });
             log("Reading installed software...");
@@ -292,18 +292,26 @@ namespace PatchVice
         // CBS, Windows Update, pending file renames, and the marker of our own installer.
         public static bool? ReadRebootPending(string currentBoot)
         {
+            string reason;
+            return ReadRebootPending(currentBoot, out reason);
+        }
+
+        // reason: what asks for the restart, in words for the Home page ("Windows servicing", "Windows Update"...), or null.
+        public static bool? ReadRebootPending(string currentBoot, out string reason)
+        {
+            List<string> why = new List<string>();
             bool any = false;
             bool read = false;
             using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             {
                 try
                 {
-                    using (RegistryKey k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")) { read = true; if (k != null) any = true; }
+                    using (RegistryKey k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")) { read = true; if (k != null) { any = true; why.Add(InventoryRules.ReasonServicing); } }
                 }
                 catch (Exception) { }
                 try
                 {
-                    using (RegistryKey k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")) { read = true; if (k != null) any = true; }
+                    using (RegistryKey k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")) { read = true; if (k != null) { any = true; why.Add(InventoryRules.ReasonWindowsUpdate); } }
                 }
                 catch (Exception) { }
                 try
@@ -314,7 +322,7 @@ namespace PatchVice
                         {
                             read = true;
                             string[] v = k.GetValue("PendingFileRenameOperations") as string[];
-                            if (InventoryRules.HasPendingRenames(v)) any = true;
+                            if (InventoryRules.HasPendingRenames(v)) { any = true; why.Add(InventoryRules.ReasonRenames); }
                         }
                     }
                 }
@@ -327,12 +335,13 @@ namespace PatchVice
                         if (k != null)
                         {
                             object b = k.GetValue("Boot");
-                            if (InventoryRules.MarkerStillPending(b == null ? null : b.ToString(), currentBoot)) any = true;
+                            if (InventoryRules.MarkerStillPending(b == null ? null : b.ToString(), currentBoot)) { any = true; why.Add(InventoryRules.ReasonPatchVice); }
                         }
                     }
                 }
                 catch (Exception) { }
             }
+            reason = why.Count == 0 ? null : string.Join(", ", why.ToArray());
             if (!read) return null;
             return any;
         }

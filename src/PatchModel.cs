@@ -129,6 +129,8 @@ namespace PatchVice
         // e.g. "en-US".
         public string OsLanguage;
         public bool? RebootPending;
+        // What asks for the restart (see InventoryRules.Reason*), or null.
+        public string RebootPendingReason;
         public bool? HasBattery;
         public bool? BiosPasswordSet;
         // When Windows started; null when not known.

@@ -72,6 +72,7 @@ namespace PatchVice.Tests
 
         public static void TestRebootRules()
         {
+            T.Check(InventoryRules.ReasonServicing.Length > 0 && InventoryRules.ReasonWindowsUpdate.Length > 0 && InventoryRules.ReasonRenames.Length > 0 && InventoryRules.ReasonPatchVice.Length > 0, "restart reasons have words");
             T.Check(!InventoryRules.HasPendingRenames(null), "null renames");
             T.Check(!InventoryRules.HasPendingRenames(new string[] { "", "" }), "empty renames");
             T.Check(InventoryRules.HasPendingRenames(new string[] { "\\??\\C:\\a.tmp", "" }), "renames");

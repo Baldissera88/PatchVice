@@ -12,6 +12,12 @@ namespace PatchVice
         // HKLM\SOFTWARE\PatchVice\RebootPending, written by the installer after a package that needs a restart.
         public const string RebootMarkerKey = @"SOFTWARE\PatchVice\RebootPending";
 
+        // What asks for a restart, for the text on Home.
+        public const string ReasonServicing = "Windows servicing";
+        public const string ReasonWindowsUpdate = "Windows Update";
+        public const string ReasonRenames = "files an installer left to replace at the next start";
+        public const string ReasonPatchVice = "an install by PatchVice";
+
         static readonly string[] Placeholders =
         {
             "to be filled by o.e.m.", "to be filled by oem", "default string", "none", "not available", "not specified",

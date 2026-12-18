@@ -187,34 +187,70 @@ namespace PatchVice
         }
     }
 
-    // The card on Home: the version in use, how it was installed, when it last checked, and what the check found.
-    public sealed class VersionCard : FluentControl, IMeasured
+    // The chip by the title of Home: the version in use, green when up to date, blue when an update is ready, amber when the check failed.
+    public static class VersionChip
+    {
+        public static string Text(VersionStatus s)
+        {
+            return s == null || string.IsNullOrEmpty(s.Installed) ? "" : s.Installed;
+        }
+
+        public static int Tone(VersionStatus s)
+        {
+            if (s == null) return Chips.Neutral;
+            switch (s.Kind)
+            {
+                case VersionKind.UpToDate: return Chips.Good;
+                case VersionKind.Available: return Chips.Accent;
+                case VersionKind.RestartNeeded: return Chips.Accent;
+                case VersionKind.CouldNotCheck: return Chips.Warn;
+                case VersionKind.Uninstalled: return Chips.Warn;
+                default: return Chips.Neutral;
+            }
+        }
+
+        // The words a screen reader hears for the chip.
+        public static string Spoken(VersionStatus s)
+        {
+            return s == null ? "" : s.Title + ". " + s.StatusText + ".";
+        }
+    }
+
+    // The slim bar of Home, shown only when an update is ready (or a restart to use one): "PatchVice 1.5.0 is ready", What's new and Update.
+    public sealed class VersionBar : FluentControl, IMeasured
     {
         VersionStatus st = new VersionStatus();
-        readonly FlatButton button;
+        readonly FlatButton whatsNew, main;
         readonly EventHandler changed;
 
-        public VersionCard()
+        public VersionBar()
         {
             TabStop = false;
             SetStyle(ControlStyles.Selectable, false);
             AccessibleRole = AccessibleRole.StaticText;
-            button = new FlatButton("Update", Glyph.None);
-            button.Compact = true;
-            button.Click += delegate { Pressed(); };
-            Controls.Add(button);
+            whatsNew = new FlatButton("What's new", Glyph.None);
+            whatsNew.Outline = true;
+            whatsNew.Compact = true;
+            whatsNew.AutoWidth();
+            whatsNew.Click += delegate { OpenNotes(); };
+            main = new FlatButton("Update", Glyph.None);
+            main.Primary = true;
+            main.Compact = true;
+            main.Click += delegate { Pressed(); };
+            Controls.Add(whatsNew);
+            Controls.Add(main);
             changed = delegate
             {
                 try
                 {
                     if (IsDisposed) return;
+                    // A hidden control has no handle yet, so the bar cannot wait for one before it shows itself.
                     if (IsHandleCreated && InvokeRequired) BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) Reload(); });
-                    else if (IsHandleCreated) Reload();
+                    else Reload();
                 }
                 catch (InvalidOperationException) { }
             };
             VersionGlue.Changed += changed;
-            VisibleChanged += delegate { if (Visible && IsHandleCreated) Reload(); };
             HandleCreated += delegate { Reload(); };
             Reload();
         }
@@ -226,10 +262,24 @@ namespace PatchVice
         }
 
         public VersionStatus Status { get { return st; } }
+        public FlatButton Button { get { return main; } }
+        public FlatButton WhatsNewButton { get { return whatsNew; } }
 
-        public FlatButton Button { get { return button; } }
+        // True when the bar has something to say.
+        public static bool Wanted(VersionStatus s)
+        {
+            return s != null && (s.Kind == VersionKind.Available || s.Kind == VersionKind.RestartNeeded);
+        }
 
-        // Reads the facts again. Runs on the window's thread.
+        public string Message
+        {
+            get
+            {
+                if (st.Kind == VersionKind.RestartNeeded) return st.StatusText;
+                return st.AppName + " " + st.Latest + " is ready";
+            }
+        }
+
         public void Reload()
         {
             Show(VersionGlue.Current());
@@ -238,116 +288,91 @@ namespace PatchVice
         public void Show(VersionStatus s)
         {
             st = s ?? new VersionStatus();
-            AccessibleName = st.Spoken(DateTime.Now);
-            string bt = st.ButtonText;
-            button.Visible = bt != null;
-            if (bt != null)
+            bool want = Wanted(st);
+            if (want)
             {
-                button.Text = bt;
-                button.Primary = st.Kind == VersionKind.Available || st.Kind == VersionKind.RestartNeeded;
-                button.Outline = !button.Primary;
-                button.Glyph = st.Kind == VersionKind.Available ? Glyph.Download : Glyph.Reload;
-                button.AccessibleName = st.Kind == VersionKind.Available ? "Update " + st.AppName + " to " + st.Latest
-                    : st.Kind == VersionKind.RestartNeeded ? "Restart " + st.AppName + " to use " + st.RestartTo
-                    : st.Kind == VersionKind.CouldNotCheck ? "Try again to check for updates" : "Check for updates now";
-                button.AutoWidth();
+                AccessibleName = Message;
+                main.Text = st.ButtonText ?? "Update";
+                main.Glyph = st.Kind == VersionKind.Available && st.CanUpdate ? Glyph.Download : Glyph.Reload;
+                main.AccessibleName = st.Kind == VersionKind.Available ? "Update " + st.AppName + " to " + st.Latest
+                    : "Restart " + st.AppName + " to use " + st.RestartTo;
+                main.AutoWidth();
+                // The release page is the same place What's new goes to, so a second button for it adds nothing.
+                whatsNew.Visible = st.Kind == VersionKind.Available && st.CanUpdate;
+                whatsNew.AccessibleName = "What is new in " + st.AppName + " " + st.Latest;
             }
+            Visible = want;
             Invalidate();
             if (Parent != null) Parent.PerformLayout();
             PerformLayout();
-            PcColumnPlace();
-        }
-
-        void PcColumnPlace()
-        {
             PcColumn c = Parent as PcColumn;
             if (c != null) c.Place();
+        }
+
+        void OpenNotes()
+        {
+            if (VersionGlue.Demo != null) return;
+            string url = Updates.ReleasesUrl + "/latest";
+            try { UpdateInfo r = VersionGlue.Remembered(); if (r != null && !string.IsNullOrEmpty(r.Url)) url = r.Url; } catch (Exception) { }
+            Safe.Run(delegate { System.Diagnostics.Process.Start(url); });
         }
 
         void Pressed()
         {
             if (VersionGlue.Demo != null) return;
-            Action go = st.Kind == VersionKind.RestartNeeded ? VersionGlue.RestartNow : st.Kind == VersionKind.Available ? VersionGlue.UpdateNow : VersionGlue.CheckNow;
+            Action go = st.Kind == VersionKind.RestartNeeded ? VersionGlue.RestartNow : VersionGlue.UpdateNow;
             if (go != null) Safe.Run(delegate { go(); });
         }
 
         public override void ApplyTheme(Theme t)
         {
             base.ApplyTheme(t);
-            button.ApplyTheme(t);
+            whatsNew.ApplyTheme(t);
+            main.ApplyTheme(t);
         }
 
         bool Below(int width)
         {
-            return button.Visible && width < Dpi.S(620);
+            return width < Dpi.S(620);
         }
 
-        int StatusWidth(int width)
+        int ButtonsWidth()
         {
-            int w = width - Dpi.S(40) - Dpi.S(36);
-            if (button.Visible && !Below(width)) w -= button.Width + Dpi.S(16);
-            return Math.Max(Dpi.S(160), w);
+            int w = main.Width;
+            if (whatsNew.Visible) w += whatsNew.Width + Dpi.S(8);
+            return w;
         }
 
-        int HeadH
+        int TextWidth(int width)
         {
-            get { return Math.Max(Dpi.S(48), Fonts.Title.Height + Dpi.S(4) + Fonts.Ui.Height * 2 + (st.CopyText.Length > 0 ? Fonts.Small.Height : 0) + Dpi.S(4)); }
-        }
-
-        int NotesH(int width)
-        {
-            return st.Notes.Length == 0 ? 0 : Dpi.S(6) + Draw.WrapHeight(st.Notes, Fonts.Small, StatusWidth(width));
-        }
-
-        int StatusH(int width)
-        {
-            return Math.Max(Fonts.UiSemibold.Height, Draw.WrapHeight(st.StatusText, Fonts.UiSemibold, StatusWidth(width)));
+            int w = width - Dpi.S(54) - Dpi.S(16);
+            if (!Below(width)) w -= ButtonsWidth() + Dpi.S(12);
+            return Math.Max(Dpi.S(120), w);
         }
 
         public int Measure(int width)
         {
-            int h = Dpi.S(16) + HeadH + Dpi.S(14) + StatusH(width) + NotesH(width);
-            if (button.Visible)
-            {
-                if (Below(width)) h += Dpi.S(10) + button.Height;
-                else h = Math.Max(h, Dpi.S(16) + HeadH + Dpi.S(14) + button.Height);
-            }
-            return h + Dpi.S(14);
+            if (!Wanted(st)) return 0;
+            int h = Dpi.S(14) + Math.Max(Fonts.UiSemibold.Height, Draw.WrapHeight(Message, Fonts.UiSemibold, TextWidth(width))) + Dpi.S(14);
+            if (Below(width)) h += main.Height + Dpi.S(8);
+            return Math.Max(Dpi.S(46), h);
         }
 
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            if (!button.Visible) return;
-            int top = Dpi.S(16) + HeadH + Dpi.S(14);
-            if (Below(Width)) button.Location = new Point(Dpi.S(76), Height - button.Height - Dpi.S(14));
-            else button.Location = new Point(Width - Dpi.S(20) - button.Width, top - Dpi.S(2));
-        }
-
-        Color ToneColor()
-        {
-            switch (st.Kind)
+            if (Below(Width))
             {
-                case VersionKind.UpToDate: return theme.OkFg;
-                case VersionKind.Available: return theme.Accent;
-                case VersionKind.RestartNeeded: return theme.Accent;
-                case VersionKind.Uninstalled: return theme.WarnFg;
-                case VersionKind.CouldNotCheck: return theme.WarnFg;
-                default: return theme.Text2;
+                int x = Dpi.S(54);
+                int y = Height - main.Height - Dpi.S(10);
+                if (whatsNew.Visible) { whatsNew.Location = new Point(x, y); x += whatsNew.Width + Dpi.S(8); }
+                main.Location = new Point(x, y);
             }
-        }
-
-        Glyph ToneGlyph()
-        {
-            switch (st.Kind)
+            else
             {
-                case VersionKind.UpToDate: return Glyph.Check;
-                case VersionKind.Available: return Glyph.Download;
-                case VersionKind.RestartNeeded: return Glyph.Reload;
-                case VersionKind.Uninstalled: return Glyph.Warning;
-                case VersionKind.CouldNotCheck: return Glyph.Warning;
-                case VersionKind.OffByPolicy: return Glyph.Shield;
-                default: return Glyph.Info;
+                int x = Width - Dpi.S(12) - main.Width;
+                main.Location = new Point(x, (Height - main.Height) / 2);
+                if (whatsNew.Visible) whatsNew.Location = new Point(x - Dpi.S(8) - whatsNew.Width, (Height - whatsNew.Height) / 2);
             }
         }
 
@@ -355,40 +380,15 @@ namespace PatchVice
         {
             Graphics g = e.Graphics;
             g.Clear(Surface);
-            Draw.Card(g, ClientRectangle, theme);
-            int x = Dpi.S(20), y = Dpi.S(16), m = Dpi.S(48);
-            Draw.Fill(g, new RectangleF(x, y, m, m), Dpi.F(9), theme.AccentSoft);
-            Draw.Icon(g, Glyph.Package, new RectangleF(x + Dpi.S(12), y + Dpi.S(12), Dpi.S(24), Dpi.S(24)), theme.Accent);
-            int tx = x + m + Dpi.S(16);
-            int tw = Math.Max(Dpi.S(100), Width - tx - Dpi.S(20));
-            Draw.Text(g, st.Title, Fonts.Title, new Rectangle(tx, y - Dpi.S(2), tw, Fonts.Title.Height + 4), theme.Text, Draw.Line);
-            int ly = y + Fonts.Title.Height + Dpi.S(2);
-            Draw.Text(g, st.InstallText, Fonts.Ui, new Rectangle(tx, ly, tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
-            ly += Fonts.Ui.Height;
-            if (st.CopyText.Length > 0)
-            {
-                Draw.Text(g, st.CopyText, Fonts.Small, new Rectangle(tx, ly, tw, Fonts.Small.Height + 2), theme.Text3, Draw.Line);
-                ly += Fonts.Small.Height;
-            }
-            if (st.Kind != VersionKind.OffByPolicy && st.Kind != VersionKind.RestartNeeded && st.Kind != VersionKind.Uninstalled)
-                Draw.Text(g, st.LastCheckedText(DateTime.Now), Fonts.Ui, new Rectangle(tx, ly, tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
-            int top = y + HeadH + Dpi.S(14);
-            using (Pen p = new Pen(theme.Divider)) g.DrawLine(p, x, top - Dpi.S(8), Width - x, top - Dpi.S(8));
-            Color c = ToneColor();
-            Draw.Icon(g, ToneGlyph(), new RectangleF(x + Dpi.S(14), top - Dpi.S(1), Dpi.S(20), Dpi.S(20)), c);
-            int sx = tx;
-            int sw = StatusWidth(Width);
-            int sh = StatusH(Width);
-            Draw.Text(g, st.StatusText, Fonts.UiSemibold, new Rectangle(sx, top, sw, sh + 2), c == theme.Text2 ? theme.Text : c, Draw.Wrap);
-            if (st.Notes.Length > 0)
-            {
-                int ny = top + sh + Dpi.S(6);
-                Draw.Text(g, st.Notes, Fonts.Small, new Rectangle(sx, ny, sw, Draw.WrapHeight(st.Notes, Fonts.Small, sw) + 2), theme.Text2, Draw.Wrap);
-            }
+            Draw.Fill(g, new RectangleF(0, 0, Width, Height), Dpi.F(7), theme.AccentSoft);
+            Draw.Icon(g, st.Kind == VersionKind.RestartNeeded ? Glyph.Reload : Glyph.Download, new RectangleF(Dpi.S(18), Dpi.S(13), Dpi.S(20), Dpi.S(20)), theme.Accent);
+            int tw = TextWidth(Width);
+            int th = Math.Max(Fonts.UiSemibold.Height, Draw.WrapHeight(Message, Fonts.UiSemibold, tw));
+            Draw.Text(g, Message, Fonts.UiSemibold, new Rectangle(Dpi.S(54), Dpi.S(14), tw, th + 2), theme.Text, Draw.Wrap);
         }
     }
 
-    // A screenshot shows the version card in one of four made-up states. The card with an update waiting is the default.
+    // A screenshot shows the version chip and bar in one of four made-up states. The card with an update waiting is the default.
     public static class VersionShot
     {
         public static void Apply(string select)

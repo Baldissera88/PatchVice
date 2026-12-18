@@ -15,6 +15,8 @@ namespace PatchVice
         readonly ActionCard actions = new ActionCard("Quick actions");
         readonly RecentCard recent = new RecentCard();
         readonly FlatButton scan, refresh, install, view, ticket, save, logFolder, logVice;
+        readonly VersionBar versionBar = new VersionBar();
+        EventHandler versionChanged;
         bool started;
 
         public override string Id { get { return PageIds.Home; } }
@@ -64,6 +66,7 @@ namespace PatchVice
             notes.Toggled += delegate { col.Place(); };
             recent.MoreClicked += delegate { Go(PageIds.History, null); };
 
+            col.Add(versionBar);
             col.Add(readOnly);
             col.Add(admin);
             col.Add(restart);
@@ -71,12 +74,34 @@ namespace PatchVice
             col.Add(secureBoot);
             col.Add(status);
             col.Add(device);
-            col.Add(new VersionCard());
             col.Add(notes);
             col.Add(actions);
             col.Add(recent);
             Body.Controls.Add(col);
+            versionChanged = delegate
+            {
+                try
+                {
+                    if (IsDisposed) return;
+                    if (IsHandleCreated && InvokeRequired) BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) ShowVersionChip(); });
+                    else ShowVersionChip();
+                }
+                catch (InvalidOperationException) { }
+            };
+            VersionGlue.Changed += versionChanged;
             RefreshAll();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) VersionGlue.Changed -= versionChanged;
+            base.Dispose(disposing);
+        }
+
+        void ShowVersionChip()
+        {
+            VersionStatus v = VersionGlue.Current();
+            SetHeadChip(VersionChip.Text(v), VersionChip.Tone(v));
         }
 
         static Handoff Hand(string action)
@@ -89,6 +114,7 @@ namespace PatchVice
         public override void Activate(ShellContext ctx, string state)
         {
             base.Activate(ctx, state);
+            ShowVersionChip();
             PreloadDemo();
             if (!started)
             {
@@ -133,6 +159,8 @@ namespace PatchVice
             bool pending = d != null && (d.RebootPending == true) || ScanState.RestartNeeded;
             device.Set(d, ScanState.At, CatalogNote(r), pending);
             restart.Visible = pending;
+            string why = d != null ? d.RebootPendingReason : null;
+            restart.Message = "A restart is waiting on this PC" + (!string.IsNullOrEmpty(why) ? " (" + why + ")" : "") + ". Drivers and software still install; BIOS and firmware wait for the restart.";
             string toolLine = ToolsLine();
             tools.Message = toolLine;
             tools.Visible = toolLine.Length > 0;
@@ -230,6 +258,7 @@ namespace PatchVice
             PreloadDemo();
             RefreshAll();
             VersionShot.Apply(r != null ? r.Select : null);
+            ShowVersionChip();
             if (r != null && r.Select == "notes") notes.Open = true;
             if (r != null && r.Select == "scanning") ShotBusy(scan, "Scanning this PC", 40);
         }

@@ -273,17 +273,34 @@ namespace PatchVice.Tests
                 VersionKind[] kinds = { VersionKind.UpToDate, VersionKind.Available, VersionKind.CouldNotCheck, VersionKind.OffByPolicy };
                 for (int i = 0; i < states.Length; i++)
                 {
-                    VersionCard card = new VersionCard();
+                    VersionBar bar = new VersionBar();
                     VersionStatus s = VersionGlue.DemoState(states[i]);
-                    T.Equal(kinds[i], s.Kind, "card: demo " + states[i]);
+                    T.Equal(kinds[i], s.Kind, "bar: demo " + states[i]);
                     VersionGlue.Demo = s;
-                    card.Show(s);
-                    T.Check(card.Measure(900) > 80 && card.Measure(500) >= card.Measure(900) - 1, "card: has a height at both widths, " + states[i]);
-                    T.Check(!string.IsNullOrEmpty(card.AccessibleName) && card.AccessibleName.Contains("PatchVice"), "card: has a name for a screen reader, " + states[i]);
-                    T.Check(card.Button.Visible == (s.ButtonText != null), "card: button follows the state, " + states[i]);
-                    if (s.ButtonText != null) T.Check(!string.IsNullOrEmpty(card.Button.AccessibleName), "card: the button has a name, " + states[i]);
-                    card.Dispose();
+                    bar.Show(s);
+                    bool want = states[i] == "version-available";
+                    T.Check(bar.Visible == want, "bar: only shown when an update is ready, " + states[i]);
+                    T.Check(VersionBar.Wanted(s) == want, "bar: Wanted follows the state, " + states[i]);
+                    if (want)
+                    {
+                        T.Equal(s.AppName + " " + s.Latest + " is ready", bar.Message, "bar: the words");
+                        T.Check(bar.Measure(900) >= Dpi.S(46) && bar.Measure(500) > bar.Measure(900), "bar: slim at 900, taller when narrow");
+                        T.Check(bar.Button.Text == "Update" && bar.WhatsNewButton.Visible, "bar: What's new and Update");
+                        T.Check(!string.IsNullOrEmpty(bar.AccessibleName) && !string.IsNullOrEmpty(bar.Button.AccessibleName) && !string.IsNullOrEmpty(bar.WhatsNewButton.AccessibleName), "bar: names for a screen reader");
+                    }
+                    else T.Equal(0, bar.Measure(900), "bar: no height when nothing is ready, " + states[i]);
+                    int[] tones = { Chips.Good, Chips.Accent, Chips.Warn, Chips.Neutral };
+                    T.Equal(tones[i], VersionChip.Tone(s), "chip: tone, " + states[i]);
+                    T.Equal(s.Installed, VersionChip.Text(s), "chip: the installed version, " + states[i]);
+                    bar.Dispose();
                 }
+                VersionStatus rs = new VersionStatus();
+                rs.AppName = "PatchVice"; rs.Installed = "1.4.1"; rs.Kind = VersionKind.RestartNeeded; rs.RestartTo = "1.4.2";
+                VersionBar rb = new VersionBar();
+                rb.Show(rs);
+                T.Check(rb.Visible && rb.Button.Text == "Restart PatchVice" && !rb.WhatsNewButton.Visible, "bar: restart shows one button");
+                rb.Dispose();
+                VersionGlue.Demo = null;
                 DemoMode.Force = true;
                 try
                 {

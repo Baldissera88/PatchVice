@@ -105,6 +105,18 @@ namespace PatchVice
     {
         public string Title = "", Subtitle = "";
         public readonly List<Control> RightSide = new List<Control>();
+        // A small chip after the title (Home shows the version in it). Empty for none.
+        public string ChipText = "";
+        public int ChipTone = Chips.Neutral;
+
+        public void SetChip(string text, int tone)
+        {
+            text = text ?? "";
+            if (ChipText == text && ChipTone == tone) return;
+            ChipText = text;
+            ChipTone = tone;
+            Invalidate();
+        }
 
         public PageHead()
         {
@@ -166,6 +178,11 @@ namespace PatchVice
             g.Clear(theme.Bg);
             int tw = Math.Max(0, RightEdge - Dpi.S(28));
             Draw.Text(g, Title, Fonts.Title, new Rectangle(Dpi.S(26), Dpi.S(10), tw, Fonts.Title.Height + 2), theme.Text, Draw.Line);
+            if (ChipText.Length > 0)
+            {
+                int cx = Dpi.S(26) + Draw.Measure(Title, Fonts.Title).Width + Dpi.S(10);
+                if (cx + Chips.Width(ChipText) < RightEdge) Chips.Paint(g, theme, ChipText, ChipTone, cx, Dpi.S(10) + (Fonts.Title.Height - Chips.Height) / 2 + 1);
+            }
             Draw.Text(g, Subtitle, Fonts.Ui, new Rectangle(Dpi.S(28), Dpi.S(10) + Fonts.Title.Height + Dpi.S(4), tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
         }
     }

@@ -115,6 +115,12 @@ namespace PatchVice
             OnThemeChanged(t);
         }
 
+        // The small chip after the title in the page head ("" for none).
+        protected void SetHeadChip(string text, int tone)
+        {
+            head.SetChip(text, tone);
+        }
+
         // Buttons at the right of the page head, the first one at the far right.
         protected void AddHeadButton(Control c)
         {
