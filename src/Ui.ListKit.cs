@@ -20,6 +20,8 @@ namespace PatchVice
             // The column that takes the width that is left. -1: all columns share the width by their own widths.
             public int Fill = -1;
             public HeaderPaint Header;
+            // The widths Fit set last. A width change to one of these is Fit's own and not a drag by the user.
+            public int[] Applied;
         }
 
         public static int RowHeight { get { return Dpi.S(28); } }
@@ -66,6 +68,10 @@ namespace PatchVice
             {
                 ListState x;
                 if (!states.TryGetValue(lv, out x) || x.Fitting) return;
+                // The list may report a width change after Fit has returned. When the column has the width Fit gave it, the user did not
+                // pull it, and taking it as a pull would keep the squeezed widths of a narrow window as the shares for good.
+                if (x.Applied != null && e.ColumnIndex >= 0 && e.ColumnIndex < x.Applied.Length && e.ColumnIndex < lv.Columns.Count
+                    && lv.Columns[e.ColumnIndex].Width == x.Applied[e.ColumnIndex]) return;
                 // The user pulled a column: keep the new widths as the shares, and let the last column take what is left.
                 x.Weights.Clear();
                 Fit(lv);
@@ -139,7 +145,7 @@ namespace PatchVice
                     int others = 0;
                     for (int i = 0; i < n; i++) if (i != fill) others += Math.Max(min, (int)st.Weights[i]);
                     int room = Math.Max(Dpi.S(120), width - others);
-                    double scale = others + room > width && others > 0 ? Math.Max(0.3, (double)(width - Dpi.S(120)) / others) : 1.0;
+                    double scale = others + room > width && others > 0 ? Math.Max(0.7, (double)(width - Dpi.S(120)) / others) : 1.0;
                     int used = 0;
                     for (int i = 0; i < n; i++)
                     {
@@ -147,7 +153,7 @@ namespace PatchVice
                         w[i] = Math.Max(min, (int)Math.Round(Math.Max(min, st.Weights[i]) * scale));
                         used += w[i];
                     }
-                    w[fill] = Math.Max(min, width - used);
+                    w[fill] = Math.Max(Dpi.S(120), width - used);
                 }
                 else
                 {
@@ -160,6 +166,7 @@ namespace PatchVice
                         used += w[i];
                     }
                 }
+                st.Applied = (int[])w.Clone();
                 for (int i = 0; i < n; i++) if (lv.Columns[i].Width != w[i]) lv.Columns[i].Width = w[i];
                 lv.Invalidate();
             }
