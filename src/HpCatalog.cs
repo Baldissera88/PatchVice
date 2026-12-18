@@ -685,7 +685,7 @@ namespace PatchVice
                 {
                     f = Make(u, UpdateState.Unknown, null, "PatchVice could not check this update (" + ex.Message + ").");
                 }
-                f.Selected = f.State == UpdateState.Available && f.Update.Severity != Severity.Optional;
+                f.Selected = f.State == UpdateState.Available && f.Update.Severity != Severity.Optional && !f.Update.Extra.ContainsKey("YourDrive");
                 list.Add(f);
             }
             return list;
@@ -695,6 +695,17 @@ namespace PatchVice
         {
             if (!string.IsNullOrEmpty(u.Architecture) && string.Equals(d.OsArchitecture ?? "x64", "arm64", StringComparison.OrdinalIgnoreCase) && !string.Equals(u.Architecture, "arm64", StringComparison.OrdinalIgnoreCase))
                 return Make(u, UpdateState.NotApplicable, null, "This update is not for Windows on ARM.");
+            // 1.4.1: SSD firmware is checked from the disks of this PC first.
+            UpdateFinding ssd = StorageFirmware.Finding(u);
+            if (ssd != null) return ssd;
+            UpdateFinding found = EvaluateKind(d, u);
+            string yd;
+            if (u.Extra.TryGetValue("YourDrive", out yd) && yd.Length > 0 && found.Reason != null && found.Reason.IndexOf(yd, StringComparison.Ordinal) < 0) found.Reason += " " + yd;
+            return found;
+        }
+
+        static UpdateFinding EvaluateKind(DeviceInfo d, CatalogUpdate u)
+        {
             switch (u.Kind)
             {
                 case UpdateKind.Bios: return EvalBios(d, u);

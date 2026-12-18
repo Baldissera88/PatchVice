@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.4.0" src="https://img.shields.io/badge/version-1.4.0-005fb8">
+  <img alt="Version 1.4.1" src="https://img.shields.io/badge/version-1.4.1-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -73,7 +73,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **PatchVice Service (1.3).** Runs Smart updates and keeps the tray icon on, see [Service and tray](#service-and-tray).
 - **Secure Boot certificates (1.4).** Shows whether the 2023 certificates are in place, and what to do when a BIOS is needed first. Optionally Smart updates start the Windows update of them right before a restart they make anyway.
 - **Compare and switch (1.4).** Shows what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install next to PatchVice's list, with the reason for each difference, and a CSV and HTML report for a customer. **Switch to PatchVice** suggests matching Smart updates settings and turns off only the update tasks of the vendor tools, with Undo.
-- **Fewer "Not sure" for Lenovo (1.4).** Lenovo's own signed detection programs run while scanning (policy `RunVendorDetection`), and the SSD firmware packages are checked against the model and firmware of your drives.
+- **Fewer "Not sure" for Lenovo (1.4).** Lenovo's own signed detection programs run while scanning (policy `RunVendorDetection`), and the SSD firmware packages are checked against the model and firmware of your drives (Dell and HP too, from 1.4.1).
 
 **Administrators** (sign in to Intune; PatchVice reads and publishes only what you ask for)
 
@@ -217,8 +217,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {ABE8779D-BCB7-4D84-92AC-9DBC4054BA00} /qn` |
-| Detection | MSI product code `{ABE8779D-BCB7-4D84-92AC-9DBC4054BA00}` (version 1.4.0) |
+| Uninstall command | `msiexec /x {48C232C9-ADB6-4F0B-8C9A-B7221B7D7A1A} /qn` |
+| Detection | MSI product code `{48C232C9-ADB6-4F0B-8C9A-B7221B7D7A1A}` (version 1.4.1) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |

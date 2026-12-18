@@ -608,6 +608,10 @@ namespace PatchVice
             string os = OsMismatch(device, u);
             if (os != null) return Make(u, UpdateState.NotApplicable, os);
 
+            // 1.4.1: SSD firmware is checked from the disks of this PC first.
+            UpdateFinding ssd = StorageFirmware.Finding(u);
+            if (ssd != null) return ssd;
+
             UpdateFinding f;
             switch (u.Kind)
             {
@@ -620,6 +624,13 @@ namespace PatchVice
                     break;
             }
             Select(f);
+            // Drive firmware is never preselected, and the drive is shown in the details.
+            string yd;
+            if (u.Extra.TryGetValue("YourDrive", out yd) && yd.Length > 0)
+            {
+                f.Selected = false;
+                if (f.Reason.IndexOf(yd, StringComparison.Ordinal) < 0) f.Reason += " " + yd;
+            }
             return f;
         }
 

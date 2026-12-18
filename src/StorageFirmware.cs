@@ -45,13 +45,44 @@ namespace PatchVice
 
         public static bool IsStoragePackage(CatalogUpdate u)
         {
-            if (u == null || u.Vendor != Vendor.Lenovo) return false;
-            string title = (u.Title ?? "") + " " + (u.Extra.ContainsKey("RawTitle") ? u.Extra["RawTitle"] : "");
+            if (u == null) return false;
+            if (u.Vendor != Vendor.Lenovo && u.Vendor != Vendor.Dell && u.Vendor != Vendor.HP) return false;
+            string raw;
+            string title = (u.Title ?? "") + " " + (u.Extra.TryGetValue("RawTitle", out raw) ? raw : "");
             string cat = u.Category ?? "";
-            if (title.IndexOf("Solid State Drive", StringComparison.OrdinalIgnoreCase) >= 0 && title.IndexOf("Firmware", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            if (cat.IndexOf("Storage", StringComparison.OrdinalIgnoreCase) >= 0
-                && (title.IndexOf("Firmware", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("SSD", StringComparison.OrdinalIgnoreCase) >= 0)) return true;
+            bool fw = title.IndexOf("Firmware", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (title.IndexOf("Solid State", StringComparison.OrdinalIgnoreCase) >= 0 && fw) return true;
+            bool storageCat = cat.IndexOf("Storage", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (storageCat && (fw || title.IndexOf("SSD", StringComparison.OrdinalIgnoreCase) >= 0)) return true;
+            // Dell and HP name the drive in the title ("SK hynix PC711 NVMe SSD Firmware", "Samsung PM9A1 SSD Firmware").
+            if (u.Vendor != Vendor.Lenovo && fw && Regex.IsMatch(title, @"\b(SSD|NVMe|M\.2|hard drive|disk drive|drive)\b", RegexOptions.IgnoreCase)) return true;
             return false;
+        }
+
+        static string MakerName(CatalogUpdate u)
+        {
+            return u.Vendor == Vendor.Dell ? "Dell" : u.Vendor == Vendor.HP ? "HP" : "Lenovo";
+        }
+
+        // Dell and HP: the finding of a storage firmware package from the disks of this PC, or null to go on with the normal check.
+        // A package for another drive is not applicable; a drive that matches is compared by firmware and never preselected.
+        public static UpdateFinding Finding(CatalogUpdate u)
+        {
+            StorageVerdict sv = Check(u);
+            if (sv == null) return null;
+            u.Extra["YourDrive"] = sv.YourDrive ?? "";
+            UpdateFinding f = new UpdateFinding();
+            f.Update = u;
+            f.Reason = sv.Reason;
+            if (sv.Result == StorageResult.NotApplicable) { f.State = UpdateState.NotApplicable; return f; }
+            if (sv.Result == StorageResult.Installed || sv.Result == StorageResult.Available)
+            {
+                f.State = sv.Result == StorageResult.Installed ? UpdateState.UpToDate : UpdateState.Available;
+                f.Selected = false;
+                if (sv.Drive != null) f.InstalledVersion = sv.Drive.FirmwareRevision;
+                return f;
+            }
+            return null;
         }
 
         // The verdict for the package on this PC, or null when it is not a storage package or the disks are not known.
@@ -92,7 +123,7 @@ namespace PatchVice
             }
             if (refs.Count == 0 && brands.Count == 0)
             {
-                v.Reason = "Lenovo's package does not say which drive it is for.";
+                v.Reason = MakerName(u) + "'s package does not say which drive it is for.";
                 return v;
             }
 

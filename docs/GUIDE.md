@@ -400,7 +400,7 @@ For a demo without the real tool: `PatchVice.exe --demo dell`, `hp` or `lenovo`.
 
 Some Lenovo packages have no rule that PatchVice can read; they come with a small program of their own. PatchVice runs that program while scanning, the same way Lenovo System Update does, but only after it checks that the package lists it with a size and a checksum, that it comes from the package folder on `download.lenovo.com`, that it matches the checksum and that Lenovo signed it. It runs without a window, stops after 60 seconds and never runs through a shell. Set the policy `RunVendorDetection` to 0 to stop this; those packages then show Not sure. A reason such as "not signed by Lenovo" or "could not be downloaded" says why a program was not run.
 
-For SSD firmware PatchVice does not need the program: it reads the model and firmware of your drives and shows "Your drive: model, firmware revision". A package for a drive this PC does not have is "Not for this PC", so the same utility no longer shows twice. Drive firmware is never installed without you selecting it.
+For SSD firmware PatchVice does not need the program: it reads the model and firmware of your drives and shows "Your drive: model, firmware revision". A package for a drive this PC does not have is "Not for this PC", so the same utility no longer shows twice. Drive firmware is never installed without you selecting it. The same drive check is used for Dell and HP (from 1.4.1).
 
 ## ADMX for Group Policy and Intune
 

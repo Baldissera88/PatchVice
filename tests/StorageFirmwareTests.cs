@@ -76,7 +76,14 @@ namespace PatchVice.Tests
             u.Category = "Audio";
             T.Check(!StorageFirmware.IsStoragePackage(u), "another category");
             u.Vendor = Vendor.Dell; u.Title = "Solid State Drive Firmware";
-            T.Check(!StorageFirmware.IsStoragePackage(u), "Lenovo only");
+            T.Check(StorageFirmware.IsStoragePackage(u), "Dell too");
+            u.Vendor = Vendor.Unknown;
+            T.Check(!StorageFirmware.IsStoragePackage(u), "not for an unknown maker");
+            CatalogUpdate dell = Other(Vendor.Dell, "Dell", "SK hynix PC711 NVMe SSD Firmware", "Storage", UpdateKind.Firmware, "11.2");
+            T.Check(StorageFirmware.IsStoragePackage(dell), "Dell title with the drive and Firmware");
+            dell.Title = "Intel Rapid Storage Technology Driver"; dell.Category = "Storage"; dell.Kind = UpdateKind.Driver;
+            T.Check(!StorageFirmware.IsStoragePackage(dell), "a storage driver is not drive firmware");
+            T.Check(!StorageFirmware.IsStoragePackage(Other(Vendor.HP, "sp1", "Intel Graphics Driver", "Graphics", UpdateKind.Driver, "1.0")), "HP driver");
         }
 
         public static void TestOtherMakerIsNotApplicable()
@@ -223,6 +230,73 @@ namespace PatchVice.Tests
             l = Scan(d, Pkg("fwnva70", "Lenovo NVMe Solid State Drive Firmware Update Utility", "For Samsung PM9A1a MZVL2512HDJD", "GXA7301Q"));
             T.Equal(UpdateState.UpToDate, l[0].State, l[0].Reason);
             T.Check(l[0].Reason.Contains("Your drive: SAMSUNG MZVL2512HDJD-00BL7, firmware GXA7301Q."), "your drive: " + l[0].Reason);
+        }
+
+        static CatalogUpdate Other(Vendor v, string id, string title, string cat, UpdateKind kind, string version)
+        {
+            CatalogUpdate u = new CatalogUpdate();
+            u.Vendor = v; u.Id = id; u.Title = title; u.Category = cat; u.Kind = kind; u.Version = version;
+            u.Severity = Severity.Recommended;
+            return u;
+        }
+
+        static UpdateFinding Run(Vendor v, FakeDisks disks, CatalogUpdate u)
+        {
+            DeviceInfo dev = new DeviceInfo();
+            dev.Vendor = v; dev.SystemId = "0BDA"; dev.OsBuild = 26200; dev.IsWindows11 = true;
+            CatalogResult r = new CatalogResult();
+            r.Updates.Add(u);
+            IStorageInfo saved = StorageFirmware.Source;
+            try
+            {
+                StorageFirmware.Source = disks;
+                IVendorCatalog c = v == Vendor.Dell ? (IVendorCatalog)new DellCatalog() : new HpCatalog();
+                List<UpdateFinding> l = c.Evaluate(dev, r, new NullProbe());
+                return l.Count == 1 ? l[0] : null;
+            }
+            finally { StorageFirmware.Source = saved; }
+        }
+
+        public static void TestDellAndHpOtherMakerIsNotApplicable()
+        {
+            FakeDisks d = new FakeDisks();
+            d.L.Add(Disk("SAMSUNG MZVL2512HDJD-00BL7", "GXA7001Q"));
+            CatalogUpdate dell = Other(Vendor.Dell, "ABC12", "SK hynix PC711 NVMe SSD Firmware", "Storage", UpdateKind.Firmware, "11.2");
+            UpdateFinding f = Run(Vendor.Dell, d, dell);
+            T.Check(f != null && f.State == UpdateState.NotApplicable, "Dell, other maker: " + (f == null ? "none" : f.State + " " + f.Reason));
+            T.Check(f != null && f.Reason.Contains("this PC has a Samsung SSD") && f.Reason.Contains("Your drive: SAMSUNG MZVL2512HDJD-00BL7, firmware GXA7001Q."), "Dell text: " + (f == null ? "" : f.Reason));
+            CatalogUpdate hp = Other(Vendor.HP, "sp160999", "SK hynix PC711 NVMe SSD Firmware", "Storage", UpdateKind.Firmware, "11.2");
+            f = Run(Vendor.HP, d, hp);
+            T.Check(f != null && f.State == UpdateState.NotApplicable, "HP, other maker: " + (f == null ? "none" : f.State + " " + f.Reason));
+        }
+
+        public static void TestDellAndHpMatchingDriveIsComparedAndNotPreselected()
+        {
+            FakeDisks d = new FakeDisks();
+            d.L.Add(Disk("SAMSUNG MZVL2512HDJD-00BL7", "GXA7001Q"));
+            foreach (Vendor v in new Vendor[] { Vendor.Dell, Vendor.HP })
+            {
+                CatalogUpdate u = Other(v, "X1", "Samsung PM9A1a MZVL2512HDJD SSD Firmware", "Storage", UpdateKind.Firmware, "GXA7301Q");
+                UpdateFinding f = Run(v, d, u);
+                T.Check(f != null && f.State == UpdateState.Available, v + " available: " + (f == null ? "none" : f.State + " " + f.Reason));
+                T.Check(f != null && !f.Selected, v + " drive firmware is never preselected");
+                T.Check(f != null && f.InstalledVersion == "GXA7001Q", v + " installed firmware");
+                CatalogUpdate same = Other(v, "X2", "Samsung PM9A1a MZVL2512HDJD SSD Firmware", "Storage", UpdateKind.Firmware, "GXA7001Q");
+                f = Run(v, d, same);
+                T.Check(f != null && f.State == UpdateState.UpToDate && f.Reason.Contains("Your drive:"), v + " same firmware: " + (f == null ? "none" : f.State + " " + f.Reason));
+            }
+        }
+
+        public static void TestDellAndHpWithoutDiskInfoGoOnAsBefore()
+        {
+            CatalogUpdate dell = Other(Vendor.Dell, "ABC12", "SK hynix PC711 NVMe SSD Firmware", "Storage", UpdateKind.Firmware, "11.2");
+            UpdateFinding f = Run(Vendor.Dell, new FakeDisks(), dell);
+            T.Check(f != null && f.State == UpdateState.Unknown, "no disks: the old check decides: " + (f == null ? "none" : f.State + " " + f.Reason));
+            CatalogUpdate bios = Other(Vendor.Dell, "B1", "Dell Latitude BIOS", "BIOS", UpdateKind.Bios, "1.5.0");
+            FakeDisks d = new FakeDisks();
+            d.L.Add(Disk("SAMSUNG MZVL2512HDJD-00BL7", "GXA7001Q"));
+            f = Run(Vendor.Dell, d, bios);
+            T.Check(f != null && f.Reason != null && !f.Reason.Contains("Your drive"), "a BIOS is not touched");
         }
 
         public static void TestDiskReadFailureIsHarmless()
