@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.4.2** (latest) | Home shows the version as a small chip by the title and a slim bar only when an update is ready (What's new, Update), and the restart banner says what asks for the restart | |
+| **1.4.3** (latest) | The restart banner no longer counts leftover file deletions (print spooler), the tray notifier shows as running when its file cannot be read, and the tray repairs the access of its own file | |
+| 1.4.2 | Home shows the version as a small chip by the title and a slim bar only when an update is ready (What's new, Update), and the restart banner says what asks for the restart | |
 | 1.4.1 | SSD firmware is checked against the drives of the PC for Dell and HP too, as for Lenovo: a package for another drive is "Not for this PC" and a matching one is compared by firmware | |
 | 1.4.0 | Secure Boot 2023 certificates (state, next step, optional start with the restart), fleet auto-hold with a hold feed, Compare with Dell Command Update, HP Image Assistant and Lenovo Thin Installer and Switch to PatchVice, fewer "Not sure" results for Lenovo (detection programs, SSD firmware), and versioned policy templates for Group Policy and Intune | |
 | 1.3.0 | Security advisories on updates (CVE, score, known exploited) and a skip-wait for serious fixes, BIOS settings read and applied at the restart, driver rollback (also automatic), provisioning mode for Autopilot and task sequences, PatchVice Service with a tray that stays on, Fleet Security tab and BIOS settings column, and fixes for ASUS and other unsupported makers | |
@@ -24,6 +25,23 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.4.3
+
+18 December 2026.
+
+| | |
+|---|---|
+| Product code | `{FE05334C-47D4-4D3E-BBF2-A388B1C28D08}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.4.3.zip`, `SHA256SUMS.txt` |
+
+No policy changed in this version: the templates of 1.4.0 still fit, and the Intune template can stay as it is.
+
+### Fixed
+
+- **Restart banner that never went away.** Windows keeps deletions of old files (for example print spooler driver folders) in `PendingFileRenameOperations` for ever, and they never need a restart. PatchVice counted them as a waiting restart. Now only a file that is to be replaced at the next start counts. Smart updates use the same check.
+- **"Tray notifier: not seen running" while the tray runs.** The tray's file in `%ProgramData%\PatchVice\Smart\Users` could end up with an empty access list, so neither the page nor the agent could open it. The tray now makes sure SYSTEM, the Administrators and its own user can open the file each time it writes it, and the page also counts a running `PatchVice-notify-<version>` process.
 
 ## PatchVice 1.4.2
 
@@ -475,13 +493,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.4.2 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.4.3 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {16206806-205B-411F-A5EF-F24B9A0D7380} /qn` |
+| Uninstall command | `msiexec /x {FE05334C-47D4-4D3E-BBF2-A388B1C28D08} /qn` |
+| Product code (1.4.3) | `{FE05334C-47D4-4D3E-BBF2-A388B1C28D08}` |
 | Product code (1.4.2) | `{16206806-205B-411F-A5EF-F24B9A0D7380}` |
 | Product code (1.4.1) | `{48C232C9-ADB6-4F0B-8C9A-B7221B7D7A1A}` |
 | Product code (1.4.0) | `{ABE8779D-BCB7-4D84-92AC-9DBC4054BA00}` |
@@ -500,4 +519,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.4.2 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.4.3 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

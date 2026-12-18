@@ -75,7 +75,9 @@ namespace PatchVice.Tests
             T.Check(InventoryRules.ReasonServicing.Length > 0 && InventoryRules.ReasonWindowsUpdate.Length > 0 && InventoryRules.ReasonRenames.Length > 0 && InventoryRules.ReasonPatchVice.Length > 0, "restart reasons have words");
             T.Check(!InventoryRules.HasPendingRenames(null), "null renames");
             T.Check(!InventoryRules.HasPendingRenames(new string[] { "", "" }), "empty renames");
-            T.Check(InventoryRules.HasPendingRenames(new string[] { "\\??\\C:\\a.tmp", "" }), "renames");
+            T.Check(!InventoryRules.HasPendingRenames(new string[] { "\\??\\C:\\a.tmp", "" }), "a delete alone is not a restart");
+            T.Check(!InventoryRules.HasPendingRenames(new string[] { "*1\\??\\C:\\Windows\\System32\\spool\\V4Dirs\\X\\a.BUD", "", "*2\\??\\C:\\Windows\\System32\\spool\\V4Dirs\\X\\a.gpd", "" }), "the print spooler leftovers are not a restart");
+            T.Check(InventoryRules.HasPendingRenames(new string[] { "\\??\\C:\\a.tmp", "", "\\??\\C:\\new.dll", "\\??\\C:\\Program Files\\App\\a.dll" }), "a replacement is a restart");
             T.Check(InventoryRules.MarkerStillPending("20260312100000.000000+060", "20260312100030.500000+060"), "same boot");
             T.Check(!InventoryRules.MarkerStillPending("20260312100000.000000+060", "20260312123000.000000+060"), "later boot");
             T.Check(InventoryRules.MarkerStillPending("20260312100000.000000+060", null), "unknown boot stays pending");

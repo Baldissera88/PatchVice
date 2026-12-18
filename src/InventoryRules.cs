@@ -239,12 +239,18 @@ namespace PatchVice
             return Versions.BiosComparable(raw);
         }
 
-        // True when one of the values of PendingFileRenameOperations holds a text.
+        // True when PendingFileRenameOperations holds a file that is to be replaced at the next start. The value is pairs of
+        // lines: the file, then where it goes. A pair with an empty second line only deletes a file (leftovers such as the print
+        // spooler's driver folders stay in the list for ever and never need a restart), so those do not count.
         public static bool HasPendingRenames(string[] values)
         {
             if (values == null) return false;
-            foreach (string v in values)
-                if (!string.IsNullOrEmpty(v) && v.Trim('\0', ' ').Length > 0) return true;
+            for (int i = 0; i + 1 < values.Length; i += 2)
+            {
+                string from = values[i] == null ? "" : values[i].Trim('\0', ' ');
+                string to = values[i + 1] == null ? "" : values[i + 1].Trim('\0', ' ');
+                if (from.Length > 0 && to.Length > 0) return true;
+            }
             return false;
         }
 

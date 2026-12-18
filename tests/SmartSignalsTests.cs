@@ -51,8 +51,10 @@ namespace PatchVice.Tests
             T.Check(SmartSignalRules.WindowsPending(p), "Windows Update");
             p = new PendingSources(); p.Orchestrator = true;
             T.Check(SmartSignalRules.WindowsPending(p), "Orchestrator");
-            p = new PendingSources(); p.FileRenames = new string[] { "\\??\\C:\\x", "" };
+            p = new PendingSources(); p.FileRenames = new string[] { "\\??\\C:\\x", "\\??\\C:\\y" };
             T.Check(SmartSignalRules.WindowsPending(p), "pending file renames");
+            p = new PendingSources(); p.FileRenames = new string[] { "\\??\\C:\\x", "" };
+            T.Check(!SmartSignalRules.WindowsPending(p), "a pending delete alone is not a restart");
             p = new PendingSources(); p.FileRenames = new string[0];
             T.Check(!SmartSignalRules.WindowsPending(p), "empty renames");
             p = new PendingSources(); p.ConfigMgr = true;

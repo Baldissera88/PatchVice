@@ -401,6 +401,16 @@ namespace PatchVice.Tests
             T.Equal("not seen running", SmartVersionRules.Rows(v, now)[2].Version, "no notifier: said plainly");
         }
 
+        public static void TestNotifiersFromProcessNames()
+        {
+            DateTime now = new DateTime(2026, 12, 18, 10, 0, 0);
+            List<RunningVersion> l = SmartVersionRules.NotifiersFromProcessNames(new string[] { "explorer", "PatchVice-notify-1.4.2", "PatchViceSvc", "patchvice-notify-1.4.1", "PatchVice-notify-x;rm", null }, now);
+            T.Equal(2, l.Count, "only well formed notifier names count");
+            T.Equal("1.4.2", l[0].Version, "the version is in the name");
+            T.Check(SmartVersionRules.IsAlive(l[0], now), "a running process is alive now");
+            T.Equal(0, SmartVersionRules.NotifiersFromProcessNames(null, now).Count, "no names");
+        }
+
         public static void TestReadNotifiers()
         {
             string dir = Path.Combine(Path.GetTempPath(), "pv-ver-" + Guid.NewGuid().ToString("N"));

@@ -216,9 +216,32 @@ namespace PatchVice
             try
             {
                 SafeIo.WriteAtomic(path, ToJson(c), new UTF8Encoding(false));
+                RepairAccess(path);
                 return true;
             }
             catch (Exception) { return false; }
+        }
+
+        // A file this process made must stay readable for SYSTEM (the agent) and the Administrators (the page), and writable for
+        // its user. A file was seen on a PC with an empty access list, which nobody could open. Only adds the three rules, never
+        // removes one, and never gives anyone else access. Best effort: the owner may always change the access list of the file.
+        public static void RepairAccess(string path)
+        {
+            if (Path.DirectorySeparatorChar != '\\') return;
+            try
+            {
+                System.Security.Principal.SecurityIdentifier me = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+                System.Security.Principal.SecurityIdentifier system = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null);
+                System.Security.Principal.SecurityIdentifier admins = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null);
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return;
+                System.Security.AccessControl.FileSecurity sec = File.GetAccessControl(path);
+                sec.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(system, System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+                sec.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(admins, System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+                if (me != null && !me.Equals(system))
+                    sec.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(me, System.Security.AccessControl.FileSystemRights.Modify, System.Security.AccessControl.AccessControlType.Allow));
+                File.SetAccessControl(path, sec);
+            }
+            catch (Exception) { }
         }
     }
 

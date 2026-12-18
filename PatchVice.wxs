@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="16206806-205B-411F-A5EF-F24B9A0D7380" Name="PatchVice" Language="1033"
-           Version="1.4.2" Manufacturer="Daniel L. Baldissera"
+  <Product Id="FE05334C-47D4-4D3E-BBF2-A388B1C28D08" Name="PatchVice" Language="1033"
+           Version="1.4.3" Manufacturer="Daniel L. Baldissera"
            UpgradeCode="9AD6C369-19E0-45D5-8EBB-1D5904BAD683">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="BIOS, driver and firmware updates for Dell, HP and Lenovo" />
@@ -26,7 +26,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="PatchVice">
           <Component Id="PatchViceExe" Guid="A2C398D6-093A-421A-9F54-8AA8E7765EC4" Win64="yes">
-            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.4.2.0">
+            <File Id="PatchViceExe" Source="PatchVice.exe" KeyPath="yes" DefaultVersion="1.4.3.0">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PatchVice"
                         WorkingDirectory="INSTALLDIR" Icon="PatchVice.ico" Advertise="yes" />
             </File>
@@ -34,7 +34,7 @@
           <!-- PatchVice Service: the schedule of Smart updates, the tray starter and the pipe. A separate exe, so the service manager
                never holds PatchVice.exe. The delayed start and the failure actions are set by the service itself (and by /serviceconfig below). -->
           <Component Id="PatchViceSvcExe" Guid="5B7E0C42-8D1F-4A6B-9E35-C2F4A7D190B8" Win64="yes">
-            <File Id="PatchViceSvcExe" Source="PatchViceSvc.exe" KeyPath="yes" DefaultVersion="1.4.2.0" />
+            <File Id="PatchViceSvcExe" Source="PatchViceSvc.exe" KeyPath="yes" DefaultVersion="1.4.3.0" />
             <ServiceInstall Id="PatchViceSvcInstall" Name="PatchViceSvc" DisplayName="PatchVice Service"
                             Description="Runs the PatchVice Smart updates schedule and keeps the PatchVice tray running for signed-in users."
                             Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal" Vital="yes" />

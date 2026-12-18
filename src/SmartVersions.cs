@@ -192,7 +192,40 @@ namespace PatchVice
             try { own = SmartChoiceFile.FileFor(SmartPaths.UsersFolder, System.Security.Principal.WindowsIdentity.GetCurrent().User.Value); }
             catch (Exception) { }
             AddOwn(v.Notifiers, own, delegate (string f) { return SmartChoiceFile.Read(f); });
+            // A file nobody can read is no reason to say the tray is gone: a running copy shows by its name.
+            bool alive = false;
+            foreach (RunningVersion r in v.Notifiers) if (IsAlive(r, DateTime.Now)) alive = true;
+            if (!alive)
+            {
+                try
+                {
+                    List<string> names = new List<string>();
+                    foreach (System.Diagnostics.Process pr in System.Diagnostics.Process.GetProcesses())
+                        using (pr) names.Add(pr.ProcessName);
+                    v.Notifiers.AddRange(NotifiersFromProcessNames(names, DateTime.Now));
+                }
+                catch (Exception) { }
+            }
             return v;
+        }
+
+        // "PatchVice-notify-1.4.2" -> a notifier of version 1.4.2 seen now. Names with another shape are ignored.
+        public static List<RunningVersion> NotifiersFromProcessNames(IEnumerable<string> names, DateTime now)
+        {
+            List<RunningVersion> l = new List<RunningVersion>();
+            const string prefix = "PatchVice-notify-";
+            if (names == null) return l;
+            foreach (string n in names)
+            {
+                if (n == null || !n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string ver = SmartStatusExtra.CleanVersion(n.Substring(prefix.Length));
+                if (ver == null) continue;
+                RunningVersion r = new RunningVersion();
+                r.Version = ver;
+                r.At = now;
+                l.Add(r);
+            }
+            return l;
         }
     }
 }
