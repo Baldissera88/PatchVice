@@ -198,7 +198,7 @@ namespace PatchVice
                 case UpdateState.Available: return "New";
                 case UpdateState.UpToDate: return "Up to date";
                 case UpdateState.NotApplicable: return "Not for this PC";
-                default: return "Not sure";
+                default: return "Can't check";
             }
         }
 
@@ -438,6 +438,16 @@ namespace PatchVice
         }
 
         // ---------- the details of one finding, in plain words ----------
+
+        // The line under an update that PatchVice cannot check: what to do about it comes first, so a cut-off line still says it.
+        public const string ManualHint = "Install manually if you need it.";
+
+        public static string ListWhy(UpdateFinding f)
+        {
+            string why = WhyText(f);
+            if (f != null && f.State == UpdateState.Unknown && !f.RestartPending) return ManualHint + " " + why;
+            return why;
+        }
 
         public static string WhyText(UpdateFinding f)
         {

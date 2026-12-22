@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.4.5** (latest) | SSD firmware packages that do not name a drive: PatchVice now reads the package readme to tell "Not for this PC" from "Not sure" | |
+| **1.4.6** (latest) | Updates PatchVice cannot check now say "Can't check" with "Install manually if you need it." first, instead of "Not sure" | |
+| 1.4.5 | SSD firmware packages that do not name a drive: PatchVice now reads the package readme to tell "Not for this PC" from "Not sure" | |
 | 1.4.4 | The columns of the lists (Drivers and the others) no longer start squeezed to a few pixels | |
 | 1.4.3 | The restart banner no longer counts leftover file deletions (print spooler), the tray notifier shows as running when its file cannot be read, and the tray repairs the access of its own file | |
 | 1.4.2 | Home shows the version as a small chip by the title and a slim bar only when an update is ready (What's new, Update), and the restart banner says what asks for the restart | |
@@ -27,6 +28,22 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.4.6
+
+22 December 2026.
+
+| | |
+|---|---|
+| Product code | `{61A59163-F745-40D2-BC1C-B7FC2574CD21}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.4.6.zip`, `SHA256SUMS.txt` |
+
+No policy changed in this version: the templates of 1.4.0 still fit, and the Intune template can stay as it is.
+
+### Changed
+
+- **"Can't check" instead of "Not sure".** An update that PatchVice cannot compare with what is installed (Lenovo gives no install check, a version cannot be read) can never be ticked or installed by PatchVice. The chip now says **Can't check**, and the line under the name starts with what to do: "Install manually if you need it." Then comes the reason, as before. The same text is at the top of the details.
 
 ## PatchVice 1.4.5
 
@@ -527,13 +544,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.4.5 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.4.6 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {A82C5FBF-9279-46FC-9D15-63C58FC9E892} /qn` |
+| Uninstall command | `msiexec /x {61A59163-F745-40D2-BC1C-B7FC2574CD21} /qn` |
+| Product code (1.4.6) | `{61A59163-F745-40D2-BC1C-B7FC2574CD21}` |
 | Product code (1.4.5) | `{A82C5FBF-9279-46FC-9D15-63C58FC9E892}` |
 | Product code (1.4.4) | `{01A9509C-90F6-4F28-AE29-D666B5F60B09}` |
 | Product code (1.4.3) | `{FE05334C-47D4-4D3E-BBF2-A388B1C28D08}` |
@@ -555,4 +573,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.4.5 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.4.6 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

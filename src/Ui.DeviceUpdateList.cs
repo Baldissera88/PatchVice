@@ -188,7 +188,7 @@ namespace PatchVice
         {
             int tw = Math.Max(Dpi.S(120), width - Pad * 2 - Dpi.S(40));
             int h = Dpi.S(6);
-            h += Draw.WrapHeight(PcText.WhyText(f), Fonts.Ui, tw) + Dpi.S(6);
+            h += Draw.WrapHeight(PcText.ListWhy(f), Fonts.Ui, tw) + Dpi.S(6);
             if (!string.IsNullOrEmpty(f.Update.Description)) h += Draw.WrapHeight(f.Update.Description, Fonts.Ui, tw) + Dpi.S(6);
             int n = Facts(f).Count;
             int cols = TwoColumns(width) ? 2 : 1;
@@ -643,7 +643,7 @@ namespace PatchVice
             Color titleColor = f.State == UpdateState.Available || f.State == UpdateState.Unknown ? theme.Text : theme.Text2;
             Draw.Text(g, u.Title, Fonts.UiSemibold, new Rectangle(x, r.Y + Dpi.S(8), textW, Fonts.UiSemibold.Height + 2), titleColor, Draw.Line);
             string line2;
-            if (f.State == UpdateState.NotApplicable || f.State == UpdateState.Unknown || f.RestartPending) line2 = PcText.WhyText(f);
+            if (f.State == UpdateState.NotApplicable || f.State == UpdateState.Unknown || f.RestartPending) line2 = PcText.ListWhy(f);
             else
             {
                 List<string> parts = new List<string>();
@@ -672,7 +672,7 @@ namespace PatchVice
             x = area.X + Dpi.S(16);
             tw = Math.Max(Dpi.S(100), area.Width - Dpi.S(32));
             y = area.Y + Dpi.S(8);
-            string why = PcText.WhyText(f);
+            string why = PcText.ListWhy(f);
             int h = Draw.WrapHeight(why, Fonts.Ui, tw);
             Draw.Text(g, why, Fonts.Ui, new Rectangle(x, y, tw, h + 2), theme.Text, Draw.Wrap);
             y += h + Dpi.S(6);

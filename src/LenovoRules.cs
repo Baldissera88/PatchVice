@@ -138,7 +138,7 @@ namespace PatchVice
         }
 
         // 1.4 D: what to tell about a package with an empty DetectInstall.
-        public const string NoCheckNote = " Lenovo System Update has nothing to test either: it offers such a package whenever its conditions fit the PC. PatchVice cannot tell whether it is installed, so it shows \"Not sure\" and never installs it on its own.";
+        public const string NoCheckNote = " Lenovo System Update has nothing to test either: it offers such a package whenever its conditions fit the PC. PatchVice cannot tell whether it is installed, so it shows \"Can't check\" and never installs it on its own.";
 
         // Words for a version rule: "^1.2" -> "1.2 or older", "1.2^" -> "1.2 or newer", "1.2" -> "exactly 1.2".
         public static string DescribeSpec(string spec)
