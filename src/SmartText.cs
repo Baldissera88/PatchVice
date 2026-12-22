@@ -8,6 +8,30 @@ namespace PatchVice
     {
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+        // A time typed by the user: "12:15", "9:05", "9.05", "0905" or just "9". Returns false for anything else.
+        public static bool TryParseClock(string text, out int minutes)
+        {
+            minutes = 0;
+            string s = (text ?? "").Trim().Replace('.', ':');
+            if (s.Length == 0) return false;
+            int h, m = 0;
+            string a = s, b = null;
+            int c = s.IndexOf(':');
+            if (c >= 0) { a = s.Substring(0, c); b = s.Substring(c + 1); }
+            else if (s.Length == 4) { a = s.Substring(0, 2); b = s.Substring(2); }
+            else if (s.Length == 3) { a = s.Substring(0, 1); b = s.Substring(1); }
+            if (a.Length < 1 || a.Length > 2) return false;
+            if (!int.TryParse(a, System.Globalization.NumberStyles.None, Inv, out h)) return false;
+            if (b != null)
+            {
+                if (b.Length < 1 || b.Length > 2) return false;
+                if (!int.TryParse(b, System.Globalization.NumberStyles.None, Inv, out m)) return false;
+            }
+            if (h > 23 || m > 59) return false;
+            minutes = h * 60 + m;
+            return true;
+        }
+
         public static string Clock(DateTime t)
         {
             return t.ToString("HH:mm", Inv);

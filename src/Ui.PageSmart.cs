@@ -101,6 +101,9 @@ namespace PatchVice
             List<string> times = new List<string>();
             for (int m = 0; m < 24 * 60; m += 30) times.Add(SmartText.Clock(m));
             Fill(timeBox, times.ToArray(), 100);
+            timeBox.DropDownStyle = ComboBoxStyle.DropDown;   // a time that is not in the list can be typed: 12:15
+            timeBox.MaxLength = 5;
+            timeBox.AccessibleDescription = "Pick a time or type one, for example 12:15";
             rowTime = Row(Glyph.Watch, "Starts at", "The window opens at this time and stays open for the rest of the day.", timeBox);
             rowDeadline = Row(Glyph.Warning, "Restart deadline", "Hours after the install until Windows restarts by itself, after a countdown.", deadlineBox);
             rowOptional = Row(Glyph.Plus, "Include optional updates", "Optional updates are left out by default.", optionalToggle);
@@ -119,7 +122,9 @@ namespace PatchVice
             schedule.Changed += delegate { Apply(false); };
             dayBox.SelectedIndexChanged += delegate { Apply(false); };
             weekBox.SelectedIndexChanged += delegate { Apply(false); };
-            timeBox.SelectedIndexChanged += delegate { Apply(false); };
+            timeBox.SelectedIndexChanged += delegate { CommitTime(); };
+            timeBox.Leave += delegate { CommitTime(); };
+            timeBox.KeyDown += delegate(object o, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; e.Handled = true; CommitTime(); } };
             deadlineBox.ValueChanged += delegate { Apply(false); };
 
             col.Add(policyBar);
@@ -435,7 +440,8 @@ namespace PatchVice
             }
             if (dayBox.SelectedIndex >= 0) settings.RestartDay = Days[dayBox.SelectedIndex];
             if (weekBox.SelectedIndex >= 0) settings.MonthlyWeek = weekBox.SelectedIndex + 1;
-            if (timeBox.SelectedItem != null) settings.RestartWindowStartMinutes = ParseClock((string)timeBox.SelectedItem);
+            int typed;
+            if (SmartText.TryParseClock(timeBox.Text, out typed)) settings.RestartWindowStartMinutes = typed;
             settings.RestartDeadlineHours = (int)deadlineBox.Value;
             if (!Demo)
             {
@@ -454,12 +460,23 @@ namespace PatchVice
             else if (!loading) ShowAll(now);
         }
 
-        static int ParseClock(string s)
+        // The time box takes a picked or a typed time. A wrong one goes back to the saved time.
+        void CommitTime()
         {
-            int h, m;
-            string[] p = (s ?? "").Split(':');
-            if (p.Length == 2 && int.TryParse(p[0], out h) && int.TryParse(p[1], out m) && h >= 0 && h < 24 && m >= 0 && m < 60) return h * 60 + m;
-            return 17 * 60;
+            if (loading || !loaded) return;
+            int min;
+            if (SmartText.TryParseClock(timeBox.Text, out min))
+            {
+                string t = SmartText.Clock(min);
+                if (!timeBox.Items.Contains(t)) timeBox.Items.Add(t);
+                if (timeBox.Text != t) timeBox.Text = t;
+                if (min != settings.RestartWindowStartMinutes) Apply(false);
+            }
+            else
+            {
+                string was = SmartText.Clock(settings.RestartWindowStartMinutes);
+                if (timeBox.Text != was) { Log("\"" + timeBox.Text + "\" is not a time. Use hours and minutes, for example 12:15."); timeBox.Text = was; }
+            }
         }
 
         void ChangeTasks(bool on)
