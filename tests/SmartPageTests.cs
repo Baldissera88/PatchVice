@@ -112,10 +112,11 @@ namespace PatchVice.Tests
                 p.Reload();
                 T.Check(p.Status != null && p.Current.Enabled, "smart page: demo data loaded");
                 T.Check(p.PendingCard.Visible, "smart page: restart pending card shows");
-                T.Equal(12, CountWaiting(p), "smart page: an item per reason");
+                T.Equal(13, CountWaiting(p), "smart page: an item per reason"); // 1.5 (A): waits for approval
                 T.Check(p.HealthCard.Rows.Count == 1 && p.HealthCard.Rows[0].Chip == "Held on this PC", "smart page: health finding is held on this PC");
                 T.Check(p.WindowCard.Lines[0].Text.StartsWith("Every Wednesday at 17:00"), "smart page: window line");
                 T.Check(p.HeaderCard.Line.Headline == "Smart updates are on. Ring: Early.", "smart page: header");
+                T.Check(p.ExportPlanButton.Enabled, "smart page: the plan can be exported"); // 1.5 (B1)
                 p.Dispose();
             }
             finally { DemoMode.Force = null; }

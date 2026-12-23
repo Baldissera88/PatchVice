@@ -25,6 +25,7 @@ namespace PatchVice
         readonly SmartNoticePreview preview = new SmartNoticePreview();
         readonly ActionCard actions = new ActionCard("Actions");
         readonly FlatButton turnOn, runNow, logFolder, ticket, restartNow, releaseHolds;
+        readonly FlatButton reportsFolder, exportPlan; // 1.5 (B1)
 
         readonly Segmented modeSeg = new Segmented("Off", "Report only", "On");
         readonly Segmented enforceSeg = new Segmented("Restart at the deadline", "Only remind");
@@ -39,6 +40,9 @@ namespace PatchVice
         readonly ComboBox timeBox = new ComboBox();
         readonly NumericUpDown deadlineBox = LocalUi.Number(4, 336, 48, 80);
         readonly SettingRow rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock;
+
+        // 1.5 (B2): the description of each setting row without the "Set centrally" words.
+        readonly Dictionary<SettingRow, string> rowText = new Dictionary<SettingRow, string>();
 
         SmartSettings settings = SmartSettingsReader.Defaults(Ring.Broad);
         SmartStatus smart;
@@ -83,6 +87,12 @@ namespace PatchVice
             ticket = LocalUi.Head("Copy status for ticket", Glyph.Copy, false, delegate { CopyStatus(); });
             actions.Add(logFolder);
             actions.Add(ticket);
+            // 1.5 (B1)
+            reportsFolder = LocalUi.Head("Open the reports folder", Glyph.Folder, false, delegate { OpenReportsFolder(); });
+            exportPlan = LocalUi.Head("Export the plan", Glyph.Save, false, delegate { ExportPlan(); });
+            exportPlan.AccessibleName = "Export what waits and why to a CSV file";
+            actions.Add(reportsFolder);
+            actions.Add(exportPlan);
 
             waits.Empty = "Nothing waits. Everything that fits this PC is installed.";
             recent.Empty = "Nothing was installed in the last 7 days.";
@@ -91,26 +101,26 @@ namespace PatchVice
             tools.Visible = false;
             versions.Empty = "";
 
-            rowEnabled = Row(Glyph.Live, "Smart updates", "On installs drivers, firmware and BIOS in the background. Report only checks and plans but installs nothing and never restarts the PC.", modeSeg);
-            rowRing = Row(Glyph.Pin, "Ring", "How long to wait after the vendor's release. Pilot: no wait. Early: days to weeks. Broad: the longest.", ring);
-            rowSchedule = Row(Glyph.Watch, "Restart window", "How often updates that need a restart are installed.", schedule);
+            rowEnabled = Row("SmartMode", modeSeg);
+            rowRing = Row("Ring", ring);
+            rowSchedule = Row("RestartSchedule", schedule);
             Fill(dayBox, new string[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 150);
-            rowDay = Row(Glyph.Events, "Restart day", "The day of the restart window.", dayBox);
+            rowDay = Row("RestartDay", dayBox);
             Fill(weekBox, SmartPageText.WeekWords, 150);
-            rowWeek = Row(Glyph.Events, "Which one in the month", "The 2nd Wednesday is the day after Patch Tuesday.", weekBox);
+            rowWeek = Row("MonthlyWeek", weekBox);
             List<string> times = new List<string>();
             for (int m = 0; m < 24 * 60; m += 30) times.Add(SmartText.Clock(m));
             Fill(timeBox, times.ToArray(), 100);
             timeBox.DropDownStyle = ComboBoxStyle.DropDown;   // a time that is not in the list can be typed: 12:15
             timeBox.MaxLength = 5;
             timeBox.AccessibleDescription = "Pick a time or type one, for example 12:15";
-            rowTime = Row(Glyph.Watch, "Starts at", "The window opens at this time and stays open for the rest of the day.", timeBox);
-            rowDeadline = Row(Glyph.Warning, "Restart deadline", "Hours after the install until Windows restarts by itself, after a countdown.", deadlineBox);
-            rowOptional = Row(Glyph.Plus, "Include optional updates", "Optional updates are left out by default.", optionalToggle);
-            rowBios = Row(Glyph.Server, "BIOS updates", "Install BIOS updates in the restart window, on AC power only.", biosToggle);
-            rowEnforce = Row(Glyph.Warning, "At the deadline", "Restart after a countdown, or only keep reminding and never restart the PC by itself.", enforceSeg);
-            rowActive = Row(Glyph.Watch, "Only outside active hours", "A restart at the deadline waits for a time outside your Windows Update active hours.", activeHoursToggle);
-            rowBlock = Row(Glyph.Shield, "Stop installers from restarting the PC", "A vendor installer that starts a restart by itself is stopped. The PC restarts in the window or at the deadline.", blockToggle);
+            rowTime = Row("RestartWindowStart", timeBox);
+            rowDeadline = Row("RestartDeadlineHours", deadlineBox);
+            rowOptional = Row("IncludeOptional", optionalToggle);
+            rowBios = Row("AllowBios", biosToggle);
+            rowEnforce = Row("RestartEnforcement", enforceSeg);
+            rowActive = Row("ForceOutsideActiveHoursOnly", activeHoursToggle);
+            rowBlock = Row("BlockVendorRestarts", blockToggle);
 
             modeSeg.Changed += delegate { Apply(true); };
             enforceSeg.Changed += delegate { Apply(false); };
@@ -154,6 +164,13 @@ namespace PatchVice
             col.Add(actions);
             preview.Visible = false;
             Body.Controls.Add(col);
+        }
+
+        // 1.5 (I): the texts are shared with the settings of the Central page.
+        static SettingRow Row(string name, Control accessory)
+        {
+            SmartSettingText t = SmartSettingText.Of(name);
+            return Row(t.Glyph, t.Title, t.Text, accessory);
         }
 
         static SettingRow Row(Glyph glyph, string title, string desc, Control accessory)
@@ -215,6 +232,13 @@ namespace PatchVice
         public SmartStatus Status { get { return smart; } }
         public SmartSettings Current { get { return settings; } }
         public bool IsEditable { get { return Editable; } }
+        // 1.5 (B2)
+        public string SettingText(string title)
+        {
+            foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock })
+                if (r.Title == title) return (r.Accessory.Enabled ? "" : "[read only] ") + r.Desc;
+            return null;
+        }
         public SmartInfoCard PendingCard { get { return pending; } }
         public SmartInfoCard WindowCard { get { return window; } }
         public SmartListCard WaitCard { get { return waits; } }
@@ -236,9 +260,9 @@ namespace PatchVice
                 {
                     Tone = on ? StatusTone.Good : StatusTone.Info,
                     Headline = SmartPageText.Headline(settings, smart),
-                    Detail = SmartPageText.Detail(settings, smart, now)
+                    Detail = SmartPageText.Detail(settings, smart, now) + CentralLine(now) // 1.5 (B2)
                 }, "");
-                turnOn.Visible = !on && Editable;
+                turnOn.Visible = !on && Editable && !SmartSettingsOrigin.Of(settings).IsCentral("SmartMode");
                 runNow.Visible = on;
                 runNow.Enabled = on;
                 policyBar.Visible = settings.FromPolicy;
@@ -257,7 +281,9 @@ namespace PatchVice
                     pending.SetLines(lines.ToArray());
                 }
 
-                window.Chip = settings.FromPolicy ? "Set by your administrator" : null;
+                SmartSettingsOrigin origin = SmartSettingsOrigin.Of(settings); // 1.5 (B2)
+                window.Chip = settings.FromPolicy ? "Set by your administrator"
+                    : origin.IsCentral("RestartSchedule") || origin.IsCentral("RestartDay") || origin.IsCentral("RestartWindowStart") || origin.IsCentral("MonthlyWeek") ? origin.Words : null;
                 window.ChipTone = Chips.Accent;
                 DateTime? next = smart != null ? smart.NextWindowStart : null;
                 List<SmartLine> wl = new List<SmartLine>();
@@ -266,9 +292,9 @@ namespace PatchVice
                 wl.Add(new SmartLine("At most one restart by PatchVice every " + SmartText.Count(settings.RestartEveryDays, "day") + ".", SmartLineStyle.Muted));
                 window.SetLines(wl.ToArray());
 
-                waits.SetRows(WaitRows(now));
+                waits.SetRows(WaitRows(smart, now));
                 recent.SetRows(RecentRows());
-                health.SetRows(HealthRows());
+                health.SetRows(HealthRows(smart));
                 List<SmartRow> toolRows = ToolRows();
                 tools.SetRows(toolRows);
                 tools.Visible = toolRows.Count > 0;
@@ -299,13 +325,51 @@ namespace PatchVice
                 bool edit = Editable;
                 foreach (Control c in new Control[] { modeSeg, enforceSeg, activeHoursToggle, blockToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
                 foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock }) r.Dim = !edit;
+                ShowCentral(edit);
                 ticket.Enabled = true;
+                exportPlan.Enabled = smart != null && smart.Items.Count > 0; // 1.5 (B1)
             }
             finally { loading = false; }
             col.Place();
         }
 
-        List<SmartRow> WaitRows(DateTime now)
+        // 1.5 (B2): a value from the central settings is read only and says where it comes from.
+        void ShowCentral(bool edit)
+        {
+            SmartSettingsOrigin origin = SmartSettingsOrigin.Of(settings);
+            CentralRow(origin, edit, rowEnabled, modeSeg, "SmartMode");
+            CentralRow(origin, edit, rowRing, ring, "Ring");
+            CentralRow(origin, edit, rowSchedule, schedule, "RestartSchedule");
+            CentralRow(origin, edit, rowDay, dayBox, "RestartDay");
+            CentralRow(origin, edit, rowWeek, weekBox, "MonthlyWeek");
+            CentralRow(origin, edit, rowTime, timeBox, "RestartWindowStart");
+            CentralRow(origin, edit, rowDeadline, deadlineBox, "RestartDeadlineHours");
+            CentralRow(origin, edit, rowOptional, optionalToggle, "IncludeOptional");
+            CentralRow(origin, edit, rowBios, biosToggle, "AllowBios");
+            CentralRow(origin, edit, rowEnforce, enforceSeg, "RestartEnforcement");
+            CentralRow(origin, edit, rowActive, activeHoursToggle, "ForceOutsideActiveHoursOnly");
+            CentralRow(origin, edit, rowBlock, blockToggle, "BlockVendorRestarts");
+        }
+
+        void CentralRow(SmartSettingsOrigin origin, bool edit, SettingRow row, Control control, string name)
+        {
+            string text;
+            if (!rowText.TryGetValue(row, out text)) rowText[row] = text = row.Desc;
+            bool central = origin.IsCentral(name);
+            row.Desc = central ? origin.Words + ". " + text : text;
+            control.AccessibleDescription = central ? origin.Words : control == timeBox ? "Pick a time or type one, for example 12:15" : null;
+            control.Enabled = edit && !central;
+            row.Dim = !edit || central;
+            row.Invalidate();
+        }
+
+        string CentralLine(DateTime now)
+        {
+            string line = SmartSettingsOrigin.Of(settings).FeedLine(now);
+            return line == null ? "" : " " + line;
+        }
+
+        internal static List<SmartRow> WaitRows(SmartStatus smart, DateTime now)   // 1.5 (C): also for Remote PC
         {
             List<SmartRow> rows = new List<SmartRow>();
             foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in SmartPageText.Groups(smart))
@@ -390,7 +454,7 @@ namespace PatchVice
             return rows;
         }
 
-        List<SmartRow> HealthRows()
+        internal static List<SmartRow> HealthRows(SmartStatus smart)   // 1.5 (C): also for Remote PC
         {
             List<SmartRow> rows = new List<SmartRow>();
             if (smart == null) return rows;
@@ -591,6 +655,26 @@ namespace PatchVice
             if (Menus.Copy(text)) { Log("Copied the Smart updates status for a ticket."); if (Host != null) Host.Note("Copied for the ticket."); }
         }
 
+        // ---------- 1.5 (B1): reports ----------
+
+        public FlatButton ExportPlanButton { get { return exportPlan; } }
+
+        void OpenReportsFolder()
+        {
+            string folder = ReportHistory.Folder;
+            if (Demo) { Log("Demo: would open " + folder); if (Host != null) Host.Note("Demo: no folder is opened."); return; }
+            if (!System.IO.Directory.Exists(folder)) { ShowResult(ResultKind.Info, "There is no report yet.", "Smart updates writes one after each run."); return; }
+            string err = ResultActions.Reveal(folder);
+            if (err != null) ShowResult(ResultKind.Failed, "The reports folder could not be opened.", err);
+        }
+
+        void ExportPlan()
+        {
+            SmartStatus st = smart;
+            if (st == null || st.Items.Count == 0) return;
+            ExportCsv("PatchVice-plan", delegate (string sep) { return PlanCsv.Make(st, sep); });
+        }
+
         void AskRestart()
         {
             if (Dlg.Choose(FindForm(), "Restart this PC?", "Windows will restart in 30 seconds. Save your work first.", "Restart now", "Not now") != 0) return;
@@ -610,6 +694,8 @@ namespace PatchVice
             l.Add(new PageCommand("Run Smart updates now", "Starts the background run", delegate { RunNow(); }));
             l.Add(new PageCommand("Copy the Smart updates status", "A short text for a ticket", delegate { CopyStatus(); }));
             l.Add(new PageCommand("Open the log folder", "The logs of the installs", delegate { OpenLogFolder(); }));
+            l.Add(new PageCommand("Open the reports folder", "The report of each day", delegate { OpenReportsFolder(); })); // 1.5 (B1)
+            l.Add(new PageCommand("Export the plan", "What waits and why, as a CSV file", delegate { ExportPlan(); }));
             return l;
         }
 

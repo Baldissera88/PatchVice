@@ -47,6 +47,7 @@ namespace PatchVice
                 string[] pf = SvcPrograms.ProgramFiles();
                 SvcWorkerDeps d = new SvcWorkerDeps();
                 d.SmartEnabled = TrayLockRules.SmartEnabled;
+                d.AgentWanted = delegate { return Policy.SettingsFeed != null && !SmartSettingsReader.AnyPolicy(); }; // 1.5 (B2)
                 d.TrayWanted = delegate { return TrayLockRules.TrayWanted(Policy.ServiceTray, TrayLockRules.SmartEnabled(), Policy.LockTrayPolicy); };
                 d.TrayLocked = delegate { return Policy.LockTray; };
                 d.Store = new SvcFileStore(Path.Combine(SmartPaths.Root, "service.json"));
@@ -57,6 +58,7 @@ namespace PatchVice
                 d.MultiSession = SvcOs.IsMultiSessionHost();
                 d.Log = log.Write;
                 d.Version = AppInfo.Version;
+                d.RunNow = new SvcRunNow(Path.Combine(SmartPaths.Root, SvcRunNow.FileName));   // 1.5 (C)
                 worker = new SvcWorker(d);
                 string err = SvcConfigNative.Apply();
                 if (err != null) log.Write("Service options: " + err);

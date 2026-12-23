@@ -171,7 +171,18 @@ namespace PatchVice
         public static SmartAgentDeps Deps(Action<string> log)
         {
             SmartAgentDeps d = new SmartAgentDeps();
-            d.Settings = delegate { return SmartSettingsReader.Read(); };
+            // 1.5 (B2): the central settings are fetched here, once per run; everyone else reads the copy this leaves.
+            CentralSettingsResult central = null;
+            d.Settings = delegate
+            {
+                string feed = Policy.SettingsFeed;
+                if (central == null && feed != null && !SmartSettingsReader.AnyPolicy())
+                {
+                    SmartPaths.Ensure();
+                    central = CentralSettingsClient.ForThisPc(log).Read(feed, Policy.SettingsFeedMaxAgeDays);
+                }
+                return SmartSettingsReader.Read(central);
+            };
             d.Store = new SmartStoreAdapter();
             d.Planner = new SmartPlannerAdapter();
             d.Health = new SmartHealthAdapter();
@@ -229,7 +240,16 @@ namespace PatchVice
             };
             // 1.4 (B, fleet hold): the hold feed of the policy HoldFeed; this PC reports what it installed and what failed (hf=, hi=).
             d.HoldFeed = delegate { return HoldFeedClient.ForThisPc(log).Read(Policy.HoldFeed, Policy.HoldFeedMaxAgeDays); };
+            // 1.5 (A): the approval list of the policy ApprovalFeed.
+            d.ApprovalFeed = delegate { return ApprovalFeedClient.ForThisPc(log).Read(Policy.ApprovalFeed, Policy.ApprovalFeedMaxAgeDays); };
             FleetHoldStatus.History = delegate { return Wiring.NewHistory().Read(1000); };
+            // 1.5 (B1): the fleet report: kept on the PC and sent to the place of the policy StatusDrop.
+            d.StatusDrop = delegate (FleetReport report)
+            {
+                SmartPaths.Ensure();
+                StatusDropWriter.ForThisPc(log).Run(report);
+            };
+            d.RecentHistory = delegate { return Wiring.NewHistory().Read(1000); };
             d.Log = log;
             return d;
         }

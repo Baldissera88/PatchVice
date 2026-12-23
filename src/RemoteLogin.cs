@@ -127,7 +127,7 @@ namespace PatchVice
             Settings.Set("LastAccount", user);
         }
 
-        public static bool Prompt(IWin32Window owner, string computer, int lastError, ref string user, out string password, out bool save)
+        public static bool Prompt(IWin32Window owner, string computer, int lastError, ref string user, out string password, out bool save, bool offerSave = true)
         {
             password = null;
             save = false;
@@ -152,7 +152,7 @@ namespace PatchVice
                     }
                 }
                 uint package = 0;
-                int r = CredUIPromptForWindowsCredentials(ref ui, lastError, ref package, inBuf, (uint)inSize, out outBuf, out outSize, ref save, 0x1 | 0x2);
+                int r = CredUIPromptForWindowsCredentials(ref ui, lastError, ref package, inBuf, (uint)inSize, out outBuf, out outSize, ref save, offerSave ? 0x1 | 0x2 : 0x1);   // 1.5 (C): no "remember" box when nothing is saved
                 if (r != 0) return false;
                 StringBuilder u = new StringBuilder(514), d = new StringBuilder(338), p = new StringBuilder(514);
                 int ul = u.Capacity, dl = d.Capacity, pl = p.Capacity;

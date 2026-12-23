@@ -29,6 +29,8 @@ namespace PatchVice
         // 1.4 (B, fleet hold): the updates that failed (hf=) and that were installed (hi=) in the last 14 days, vendor:id, newest first,
         // at most 8 each. Null: not in the line (an older agent).
         public List<string> FailedKeys, InstalledKeys;
+        // 1.5 (A): updates that wait for approval (apw=). Null: approval is not required, or an older agent.
+        public int? AwaitingApproval;
     }
 
     // The PV1 line of the status remediation: the mirror of the script (Line) and the strict reader (Parse).
@@ -68,6 +70,7 @@ namespace PatchVice
             if (s.Bios.HasValue) head += "|bios=" + Num(s.Bios);
             string sbc = SecureBootCertRules.CleanCode(s.Sbc); // 1.4 (A)
             if (sbc != null) head += "|sbc=" + sbc;
+            if (s.AwaitingApproval.HasValue) head += "|apw=" + Num(s.AwaitingApproval); // 1.5 (A)
             // 1.4 (B, fleet hold): hf= and hi=, whole entries that fit; 60 characters stay free for the other fields and the summary.
             if (s.FailedKeys != null || s.InstalledKeys != null)
             {
@@ -168,6 +171,7 @@ namespace PatchVice
                     case "cves": s.Cves = Int(v); break;
                     case "bios": s.Bios = Int(v); break;
                     case "sbc": s.Sbc = SecureBootCertRules.CleanCode(v); break; // 1.4 (A)
+                    case "apw": s.AwaitingApproval = Int(v); break; // 1.5 (A)
                     case "hf": s.FailedKeys = FleetHoldKeys.ParseList(v); break;
                     case "hi": s.InstalledKeys = FleetHoldKeys.ParseList(v); break;
                     case "sum": s.Summary = Clean(v, SmartRollout.MaxLine); break;
@@ -199,6 +203,8 @@ namespace PatchVice
         public int Devices, Reporting, RestartPending, Overdue, Health, Errors, NotReporting, Conflicts, ReportOnly;
         // 1.4 (A): PCs that report a Secure Boot certificate state that is not done (see SecureBootCertRules.NeedsAttention).
         public int SecureBoot;
+        // 1.5 (I): PCs with updates that wait for approval.
+        public int AwaitingApproval;
     }
 
     public static class SmartFleet
@@ -306,6 +312,8 @@ namespace PatchVice
             return c.HasValue ? SecureBootCertRules.Label(c.Value) : "";
         }
 
+        // 1.5 (I)
+        public static bool IsWaitingForApproval(SmartDevice d) { return d.Status != null && d.Status.AwaitingApproval.GetValueOrDefault() > 0; }
         public static bool IsRestart(SmartDevice d) { return d.Status != null && d.Status.RestartPending == true; }
         // The PC only reports (policy SmartMode = ReportOnly): it installs nothing and never restarts.
         public static bool IsReportOnly(SmartDevice d) { return d.Status != null && d.Status.Mode == "ReportOnly" && d.Status.On != false; }
@@ -325,11 +333,12 @@ namespace PatchVice
                 if (HasConflicts(d)) r.Conflicts++;
                 if (IsReportOnly(d)) r.ReportOnly++;
                 if (HasSecureBootWork(d)) r.SecureBoot++; // 1.4 (A)
+                if (IsWaitingForApproval(d)) r.AwaitingApproval++; // 1.5 (I)
             }
             return r;
         }
 
-        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days", "Other update tools", "Report only" };
+        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days", "Other update tools", "Report only", "Waits for approval" };   // 1.5 (I)
         public static readonly string[] RingFilters = { "All rings", "Pilot", "Early", "Broad", "No ring" };
 
         public static bool Matches(SmartDevice d, int filter, int ring, string search, DateTime now)
@@ -343,6 +352,7 @@ namespace PatchVice
                 case 5: if (!IsStale(d, now.ToUniversalTime())) return false; break;
                 case 6: if (!HasConflicts(d)) return false; break;
                 case 7: if (!IsReportOnly(d)) return false; break;
+                case 8: if (!IsWaitingForApproval(d)) return false; break; // 1.5 (I)
             }
             if (ring > 0)
             {
@@ -421,7 +431,7 @@ namespace PatchVice
             char c = string.IsNullOrEmpty(sep) ? ',' : sep[0];
             StringBuilder b = new StringBuilder();
             AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Mode", "Waiting", "Installed", "Held", "Restart pending",
-                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Secure Boot certificates", "Failed updates (14 days)", "Installed updates (14 days)", "Error", "Summary");
+                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Secure Boot certificates", "Failed updates (14 days)", "Installed updates (14 days)", "Waiting for approval", "Error", "Summary");
             foreach (SmartDevice d in list)
             {
                 Pv1Status s = d.Status;
@@ -435,6 +445,7 @@ namespace PatchVice
                     d.LastReport.HasValue ? d.LastReport.Value.ToUniversalTime().ToString(iso, CultureInfo.InvariantCulture) : "",
                     SecureBootText(d),
                     s == null || s.FailedKeys == null ? "" : string.Join(" ", s.FailedKeys.ToArray()), s == null || s.InstalledKeys == null ? "" : string.Join(" ", s.InstalledKeys.ToArray()),
+                    s == null || !s.AwaitingApproval.HasValue ? "" : N(s.AwaitingApproval),   // 1.5 (I)
                     s == null ? "No status line" : s.Error, s == null ? "" : s.Summary);
             }
             return b.ToString();

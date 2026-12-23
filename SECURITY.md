@@ -28,7 +28,7 @@ PatchVice is a program that installs software, so what it runs is the main thing
 - **An install runs the vendor's own package.** When you choose to install, PatchVice downloads the vendor's file (a Dell Update Package, an HP SoftPaq, a Lenovo package) and starts it with the silent switches the vendor's catalog gives. It runs with the rights of the user who started PatchVice, which must be an administrator, or SYSTEM when Intune or Configuration Manager runs it. PatchVice runs nothing else that it downloaded. It does not run a file that came from anywhere other than the vendor.
 - **Tools of Windows.** PatchVice reads a catalog cabinet with `expand.exe` of Windows, and suspends BitLocker with the tools of Windows. Their output is read as text.
 - **A BIOS update is the riskiest step**, since a failed one can leave a PC that does not start. PatchVice starts it only on AC power with at least 30 percent battery (unless you allow battery in Settings, and never when a policy requires AC power), only after a clear confirmation in the window, and last. On the command line it must be asked for by name with `/kind bios`.
-- **PatchVice has no agent and no service.** It runs only when someone or something starts it. Intune remediations and Configuration Manager run it on their schedule, not PatchVice.
+- **On a schedule only when you set it up.** The MSI installs PatchVice Service, and Smart updates (off until you turn it on) runs PatchVice on a schedule, as the local system. Intune remediations and Configuration Manager can run it too.
 - **Policies limit it.** `ReadOnly`, `DisableBiosUpdates`, `AllowedKinds` and `RequireAcPower` under `HKLM\SOFTWARE\Policies\PatchVice` are enforced in the window and on the command line. `DisableGraphSignIn` turns off the pages for administrators.
 
 ## How downloads are verified
@@ -54,7 +54,7 @@ PatchVice is a program that installs software, so what it runs is the main thing
 ## Passwords and tokens
 
 - **BIOS passwords are never stored.** The password is typed in the window, or read from the file you name for the run, and is held in memory for that one update. It is not written to the settings, the history or the log. A password file on disk is yours to protect: keep it where only the account that runs PatchVice can read it, and delete it after the run. For Dell it is a plain text file, for HP the `.bin` file that HP's password tool makes.
-- **The sign-in to Intune uses your browser.** PatchVice never sees your Entra ID password. It gets tokens for delegated permissions only, listed in [Microsoft Graph permissions](README.md#microsoft-graph-permissions). Tokens go only to `graph.microsoft.com` and `login.microsoftonline.com`, over https. The upload of a BIOS app goes to the address Intune gives in Azure Blob Storage, and no token is sent there. The refresh token is kept only if you choose to stay signed in, encrypted with DPAPI for your Windows user.
+- **The sign-in to Intune uses your browser.** PatchVice never sees your Entra ID password. It gets tokens for delegated permissions only, listed in [Microsoft Graph permissions](README.md#microsoft-graph-permissions). Tokens go only to `graph.microsoft.com` and `login.microsoftonline.com`, and, for an Azure central store, to your own `<account>.blob.core.windows.net`, over https. The upload of a BIOS app goes to the address Intune gives in Azure Blob Storage, and no token is sent there. The refresh token is kept only if you choose to stay signed in, encrypted with DPAPI for your Windows user.
 - **Publishing needs your say.** Nothing is created in Intune until you press Publish, and an assignment is made only if you ask for it.
 
 ## The trust model
@@ -69,6 +69,24 @@ What PatchVice keeps and sends is in [PRIVACY.md](PRIVACY.md).
 - **GitHub is trusted for PatchVice's own updates.** `SHA256SUMS.txt` comes from the same release as the files, so it shows that a download is complete and unchanged on the way, not who made the release.
 
 What remains open, by design: the exe and MSI are not code signed (see the [Roadmap](ROADMAP.md)), so SmartScreen warns and AppLocker or WDAC need your own certificate; someone who controls the GitHub release can hold back a newer release or publish a file with a matching `SHA256SUMS.txt`; a BIOS password in a file is only as safe as that file; and the vendors are trusted for their own updates.
+
+## The central store (1.5)
+
+The central store is a file share or an Azure storage account that you own. **The store enforces who may do what, not PatchVice.** The page only offers what your role allows.
+
+- **Three groups.** Admins change settings, approvals and holds, and can remove reports. Operators change approvals and holds. Readers read. Keep the Admins group small: the settings can turn Smart updates on and shorten restart deadlines. Whoever owns the storage account or the file server can do all of this too.
+- **The PCs** can write their report and read the lists and settings. They cannot change an approval, a hold or a setting. On a share they use their computer account, and a PC can replace only its own report. In Azure they use two keys (SAS) in policy values, see below.
+- **Every user of a PC can read the keys of the PCs.** Policy values are readable by all users. So any user of a PC can read the approval, hold and settings files, and can write a false report. That is why the keys have minimal rights (one only creates and writes in the reports container, one only reads the other two) and why reports are only information.
+- **On a share,** another domain computer could create a report file under a PC's name first. That PC's report is then blocked until an administrator removes the file.
+- **Reports are information, not proof.** Someone with the report key can write a report under any computer name. So nothing is installed because of a report. A person approves. A false report of failures can at most cause a hold, which stops an install.
+- **What a stolen key allows:** writing false or many reports, and reading the approval list, holds and settings, until the end date. Nothing more.
+- **How to end a key:** rotate the access key `key1` of the storage account, run the set-up script again and set the new values on the PCs. Deleting the access rule alone is not enough if you run the script again, because it makes the rule again under the same name.
+- **The set-up scripts** are made by PatchVice and never run by it. Read them first and try them with `-WhatIf`. The values file they write holds the keys: keep it for administrators only.
+- **The approve first and hold lists only ever stop or allow.** An approval cannot make an update install that Smart updates would not install anyway. An approval list that cannot be read and has no young copy approves nothing. Holds from a saved copy stay until the list can be read again, and holds from the central settings never remove a local hold.
+- **Central settings** can change only a fixed list of Smart updates settings. They cannot point a PC to another catalog, list or store, and they are ignored when a Smart updates settings policy is set. A PC that cannot read them and has no young copy only reports.
+- **Remote PC and Check now** use the administrative share, so they need an administrator of the other PC. Check now writes an empty file, whose content is never read.
+
+Version 1.5.0 has not yet been run against real Azure, Entra, Intune or file server systems. Check the rights on your own store before you rely on them.
 
 ## Checking a download
 

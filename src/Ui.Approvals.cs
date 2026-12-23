@@ -125,6 +125,7 @@ namespace PatchVice
     {
         public string Get(string pathOrUrl, CancellationToken c) { throw new AdminGraphException(404, "There is no tenant in the demo."); }
         public string Post(string pathOrUrl, string json, CancellationToken c) { return ""; }
+        public string Patch(string pathOrUrl, string json, CancellationToken c) { return ""; } // 1.5 (E)
     }
 
     // The driver approvals tab of the Fleet page.

@@ -62,6 +62,7 @@ namespace PatchVice
         }
 
         static string writeError;
+        static SmartSettingsOrigin written;
 
         const int MaxHolds = 500;
         const int MaxHoldLength = 200;
@@ -80,23 +81,83 @@ namespace PatchVice
             return false;
         }
 
+        // 1.5 (B2): the copy of the central settings on this PC. It never asks the network; the agent fetches the file itself and
+        // passes it to Read. Tests replace these.
+        public static Func<CentralSettingsResult> CentralSource = CachedCentral;
+        public static Func<string> DeviceName = delegate { return Environment.MachineName; };
+
+        static CentralSettingsResult CachedCentral()
+        {
+            string feed = Policy.SettingsFeed;
+            return feed == null ? null : CentralSettingsClient.ForThisPc(null).CachedQuick(feed, Policy.SettingsFeedMaxAgeDays); // 1.5 review
+        }
+
         public static SmartSettings Read()
+        {
+            return Read(null);
+        }
+
+        // 1.5 (B2): the order is defaults, local, central, policy. With any Smart policy set, the values come from policy and the
+        // defaults only, as before 1.5: local and central settings are then both ignored. Without one, each value the central
+        // settings give wins over the local one, and the local settings give the rest. central null: the copy on this PC.
+        public static SmartSettings Read(CentralSettingsResult central)
         {
             SmartSettings s = Defaults(Ring.Broad);
             if (AnyPolicy())
             {
                 s.FromPolicy = true;
                 Apply(s, delegate (string n) { return Policy.SmartValue(n); });
+                SmartSettingsOrigin.Attach(s, null, null, null);
             }
             else
             {
-                Apply(s, delegate (string n)
+                string group = null;
+                Dictionary<string, object> values = null;
+                try
+                {
+                    if (central == null && CentralSource != null) central = CentralSource();
+                    if (central != null && central.Settings != null)
+                    {
+                        group = central.Settings.GroupOf(DeviceName(), Policy.CentralGroup);
+                        values = central.Settings.For(group);
+                    }
+                    else if (central != null && central.Missing)
+                    {
+                        // 1.5 review: a SettingsFeed is set, but there is neither the file nor a copy young enough. The PC does
+                        // not go back to its local settings: it only reports. The holds of a copy that is too old still count.
+                        values = CentralSettings.NewValues();
+                        values["SmartMode"] = SmartMode.ReportOnly.ToString();
+                        if (central.Stale != null)
+                        {
+                            object old;
+                            if (central.Stale.For(central.Stale.GroupOf(DeviceName(), Policy.CentralGroup)).TryGetValue("Holds", out old)) values["Holds"] = old;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // 1.5 review: what cannot be worked out is not taken for "no central settings".
+                    values = null;
+                    if (central != null && (central.Missing || central.Settings != null))
+                    {
+                        values = CentralSettings.NewValues();
+                        values["SmartMode"] = SmartMode.ReportOnly.ToString();
+                    }
+                }
+                Func<string, object> local = delegate (string n)
                 {
                     string v = null;
                     try { v = LocalGet == null ? null : LocalGet(LocalName(n)); }
                     catch (Exception) { }
                     return string.IsNullOrEmpty(v) ? null : v;
-                });
+                };
+                Apply(s, delegate (string n) { return SmartSettingsOrigin.Layer(values, n, local); });
+                // 1.5 review: holds are a union. The local holds stay, the central ones (default and group) are added.
+                object centralHolds;
+                if (values != null && values.TryGetValue("Holds", out centralHolds) && centralHolds is string[])
+                    foreach (string h in (string[])centralHolds)
+                        if (!string.IsNullOrEmpty(h) && !HasEntry(s.Holds, h)) s.Holds.Add(h);
+                SmartSettingsOrigin.Attach(s, central, group, values);
             }
             ApplyGlobal(s);
             return s;
@@ -235,6 +296,7 @@ namespace PatchVice
         {
             if (s == null || LocalSet == null) return;
             writeError = null;
+            written = SmartSettingsOrigin.Of(s); // 1.5 (B2): a value set centrally is not copied to the local settings
             Set("SmartUpdates", s.Enabled && s.Mode != SmartMode.Off ? "1" : "0");
             Set("SmartMode", (s.Enabled ? s.Mode : SmartMode.Off).ToString());
             Set("Ring", s.Ring.ToString());
@@ -244,7 +306,13 @@ namespace PatchVice
             WriteWait("WaitBiosDays", s, UpdateKind.Bios, d[2]);
             WriteWait("WaitSoftwareDays", s, UpdateKind.Software, d[3]);
             Set("CriticalSkipsWait", s.CriticalSkipsWait ? "1" : "0");
-            Set("Hold", s.Holds.Count == 0 ? null : string.Join("\n", s.Holds.ToArray()));
+            // 1.5 review: the local holds are what is left without the central ones, so a central hold is never copied to this PC
+            // and a local hold is never lost.
+            List<string> own = new List<string>();
+            foreach (string h in s.Holds)
+                if (written == null || !HasEntry(new List<string>(written.CentralHolds), h)) own.Add(h);
+            try { LocalSet(LocalName("Hold"), own.Count == 0 ? null : string.Join("\n", own.ToArray())); }
+            catch (Exception ex) { if (writeError == null) writeError = ex.Message; }
             List<string> kinds = new List<string>();
             foreach (UpdateKind k in s.Kinds) kinds.Add(k.ToString().ToLowerInvariant());
             Set("Kinds", string.Join(",", kinds.ToArray()));
@@ -271,11 +339,13 @@ namespace PatchVice
             Set("BlockVendorRestarts", s.BlockVendorRestarts ? "1" : "0");
             string err = writeError;
             writeError = null;
+            written = null;
             if (err != null) throw new InvalidOperationException("The Smart updates settings could not be saved for this PC: " + err);
         }
 
         static void Set(string policyName, string value)
         {
+            if (written != null && written.IsCentral(policyName)) return; // 1.5 (B2)
             try { LocalSet(LocalName(policyName), value); }
             catch (Exception ex) { if (writeError == null) writeError = ex.Message; }
         }
@@ -486,7 +556,7 @@ namespace PatchVice
         static bool HasControl(string s)
         {
             foreach (char c in s)
-                if (c < ' ' || c == 0x7f) return true;
+                if (c < ' ' || c == 0x7f || HoldFeed.IsHiddenMark(c)) return true; // 1.5 review
             return false;
         }
 

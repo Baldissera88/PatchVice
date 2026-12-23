@@ -209,6 +209,9 @@ namespace PatchVice
     {
         public Func<DateTime> Now = delegate { return DateTime.Now; };
         public Func<bool> SmartEnabled;
+        // 1.5 (B2): true when the daily run is needed although Smart updates are off, to fetch the central settings that can
+        // turn them on. Null: never.
+        public Func<bool> AgentWanted;
         public Func<bool> TrayWanted;
         // LockTray: the watchdog brings back a tray that the user ended only when it is on. Null: always (as 1.3.0).
         public Func<bool> TrayLocked;
@@ -221,6 +224,8 @@ namespace PatchVice
         public Action<string> Log = delegate (string s) { };
         public string Version = "";
         public Random Random;
+        // 1.5 (C): "Check now" from another PC (Smart\run-now.request). Null: not looked for.
+        public SvcRunNow RunNow;
     }
 
     // The service's work: the schedule, the tray starter and the watchdog. OnStart only starts the thread; Stop returns at once.
@@ -306,6 +311,12 @@ namespace PatchVice
             catch (Exception) { return false; }
         }
 
+        bool AgentWanted()
+        {
+            try { return d.AgentWanted != null && d.AgentWanted(); }
+            catch (Exception) { return false; }
+        }
+
         void Loop()
         {
             d.Log("PatchVice Service " + d.Version + " started. Daily run " + SvcSchedule.DailyTime(d.Now(), state.DailyMinutes).ToString("HH:mm") + ".");
@@ -325,8 +336,12 @@ namespace PatchVice
             int n = tray.Tick(now);
             if (n > 0) lock (gate) traysStarted += n;
             bool running = d.Agent.IsRunning();
+            // 1.5 (C): an administrator asked from another PC.
+            // 1.5 review: one answer for both uses, and a PC that waits for its central settings can be asked to check too.
+            bool wanted = Enabled() || AgentWanted();
+            if (d.RunNow != null && d.RunNow.Check(now, wanted, running, d.Log)) lock (gate) SvcSchedule.AskRunNow(state);
             SvcTrigger t;
-            lock (gate) t = SvcSchedule.Due(state, now, Enabled(), running);
+            lock (gate) t = SvcSchedule.Due(state, now, wanted, running); // 1.5 (B2)
             if (t == SvcTrigger.None) return;
             string error;
             if (d.Agent.Start(out error))

@@ -1,8 +1,8 @@
 # PatchVice guide
 
-A practical guide to PatchVice 1.0.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
+A practical guide to PatchVice 1.5.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
 
-**In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Packages](#packages) · [Secure Boot certificates](#secure-boot-certificates) · [Fleet holds](#fleet-holds) · [Compare and switch](#compare-and-switch) · [Lenovo: fewer Not sure](#lenovo-detection-programs-and-ssd-firmware) · [ADMX for Group Policy and Intune](#admx-for-group-policy-and-intune) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
+**In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Central](#central) · [Remote PC](#remote-pc) · [Packages](#packages) · [Secure Boot certificates](#secure-boot-certificates) · [Fleet holds](#fleet-holds) · [Compare and switch](#compare-and-switch) · [Lenovo: fewer Not sure](#lenovo-detection-programs-and-ssd-firmware) · [ADMX for Group Policy and Intune](#admx-for-group-policy-and-intune) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
 
 ## The window
 
@@ -11,11 +11,11 @@ PatchVice has a sidebar with the pages, a top bar with Back and Forward, **Open*
 | Group | Pages |
 |---|---|
 | Start | **Home** |
-| This PC | **Updates**, **Drivers**, **Software**, **History** |
-| Administrators | **Fleet**, **Packages** |
+| This PC | **Updates**, **Smart updates**, **Compare**, **Drivers**, **BIOS settings**, **Software**, **History** |
+| Administrators | **Fleet**, **Central**, **Remote PC**, **Packages** |
 | Bottom | **Settings**, **Help**, and the fold button |
 
-The pages under This PC are for the PC where PatchVice runs. The pages for administrators sign in to Intune and are about your tenant. If your administrator turned the sign-in off with a policy, **Fleet** is hidden.
+The pages under This PC are for the PC where PatchVice runs. **Fleet** and **Packages** sign in to Intune and are about your tenant. **Central** is about your own central store, and **Remote PC** about one other PC on your network. If your administrator turned the sign-in off with a policy, **Fleet** is hidden.
 
 **Run as administrator to install.** A scan needs no special rights. Installing a BIOS, driver or firmware update does: start PatchVice as administrator, or run it through Intune or Configuration Manager. When it does not have the rights, the install button says so.
 
@@ -51,6 +51,8 @@ The list of what is new for this PC, grouped as **BIOS**, **Drivers**, **Firmwar
 **The order.** Drivers first, then firmware, software and docks, and the BIOS last. An update that needs another one waits for it.
 
 **Show up to date and not for this PC** adds the rows that are not offered, each with its reason, so you can see why something is missing. The search box filters by name.
+
+**Export CSV** saves the list of updates to a CSV file, for a ticket or a spreadsheet.
 
 **Pending restart.** If a restart is waiting on the PC, PatchVice stops the run and asks you to restart first, because installing on top of a pending restart can fail. PatchVice never restarts the PC by itself.
 
@@ -115,6 +117,43 @@ Approving drivers changes what your devices get, so try a pilot profile first. T
 
 The tab **Security** shows each advisory with how many PCs may be exposed, at most, known exploited first. See [Security advisories](#security-advisories). **Smart updates** has a column **BIOS settings** with the number of settings that differ from the policy.
 
+### Smart updates in Fleet
+
+![Fleet, Smart updates: the status of every PC](images/patchvice-fleet-smart.png)
+
+The tab **Smart updates** shows the status of every PC. **Source** says where it comes from: **Intune remediation** (sign in to Intune) or, when a central store is set, **Central store** (no Intune sign-in needed). The tab **Holds** is described in [Fleet holds](#fleet-holds).
+
+## Central
+
+For administrators who have set up a [central store](CENTRAL.md): **Central** in the group Administrators. The card **Central store** shows the store and your role (admin, operator or reader), with **Sign in** or **Switch account** (Azure), **Read again** and **Change the store...**. The tabs:
+
+| Tab | What you do there |
+|---|---|
+| **Devices** | See every PC that reports, filter and search, **Export...**, look at one PC, **Open in Remote PC**, **Remove the report** |
+| **Approvals** | Approve or withdraw updates when you use approve first |
+| **Holds** | Hold, release or pin updates that failed, and **Save to the store** |
+| **Settings** | Smart updates settings for all PCs or for groups of PCs |
+| **Setup** | The roles, the set-up script and the policy values |
+
+The whole story, with set-up, is in [CENTRAL.md](CENTRAL.md).
+
+![Central, Devices](images/patchvice-central-devices.png)
+
+## Remote PC
+
+**Remote PC** in the group Administrators shows the Smart updates of another PC on your network. It only reads, over the administrative share of that PC (`\\PC-0123\C$`). You need to be an administrator on it.
+
+![Remote PC: what waits on another PC and why](images/patchvice-remote.png)
+
+1. Type the name in **Computer name** and press **Connect**. If access is refused, **Use another account** opens the Windows sign-in box. PatchVice never saves that password.
+2. The page shows **Restart pending**, **What waits and why**, **Installed recently**, **Health check**, **Other update tools on that PC**, **History** and **Log of PatchVice Service**.
+3. **Export the plan (CSV)** and **Export the status (JSON)** save them.
+4. **Check now** asks PatchVice Service on that PC to start one run. You confirm it first. The mode of that PC decides whether anything installs. A request within 5 minutes of the last one, or while a run is going, is not started.
+
+**Check now** is not available when the other PC has a PatchVice older than 1.5, has no PatchVice Service log (for example a PC with scheduled tasks only), cannot be read, or your own PC has the policy `ReadOnly`.
+
+At the bottom, **System drive of remote PCs** is `C:` unless your PCs use another letter. A status older than 7 days is marked. Smart updates off on the other PC still shows the history and the log.
+
 ## Packages
 
 ![Packages: a BIOS app for Intune, built as an .intunewin file](images/patchvice-packages.png)
@@ -150,6 +189,19 @@ Choose which kinds to handle (Drivers, Firmware, Vendor software, Docks, and BIO
 | The same remediation script | The remediation of the noncompliant setting of the configuration item |
 
 PatchVice has to be installed on the PCs, for example with the MSI as a Win32 app. Run both scripts as the system account, with the 64-bit PowerShell.
+
+### Smart updates rollout
+
+The tab **Smart updates rollout** saves the scripts, ring `.reg` files, ADMX and ConfigMgr MOF, see [Roll out with Intune](SMART-UPDATES.md#roll-out-with-intune).
+
+**Ring settings as Intune policy** (the card on the same tab) makes one configuration profile for each ring in Intune, so you do not import the files by hand:
+
+1. Press **Publish to Intune...**. A preview lists what will be created or changed. Nothing is sent until you press **Continue...** and then **Publish**.
+2. Press **Assign to a group...**, choose the profile, find the group (or paste its object id), and press **Assign**. Nothing is assigned before you do this. PatchVice assigns a ring profile only when it has no assignments. Add further groups in Intune.
+
+The profiles are called **PatchVice Smart updates - Pilot**, **- Early** and **- Broad**, and carry a mark in their description. PatchVice changes only profiles with its mark and never deletes one. A profile with the same name but without the mark is left alone, and that ring is not published. Settings that you added by hand to a marked profile are removed at the next publish; the preview says so. When a profile changed after the preview, publishing stops with "changed since the preview"; look at the new preview and publish again. It needs the permission `DeviceManagementConfiguration.ReadWrite.All`, and the group search needs **Look up groups** in Settings. Read only mode and the demo publish nothing.
+
+These profiles set Smart updates settings, so PCs that get them ignore [central settings](CENTRAL.md#central-settings).
 
 ## Smart updates
 
@@ -215,6 +267,11 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 | Restart pending | A restart is already needed. It goes in the next window |
 | Needs a decision | PatchVice is not sure it fits this PC. Decide on the Updates page |
 | Failed, tries again | The install failed. It tries again after 1, 2 and 4 days, three times at most |
+| Waits for approval | [Approve first](CENTRAL.md#approve-first) is on and nobody has approved it yet, or the approval list cannot be read |
+
+**Reports and export.** **Open the reports folder** opens the daily reports this PC has kept (30 days), and **Export the plan** saves what waits and why as a CSV file.
+
+**Set centrally.** A value marked "Set centrally (group Office)" comes from your administrator's [central settings](CENTRAL.md#central-settings) and cannot be changed here. When the page says that the central settings could not be read and this PC only reports, nothing is installed and nothing restarts until they can be read again.
 
 **The restart did not happen.** Open the page: it shows the restart deadline, and after the deadline why the restart waits (see **Why didn't my PC restart?** below). PatchVice does not restart in a call or a presentation, and it asks for an automatic restart at most once in 12 hours. A restart tonight that was missed by more than 60 minutes (the PC was asleep) is dropped, and you are asked again. Check that the task `\PatchVice\Smart updates notices` exists (`PatchVice.exe /smartstatus`) and that the icon is in the tray.
 
@@ -373,7 +430,7 @@ An update that fails on the Pilot and Early PCs is held for everyone, so the Bro
 4. **Save hold feed...** writes `PatchVice-holds.json`. Put it on a share the PCs can read (read access for Domain Computers, write access only for you) or on an https site, and set the policy `HoldFeed` to the address.
 5. The PCs read it at every Smart updates run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs" and the update is not installed. To release an update, **Release** it and save the feed again; a feed that is not refreshed lets its automatic holds end after 14 days. **Copy as policy holds** gives the held updates as text for the `Hold` policy, one a line.
 
-A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy for `HoldFeedMaxAgeDays` (14) days, the Smart status says the feed could not be read, and the run goes on.
+A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy, the Smart status says the feed could not be read, and the run goes on. The holds of that copy stay until the feed can be read again; the age of the copy alone never drops one (`HoldFeedMaxAgeDays`, 14, only changes what the log says).
 
 Scheduled, for example every night from a task on a server:
 
@@ -407,7 +464,7 @@ For SSD firmware PatchVice does not need the program: it reads the model and fir
 `PatchVice-ADMX-<version>.zip` has two copies of the same policies. They set the same registry values.
 
 - **Group Policy.** Copy `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` into the Central Store (and its `en-US` folder) and replace the old files. The name of the template never changes and each version holds all earlier policies, so your settings stay. The policies are under **Computer Configuration > Administrative Templates > PatchVice**.
-- **Intune.** Import `Intune\PatchVice-1.4.admx` and `Intune\en-US\PatchVice-1.4.adml` under **Devices > Configuration > Import ADMX**. Intune keeps an imported template by its name, so each version has its own (`...PatchVice.v1_4`). Import the new one next to the old one, move your profiles, then delete the old. Intune allows 20 imported ADMX files and only en-US.
+- **Intune.** Import `Intune\PatchVice-1.5.admx` and `Intune\en-US\PatchVice-1.5.adml` under **Devices > Configuration > Import ADMX**. Intune keeps an imported template by its name, so each version has its own (`...PatchVice.v1_5`). Import the new one next to the old one, move your profiles, then delete the old. Intune allows 20 imported ADMX files and only en-US.
 
 The CHANGELOG lists the new policies of each version, so you know when a new import is needed. The template needs no other ADMX file.
 

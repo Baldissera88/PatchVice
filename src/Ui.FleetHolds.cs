@@ -74,10 +74,8 @@ namespace PatchVice
     // The Holds tab of the Fleet page: which updates failed on the Pilot and Early rings, and the hold feed made from it.
     public sealed partial class FleetPage
     {
-        readonly PageStack holdsView = new PageStack();
-        Label lblHoldSummary, lblHoldSettings;
-        ListView lvHolds;
-        Button btnHold, btnRelease, btnPin, btnAutomatic, btnSaveFeed, btnCopyHolds;
+        HoldsPanel holdsView; // 1.5 (I): shared with the Central page
+        Button btnSaveFeed, btnCopyHolds;
         List<FleetHoldDecision> holdDecisions = new List<FleetHoldDecision>();
         List<FleetHoldDevice> holdDevices = new List<FleetHoldDevice>();
         FleetHoldOverrides holdOverrides;
@@ -86,22 +84,11 @@ namespace PatchVice
 
         void BuildHolds()
         {
-            lblHoldSummary = AdminUi.Line("", null, wraps);
-            lblHoldSummary.Font = Fonts.UiSemibold;
-            lblHoldSettings = AdminUi.Note("", wraps);
-            Control note = AdminUi.Note(FleetHoldsView.Note, wraps);
-            btnHold = AdminUi.Button("Hold", "Hold the chosen update for every PC", delegate { SetHold(FleetHoldOverride.Hold); });
-            btnRelease = AdminUi.Button("Release", "Never hold the chosen update, whatever the PCs report", delegate { SetHold(FleetHoldOverride.Release); });
-            btnPin = AdminUi.Button("Pin", "Keep the decision for the chosen update as it is now", delegate { SetHold(FleetHoldOverride.Pin); });
-            btnAutomatic = AdminUi.Button("Automatic", "Remove your decision for the chosen update", delegate { SetHold(null); });
             btnSaveFeed = AdminUi.Primary("Save hold feed...", "Write PatchVice-holds.json to a folder or a file share", delegate { SaveHoldFeed(); });
             btnCopyHolds = AdminUi.Button("Copy as policy holds", "Copy the held updates as text for the Hold policy", delegate { CopyPolicyHolds(); });
-            holdsView.Add(Parts.CardOf("Holds from failures", lblHoldSummary, lblHoldSettings, note,
-                Parts.Wrap(btnHold, btnRelease, btnPin, btnAutomatic, btnSaveFeed, btnCopyHolds)));
-            lvHolds = AdminUi.List("Updates and the hold decision for each", 380, 5, false,
-                "Update|190", "Tried|60|r", "Failed|60|r", "Failed by ring|230", "Decision|130", "Reason|380");
-            lvHolds.SelectedIndexChanged += delegate { SyncHolds(); };
-            holdsView.Add(Parts.CardOf("Updates", lvHolds));
+            holdsView = new HoldsPanel(wraps, FleetHoldsView.Note, btnSaveFeed, btnCopyHolds);
+            holdsView.Chosen += SetHold;
+            holdsView.SelectionChanged += SyncHolds;
         }
 
         FleetHoldOverrides Overrides()
@@ -110,59 +97,31 @@ namespace PatchVice
             return holdOverrides;
         }
 
-        FleetHoldDecision SelectedHold()
-        {
-            return lvHolds != null && lvHolds.SelectedItems.Count == 1 ? lvHolds.SelectedItems[0].Tag as FleetHoldDecision : null;
-        }
-
         void FillHolds()
         {
-            if (lvHolds == null) return;
+            if (holdsView == null) return;
             bool have = smartDevices != null;
-            if (!have && signedIn && !demo && smartScripts == null) MaybeReadSmart();
+            if (!have && smartScripts == null && !UseCentral) MaybeReadSmart();
             FleetHoldOptions o = demo ? new FleetHoldOptions() : FleetHoldOptions.FromPolicy();
             o.Now = SmartNow;
             holdDevices = FleetHoldRules.FromSmart(smartDevices);
             holdDecisions = have ? FleetHoldRules.Decide(holdDevices, o, Overrides().Items) : new List<FleetHoldDecision>();
-            lblHoldSummary.Text = FleetHoldsView.Summary(holdDecisions, holdDevices, have);
-            lblHoldSettings.Text = FleetHoldsView.Settings(o);
-            string selected = SelectedHold() == null ? null : SelectedHold().Key;
-            lvHolds.BeginUpdate();
-            lvHolds.Items.Clear();
-            foreach (FleetHoldDecision d in holdDecisions)
-            {
-                ListViewItem i = AdminUi.Row(d, FleetHoldsView.Row(d));
-                if (d.Hold) i.ForeColor = Theme.ErrFg;
-                else if (d.Failed > 0) i.ForeColor = Theme.WarnFg;
-                lvHolds.Items.Add(i);
-                if (selected != null && d.Key == selected) i.Selected = true;
-            }
-            lvHolds.EndUpdate();
-            SyncHolds();
+            holdsView.Show(holdDecisions, FleetHoldsView.Summary(holdDecisions, holdDevices, have), FleetHoldsView.Settings(o));
         }
 
         void SyncHolds()
         {
-            if (btnHold == null) return;
-            FleetHoldDecision d = SelectedHold();
-            btnHold.Enabled = d != null && !(d.Override == FleetHoldOverride.Hold);
-            btnRelease.Enabled = d != null && !(d.Override == FleetHoldOverride.Release);
-            btnPin.Enabled = d != null;
-            btnPin.Text = d != null && d.Override == FleetHoldOverride.Pin ? "Unpin" : "Pin";
-            btnAutomatic.Enabled = d != null && d.Override != null;
             bool any = false;
             foreach (FleetHoldDecision x in holdDecisions) if (x.Hold) any = true;
             btnSaveFeed.Enabled = holdDecisions.Count > 0 || Overrides().Items.Count > 0;
             btnCopyHolds.Enabled = any;
         }
 
-        // mode null: back to automatic. Pin on a pinned update removes the pin.
-        void SetHold(string mode)
+        // mode null: back to automatic.
+        void SetHold(FleetHoldDecision d, string mode)
         {
-            FleetHoldDecision d = SelectedHold();
-            if (d == null) return;
             FleetHoldOverrides ov = Overrides();
-            if (mode == null || (mode == FleetHoldOverride.Pin && d.Override == FleetHoldOverride.Pin)) ov.Remove(d.Key);
+            if (mode == null) ov.Remove(d.Key);
             else
             {
                 FleetHoldOverride o = new FleetHoldOverride();
@@ -219,7 +178,7 @@ namespace PatchVice
             holdOverrides = DemoFleetHolds.Overrides();
             FillSmartAll();
             FillHolds();
-            if (lvHolds.Items.Count > 0) lvHolds.Items[0].Selected = true;
+            if (holdsView.List.Items.Count > 0) holdsView.List.Items[0].Selected = true;
         }
     }
 }

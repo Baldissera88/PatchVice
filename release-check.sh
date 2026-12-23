@@ -82,6 +82,11 @@ echo "No tracked file has a word from the list."
 
 # 5. The policy templates: the GPO and the Intune file are made from policy/ and checked (see admx-pack.sh).
 ./admx-pack.sh || fail "the policy templates could not be made or did not pass their checks."
+# Making the zip again changes its bytes, so the checksums are written again and checked: SHA256SUMS.txt must match the files that ship.
+if [ -f PatchVice.msi ] && [ -f PatchVice.exe ] && [ -f PatchViceSvc.exe ]; then
+  ./sums.sh >/dev/null || fail "SHA256SUMS.txt could not be written."
+  sha256sum -c SHA256SUMS.txt >/dev/null 2>&1 || fail "SHA256SUMS.txt does not match the files."
+fi
 
 if [ "$1" != "--no-tests" ]; then
   ./build.sh

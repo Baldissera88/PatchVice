@@ -154,7 +154,7 @@ namespace PatchVice.Tests
             }
             T.Equal("No report", SmartFleet.RingText(new SmartDevice()), "no report");
             T.Equal("Early (off)", SmartFleet.RingText(new SmartDevice { Status = Pv1.Parse("PV1|ring=Early|on=0") }), "ring off");
-            T.Check(SmartFleet.Filters.Length == 8 && SmartFleet.RingFilters.Length == 5, "filter lists");
+            T.Check(SmartFleet.Filters.Length == 9 && SmartFleet.RingFilters.Length == 5, "filter lists");
         }
     }
 }

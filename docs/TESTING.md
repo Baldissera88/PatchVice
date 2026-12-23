@@ -1,6 +1,6 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.2.0.
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.5.0.
 
 ## Try it with the demo
 
@@ -33,11 +33,11 @@ PatchVice.exe --demo dell --page updates --theme vice --size 1400x900 --shot upd
 
 | Option | Meaning |
 |---|---|
-| `--page <id>` | `home`, `updates`, `drivers`, `software`, `history`, `fleet`, `packages` or `settings` |
+| `--page <id>` | `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings` |
 | `--theme <name>` | `light`, `dark`, `vice`, `terminal`, `amber`, `synthwave` or `system` |
 | `--size WxH` | The size of the window, such as `1400x900` |
 | `--scale <percent>` | The display scale, such as `150`, to check that nothing is cut off |
-| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details` or `all`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers` or `scripts`; Home `scanning` |
+| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details` or `all`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers`, `scripts` or `smart-rollout`; Central `devices`, `approvals`, `holds`, `settings`, `setup` or `nostore`; Smart updates `notice-restart`; Home `scanning` |
 | `--fold` | Start with the sidebar folded |
 
 On Linux with Mono, the demo and the pictures run under a virtual screen:
@@ -66,13 +66,13 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 
 ### 1. First start and the window
 
-- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.0.0`
+- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.5.0`
 - [ ] The sidebar, themes, Ctrl+K, Back and Forward work
 - [ ] **Settings > Privacy** says usage data is off until you turn it on
 
 ### 2. The MSI
 
-- [ ] Install, upgrade over an earlier build with PatchVice closed, and uninstall (`msiexec /x {5AAC21CF-1753-42AD-8C70-A3ADFF6D1830} /qn`). The Start menu shortcut appears and goes. The product code is found by Intune or Configuration Manager detection
+- [ ] Install, upgrade over an earlier build with PatchVice closed, and uninstall (`msiexec /x {B6CE69AC-F701-41DC-8C30-FA7C1F8D805A} /qn`). The Start menu shortcut appears and goes. The product code is found by Intune or Configuration Manager detection
 
 ### 3. Scan
 
@@ -192,6 +192,61 @@ Use a lab PC with PatchVice installed by the MSI, Smart updates on, and an updat
 - [ ] 20. **Lenovo Commercial Vantage** with automatic updates: found. Turned off by its policy: gone
 - [ ] 21. **Lenovo System Update** with its scheduled tasks, and **Thin Installer** with a scheduled task: found, and gone when the task is removed
 - [ ] 22. **`WarnUpdateSourceConflicts` = 0**: nothing is found or shown. Any other value keeps the check on
+
+### 12. PatchVice 1.5.0 on real systems
+
+Built and tested on stand-ins only: tick each line on lab PCs and a test tenant before production. The guide is [CENTRAL.md](CENTRAL.md).
+
+**Share store**
+
+- [ ] The set-up script with `-WhatIf` on a lab file server lists the changes and changes nothing
+- [ ] The script makes the folders, the three groups, the rights and the share, and a second run changes nothing
+- [ ] A PC (computer account) writes its report to `status`, can write it again, and cannot list or read the other reports. After the PC is set up again, its old report is removed on **Devices** and it can write a new one
+- [ ] A reader, an operator and an admin each see the right role on **Central**, and the store refuses what the role does not allow
+- [ ] `/central /status` shows the store and the role
+
+**Azure store**
+
+- [ ] The set-up script with `-WhatIf`, then for real, creates the groups, the app, the account, the containers, the role assignments, the access rules and the values file
+- [ ] Sign in on **Central** (with `CentralClientId` and `CentralTenant`), after consent, as reader, operator and admin
+- [ ] The role is shown with and without the Intune sign-in
+- [ ] A PC writes its report with the status key, and reads the lists and settings with the read key
+- [ ] A PC key cannot list, read other reports, delete, or change approvals, holds or settings
+- [ ] Running the script again with a new end date keeps the addresses working
+- [ ] After rotating `key1` and running the script again, the old addresses no longer work
+
+**Approve first**
+
+- [ ] With `RequireApproval` and `ApprovalFeed`, an Early or Broad PC waits, and a Pilot PC installs
+- [ ] An approval on the Approvals tab lets the next run install it. **This version only** holds back a newer version
+- [ ] A held update stays held also when approved
+- [ ] With the list unreachable, the saved copy is used, and after `ApprovalFeedMaxAgeDays` nothing new installs
+- [ ] Two admins saving at the same time get "Someone else saved first"
+- [ ] A hold saved on the Holds tab reaches a PC with `HoldFeed`, and stays while the list cannot be read
+- [ ] With `ReadOnly` on the administrator's PC nothing is saved to the store
+
+**Central settings**
+
+- [ ] A PC with no Smart updates settings policy takes the settings, and the page says "Set centrally"
+- [ ] A group, by `CentralGroup` and by the PC list, wins over All PCs
+- [ ] With any one Smart updates settings policy the PC ignores the file
+- [ ] With Smart updates off and `SettingsFeed` set, PatchVice Service runs the agent and a central On arrives
+- [ ] With the file unreachable, the saved copy is used; with no copy young enough the PC only reports, and nothing installs or restarts
+- [ ] A local hold stays in force next to central holds
+
+**Remote PC and Check now**
+
+- [ ] **Remote PC** reads another PC over `C$`, also with another account
+- [ ] The messages for a PC that is off, without PatchVice, and with Smart updates off are right
+- [ ] **Check now** starts one run of PatchVice Service there, and a second request within 5 minutes does not
+- [ ] **Check now** is off for a PC with scheduled tasks only and under `ReadOnly`
+
+**Intune policy**
+
+- [ ] **Publish to Intune...** shows the preview and creates three profiles, and a PC in the group gets the values
+- [ ] A second publish updates only the marked profiles, and a same-named profile without the mark is left alone
+- [ ] **Assign to a group...** assigns, by name and by object id, and not to a profile that already has an assignment
+- [ ] A PC that has a ring profile ignores central settings
 
 ### Reporting what you find
 

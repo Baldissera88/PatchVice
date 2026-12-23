@@ -30,6 +30,12 @@ namespace PatchVice
             return Send("POST", pathOrUrl, json ?? "{}", c);
         }
 
+        // 1.5 (E)
+        public string Patch(string pathOrUrl, string json, CancellationToken c)
+        {
+            return Send("PATCH", pathOrUrl, json ?? "{}", c);
+        }
+
         string Send(string method, string pathOrUrl, string body, CancellationToken c)
         {
             GraphResponse r = graph.Send(method, ToGraphPath(pathOrUrl), body, null, c);

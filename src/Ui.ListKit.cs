@@ -19,6 +19,9 @@ namespace PatchVice
             public bool Fitting, Attached;
             // The column that takes the width that is left. -1: all columns share the width by their own widths.
             public int Fill = -1;
+            public int FillMin = 120;
+            // A dense list with many columns: smaller text and less room at the sides of each cell.
+            public bool Compact;
             public HeaderPaint Header;
             // The widths Fit set last. A width change to one of these is Fit's own and not a drag by the user.
             public int[] Applied;
@@ -43,6 +46,27 @@ namespace PatchVice
         public static void FillColumn(ListView lv, int column)
         {
             StateOf(lv).Fill = column;
+        }
+
+        // The same, with the width that column keeps when the list is narrow.
+        public static void FillColumn(ListView lv, int column, int minWidth)
+        {
+            ListState st = StateOf(lv);
+            st.Fill = column;
+            st.FillMin = minWidth;
+        }
+
+        // For a list with many columns that must fit side by side.
+        public static void Compact(ListView lv)
+        {
+            StateOf(lv).Compact = true;
+            if (Fonts.Small != null) lv.Font = Fonts.Small;
+        }
+
+        static int Inset(ListView lv)
+        {
+            ListState st;
+            return Dpi.S(states.TryGetValue(lv, out st) && st.Compact ? 5 : 8);
         }
 
         public static void Attach(ListView lv)
@@ -96,7 +120,10 @@ namespace PatchVice
             }
             TextFormatFlags f = Draw.Line | TextFormatFlags.EndEllipsis;
             if (e.Header.TextAlign == HorizontalAlignment.Right) f |= TextFormatFlags.Right;
-            Draw.Text(e.Graphics, e.Header.Text, Fonts.UiSemibold, new Rectangle(e.Bounds.X + Dpi.S(8), e.Bounds.Y, Math.Max(0, e.Bounds.Width - Dpi.S(16)), e.Bounds.Height), th.Text2, f);
+            int pad = Inset(lv);
+            ListState st;
+            Font font = states.TryGetValue(lv, out st) && st.Compact ? Fonts.SmallSemibold : Fonts.UiSemibold;
+            Draw.Text(e.Graphics, e.Header.Text, font, new Rectangle(e.Bounds.X + pad, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 2 * pad), e.Bounds.Height), th.Text2, f);
         }
 
         static void DrawCell(object sender, DrawListViewSubItemEventArgs e)
@@ -117,7 +144,8 @@ namespace PatchVice
             Color fore = e.Item.ForeColor.IsEmpty || e.Item.ForeColor == SystemColors.WindowText ? th.Text : e.Item.ForeColor;
             TextFormatFlags f = Draw.Line | TextFormatFlags.EndEllipsis;
             if (e.ColumnIndex < lv.Columns.Count && lv.Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right) f |= TextFormatFlags.Right;
-            Draw.Text(e.Graphics, e.SubItem.Text, lv.Font, new Rectangle(r.X + Dpi.S(8), r.Y, Math.Max(0, r.Width - Dpi.S(16)), r.Height), fore, f);
+            int pad = Inset(lv);
+            Draw.Text(e.Graphics, e.SubItem.Text, lv.Font, new Rectangle(r.X + pad, r.Y, Math.Max(0, r.Width - 2 * pad), r.Height), fore, f);
         }
 
         // The columns keep their shares of the width, and together they fill the list, so the header has no empty end.
@@ -136,7 +164,7 @@ namespace PatchVice
                     for (int i = 0; i < n; i++) st.Weights.Add(Math.Max(1, lv.Columns[i].Width));
                 }
                 // The columns add up to the client width exactly.
-                int width = lv.ClientSize.Width;
+                int width = lv.ClientSize.Width - DrawnScrollBar(lv);
                 int min = Dpi.S(40);
                 int fill = st.Fill >= 0 && st.Fill < n ? st.Fill : -1;
                 int[] w = new int[n];
@@ -144,8 +172,10 @@ namespace PatchVice
                 {
                     int others = 0;
                     for (int i = 0; i < n; i++) if (i != fill) others += Math.Max(min, (int)st.Weights[i]);
-                    int room = Math.Max(Dpi.S(120), width - others);
-                    double scale = others + room > width && others > 0 ? Math.Max(0.7, (double)(width - Dpi.S(120)) / others) : 1.0;
+                    int least = Dpi.S(st.FillMin);
+                    int room = Math.Max(least, width - others);
+                    // A dense list keeps its widths in a narrow window and scrolls sideways; squeezed further, its cells could not be read.
+                    double scale = others + room > width && others > 0 ? Math.Max(st.Compact ? 1.0 : 0.7, (double)(width - least) / others) : 1.0;
                     int used = 0;
                     for (int i = 0; i < n; i++)
                     {
@@ -153,7 +183,7 @@ namespace PatchVice
                         w[i] = Math.Max(min, (int)Math.Round(Math.Max(min, st.Weights[i]) * scale));
                         used += w[i];
                     }
-                    w[fill] = Math.Max(Dpi.S(120), width - used);
+                    w[fill] = Math.Max(least, width - used);
                 }
                 else
                 {
@@ -171,6 +201,13 @@ namespace PatchVice
                 lv.Invalidate();
             }
             finally { st.Fitting = false; }
+        }
+
+        // Windows takes its scroll bar out of the client width of a list. Mono draws it on top, so there the columns leave room.
+        static int DrawnScrollBar(ListView lv)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT) return 0;
+            return HeaderHeight + lv.Items.Count * RowHeight > lv.ClientSize.Height ? SystemInformation.VerticalScrollBarWidth : 0;
         }
 
         static void HookHeader(ListView lv)

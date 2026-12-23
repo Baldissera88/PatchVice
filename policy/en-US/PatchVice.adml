@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.4" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.5" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>PatchVice</displayName>
   <description>Policy settings for PatchVice, the BIOS, driver and firmware update tool for Dell, HP and Lenovo.</description>
   <resources>
@@ -417,7 +417,7 @@ A feed can only add holds. It never makes an update install sooner. If the feed 
 
 If you do not configure this policy, no hold feed is used.</string>
       <string id="HoldFeedMaxAgeDays">Days to use the last good hold feed</string>
-      <string id="HoldFeedMaxAgeDays_Help">When the hold feed cannot be read, PatchVice uses the last copy it read for this many days, then stops using it. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
+      <string id="HoldFeedMaxAgeDays_Help">When the hold feed cannot be read, PatchVice uses the last copy it read. Its holds stay until the feed can be read again; a copy is never dropped because of its age. After this many days the log says that the copy is old. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
       <string id="AutoHoldMinFailures">Fleet hold: failures needed</string>
       <string id="AutoHoldMinFailures_Help">Used by Fleet and PatchVice.exe /fleetholds on the administrator PC. An update is held for everyone when it failed to install, or failed the health check, on at least this many PCs of the Pilot and Early rings. It must also reach the percentage of the policy Fleet hold: percent of PCs. A value from 1 to 100 is valid. If you do not configure this policy, the value is 2.</string>
       <string id="AutoHoldFailRatePercent">Fleet hold: percent of PCs</string>
@@ -432,6 +432,79 @@ If you enable this policy and Dell Command | Update is the scheduler on the PC, 
       <string id="RunVendorDetection_Help">Some Lenovo packages have no rule that PatchVice can read; they come with a small detection program of their own. When this is on, PatchVice runs that program while scanning, the way Lenovo System Update does, but only after it checks that the package lists the file with a size and a checksum, that it comes from the package folder on download.lenovo.com, that it matches the checksum and that Lenovo signed it. It runs without a window, stops after 60 seconds, and never runs through a shell.
 
 If you disable this policy, PatchVice never runs a detection program, and those packages show Not sure. If you enable this policy or do not configure it, the programs are run. This is the default.</string>
+      <string id="SUPPORTED_PatchVice_1_5">PatchVice 1.5.0 or later</string>
+      <string id="PatchViceApprovals">Approve first</string>
+      <string id="PatchViceCentral">Central store</string>
+      <string id="RequireApproval">Require approval before updates install</string>
+      <string id="RequireApproval_Help">With approve first, Smart updates install an update only after an administrator has approved it. It applies to the rings of the policy Rings that need approval (Early and Broad when that is not set). The approvals are read from the file of the policy Approval list.
+
+An approval never makes anything install by itself. The ring wait, the restart window and every other rule still apply, and holds still win: a held update does not install even when it is approved. Updates that a person installs by hand are not gated: on the Updates page, with PatchVice.exe /install or in provisioning mode.
+
+If you enable this policy, an update that is not approved waits, and the Smart updates page says that it waits for approval. In Report only mode the report shows what would wait. When the list cannot be read and there is no copy young enough, or no list is set, nothing that needs approval installs.
+
+If you disable or do not configure this policy, no approval is needed. This is the default.</string>
+      <string id="ApprovalFeed">Approval list</string>
+      <string id="ApprovalFeed_Help">Where the file PatchVice-approvals.json is: the list of approved updates, made in PatchVice or with PatchVice.exe /approvals. It is used only with the policy Require approval before updates install.
+
+Give an https address of the file (default port, a host name, no user name), a share path such as \\server\share\PatchVice-approvals.json, or a folder that holds that file. The file must be at most 256 KB and 5000 approvals. It is only data: it can name updates that are approved and nothing else.
+
+A SAS in the address is a secret. Give it read rights only, because anyone who can sign in to the PC can read a policy value. On a share, allow only the people who approve to write, and give Domain Computers read access.
+
+If the file cannot be read, the last good copy is used for the number of days of the policy Days to use the last good approval list. After that, nothing that needs approval installs. A failure never stops a Smart updates run.
+
+If you do not configure this policy while approval is required, nothing that needs approval installs.</string>
+      <string id="ApprovalFeedMaxAgeDays">Days to use the last good approval list</string>
+      <string id="ApprovalFeedMaxAgeDays_Help">When the approval list cannot be read, PatchVice uses the last copy it read for this many days. After that nothing is approved, so nothing that needs approval installs until the list can be read again. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
+      <string id="ApprovalRings">Rings that need approval</string>
+      <string id="ApprovalRings_Help">The rings whose PCs need approval, as a list separated by commas. The words are Pilot, Early and Broad. For example: Early,Broad
+
+It is used only with the policy Require approval before updates install. A PC in a ring that is not in the list installs without approval. A word that is not a ring is taken as a typing mistake: Early and Broad then need approval as well, so a mistake never lets them install without it.
+
+If you disable or do not configure this policy, the rings are Early and Broad, so that Pilot PCs can try an update first.</string>
+      <string id="StatusDrop">Place for the status report of each PC</string>
+      <string id="StatusDrop_Help">Where each PC writes its report, a file with the name of the computer and .json. PatchVice writes it at the end of every Smart updates run, also in Report only. The report says what is installed, what waits and why, and what failed. It holds no user name, serial number or IP address, except where your computer names contain them.
+
+Give a share path such as \\server\PatchViceCentral\status, a local folder, or the https address of an Azure storage container with a SAS (default port, a host name). The value is at most 2000 characters.
+
+A SAS in the address is a secret. Give it create and write rights only, without read or list, because anyone who can sign in to the PC can read a policy value. On a share, give Domain Computers create and write. A PC with these rights can write a report under another name, so treat reports as information only.
+
+If the report cannot be written, PatchVice writes one line in its log and the run goes on.
+
+If you do not configure this policy, no report is sent. A copy of the last report of each day stays on the PC.</string>
+      <string id="SettingsFeed">Central settings</string>
+      <string id="SettingsFeed_Help">Where the file PatchVice-settings.json is: Smart updates settings for all PCs and for groups of PCs, made in PatchVice. The file can set the mode, the ring, the restart schedule and day, the week of the month, the start of the restart window, the hours until the restart is required, what happens at the deadline, optional updates, BIOS updates, restart only outside active hours, stopping vendor restarts, the kinds and holds. Nothing else: it cannot name a download source, a folder, a program or a script. It is only data.
+
+Settings by policy win. Central settings apply only when no policy in the category Smart updates is configured. As soon as one of those is set, also to Disabled, the whole central file is not used. When central settings apply, a value in the file wins over the setting made on the PC, and the PC keeps its own setting for everything the file does not name. The global policies Do not offer BIOS updates and Kinds of updates that are allowed still apply.
+
+Give an https address of the file (default port, a host name, no user name), a share path such as \\server\share\PatchVice-settings.json, or a folder that holds that file. The file must be at most 1 MB. A SAS in the address is a secret. Give it read rights only, because anyone who can sign in to the PC can read a policy value.
+
+If the file cannot be read or is not valid, the last good copy is used for the number of days of the policy Days to use the last good central settings. After that, or with no copy, the PC only reports: nothing is installed and nothing restarts. Holds from the last copy stay until the file can be read again.
+
+If you do not configure this policy, no central settings are used.</string>
+      <string id="SettingsFeedMaxAgeDays">Days to use the last good central settings</string>
+      <string id="SettingsFeedMaxAgeDays_Help">When the central settings cannot be read, PatchVice uses the last copy it read for this many days. After that, or with no copy, the PC only reports: nothing is installed and nothing restarts. A value from 1 to 365 is valid. If you do not configure this policy, the value is 30 days.</string>
+      <string id="CentralGroup">Group of this PC in the central settings</string>
+      <string id="CentralGroup_Help">The group of the central settings that this PC belongs to, for example Office. The PC gets the default settings of the file with the settings of the group on top. A group name has at most 64 characters: letters, digits, space, - and _. Another value is ignored. A group that the file does not have adds nothing to the default settings.
+
+This policy is used only with the policy Central settings. It is not a setting itself, so it does not turn the central settings off.
+
+If you do not configure this policy, the group comes from the list of computers in the file. A computer that is not in the list gets the default settings.</string>
+      <string id="CentralStore">Central store of the administrator</string>
+      <string id="CentralStore_Help">For the PC of an administrator, operator or reader: where the central store is, with the status reports, the approval list, the hold feed and the central settings. PCs that are only updated do not need it.
+
+Give a share or folder as a full path, such as \\server\PatchViceCentral, or the address of an Azure storage account and nothing after the host name, such as https://examplepatchvice.blob.core.windows.net. The value is at most 1000 characters. Do not put a SAS here: PatchVice signs in with your account.
+
+This policy does not give any rights. The share or the storage account decides who may read and write.
+
+If you enable this policy, PatchVice uses this store, and the store set in PatchVice is not used. If you disable or do not configure this policy, users can set the store in PatchVice.</string>
+      <string id="CentralClientId">Client ID for the sign-in to the central store</string>
+      <string id="CentralClientId_Help">The app registration that PatchVice signs in with when the central store is an Azure storage account. The value is an ID such as 00000000-0000-0000-0000-000000000000. Another value is ignored.
+
+If you enable this policy, PatchVice uses this client ID. If you disable or do not configure this policy, PatchVice uses the client ID that the store describes in PatchVice-central.json, else the one set in PatchVice, else the one of the sign-in to Intune.</string>
+      <string id="CentralTenant">Tenant for the sign-in to the central store</string>
+      <string id="CentralTenant_Help">The tenant that PatchVice signs in to when the central store is an Azure storage account: a tenant ID or a domain name such as example.onmicrosoft.com. Another value is ignored.
+
+If you enable this policy, PatchVice signs in to this tenant. If you disable or do not configure this policy, PatchVice uses the tenant that the store describes in PatchVice-central.json, else the one set in PatchVice, else the one of the sign-in to Intune.</string>
     </stringTable>
     <presentationTable>
       <presentation id="GraphClientId">
@@ -619,6 +692,53 @@ If you disable this policy, PatchVice never runs a detection program, and those 
       <presentation id="CompareHpiaPath">
         <textBox refId="CompareHpiaPath">
           <label>File or folder path</label>
+        </textBox>
+      </presentation>
+      <presentation id="ApprovalFeed">
+        <textBox refId="ApprovalFeed">
+          <label>https address or share path</label>
+        </textBox>
+      </presentation>
+      <presentation id="ApprovalFeedMaxAgeDays">
+        <decimalTextBox refId="ApprovalFeedMaxAgeDays" defaultValue="14" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="ApprovalRings">
+        <textBox refId="ApprovalRings">
+          <label>Rings (Pilot,Early,Broad)</label>
+          <defaultValue>Early,Broad</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="StatusDrop">
+        <textBox refId="StatusDrop">
+          <label>Folder, share path or https address with SAS</label>
+        </textBox>
+      </presentation>
+      <presentation id="SettingsFeed">
+        <textBox refId="SettingsFeed">
+          <label>https address or share path</label>
+        </textBox>
+      </presentation>
+      <presentation id="SettingsFeedMaxAgeDays">
+        <decimalTextBox refId="SettingsFeedMaxAgeDays" defaultValue="30" spinStep="1">Days</decimalTextBox>
+      </presentation>
+      <presentation id="CentralGroup">
+        <textBox refId="CentralGroup">
+          <label>Group name</label>
+        </textBox>
+      </presentation>
+      <presentation id="CentralStore">
+        <textBox refId="CentralStore">
+          <label>Folder or storage account address</label>
+        </textBox>
+      </presentation>
+      <presentation id="CentralClientId">
+        <textBox refId="CentralClientId">
+          <label>Client ID</label>
+        </textBox>
+      </presentation>
+      <presentation id="CentralTenant">
+        <textBox refId="CentralTenant">
+          <label>Tenant</label>
         </textBox>
       </presentation>
     </presentationTable>
