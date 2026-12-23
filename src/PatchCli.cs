@@ -295,6 +295,9 @@ namespace PatchVice
             // 1.4 (B, fleet hold)
             sb.AppendLine("  PatchVice.exe /fleetholds /in <csv or folder> /out <PatchVice-holds.json> [/minfailures <n>] [/failrate <percent>]");
             sb.AppendLine("                                             decides from the exported Smart updates status of the fleet which updates failed on the Pilot and Early rings, and writes the hold feed");
+            // 1.5 (D1)
+            sb.AppendLine("Central store (1.5):");
+            sb.AppendLine(CentralCli.Usage());
             sb.AppendLine("Compare and switch (1.4):");
             sb.AppendLine(CompareCli.Usage());
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");
