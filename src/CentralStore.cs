@@ -141,6 +141,15 @@ namespace PatchVice
             return "You are not allowed to change or remove device reports. That needs the PatchVice Admins role.";
         }
 
+        // 1.5 review: the version of a file that was saved but could not be read again. No store has this version, and
+        // a draft that holds it reads the file again before it writes.
+        public const string UnknownTag = "?";
+
+        public static void CheckTag(bool exists, string tag)
+        {
+            if (exists && tag == UnknownTag) throw new CentralConflictException(Changed);
+        }
+
         public const string Changed = "The file was changed by someone else since you read it. Nothing was saved. Read it again and repeat your change.";
     }
 
@@ -215,15 +224,17 @@ namespace PatchVice
             {
                 try
                 {
-                    // The version is taken before the content: a change in between shows up as a conflict, never as a lost change.
                     FileInfo info = new FileInfo(path);
                     if (!info.Exists) { CheckFolder(part, false); return null; }
                     CentralNames.CheckSize(part, info.Length);
                     CentralFile f = new CentralFile();
                     f.Name = name;
-                    f.ETag = Tag(info);
                     f.ModifiedUtc = info.LastWriteTimeUtc;
-                    f.Text = ReadText(part, path);
+                    // 1.5 review: the version is made from the bytes that were read, not from the time and size of the file. Those
+                    // can be an old answer of the network client, and two saves in one moment can share them.
+                    byte[] bytes = ReadBytes(part, path);
+                    f.ETag = Tag(bytes);
+                    f.Text = Text(bytes);
                     return f;
                 }
                 catch (FileNotFoundException) { return null; }
@@ -243,8 +254,11 @@ namespace PatchVice
                 // One writer at a time, so that nobody saves between the check of the version and the replace.
                 using (Lock(path + ".lock"))
                 {
-                    FileInfo info = new FileInfo(path);
-                    bool same = ifMatch == null ? !info.Exists : info.Exists && Tag(info) == ifMatch;
+                    // 1.5 review: what is in the file now is read through an open file, under the lock.
+                    byte[] now = null;
+                    try { now = ReadBytes(part, path); }
+                    catch (FileNotFoundException) { }
+                    bool same = ifMatch == null ? now == null : now != null && Tag(now) == ifMatch;
                     if (!same) throw new CentralConflictException(CentralNames.Changed);
                     string tmp = Path.Combine(dir, name + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
                     try
@@ -303,13 +317,33 @@ namespace PatchVice
             });
         }
 
-        static string Tag(FileInfo info)
+        // 1.5 review: the version of a file is the SHA-256 of its bytes.
+        public static string Tag(byte[] content)
         {
-            return info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "-" + info.Length.ToString(CultureInfo.InvariantCulture);
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+            {
+                StringBuilder b = new StringBuilder("h");
+                foreach (byte x in sha.ComputeHash(content ?? new byte[0])) b.Append(x.ToString("x2", CultureInfo.InvariantCulture));
+                return b.ToString();
+            }
+        }
+
+        // 1.5 review: the lock that one writer of a file holds, for PatchVice.exe /approvals as well. Throws
+        // CentralConflictException when someone else holds it.
+        public static IDisposable TakeLock(string file)
+        {
+            return Lock(file + ".lock");
+        }
+
+        static string Text(byte[] b)
+        {
+            int skip = b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF ? 3 : 0;
+            try { return new UTF8Encoding(false, true).GetString(b, skip, b.Length - skip); }
+            catch (ArgumentException) { throw new CentralException("The file is not text."); }
         }
 
         // At most one byte more than allowed is read, so a file that grows after the size check is never read whole.
-        static string ReadText(CentralPart part, string path)
+        static byte[] ReadBytes(CentralPart part, string path)
         {
             using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (MemoryStream ms = new MemoryStream())
@@ -318,10 +352,7 @@ namespace PatchVice
                 int n;
                 while (ms.Length <= CentralNames.MaxBytes(part) && (n = fs.Read(buf, 0, buf.Length)) > 0) ms.Write(buf, 0, n);
                 CentralNames.CheckSize(part, ms.Length);
-                byte[] b = ms.ToArray();
-                int skip = b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF ? 3 : 0;
-                try { return new UTF8Encoding(false, true).GetString(b, skip, b.Length - skip); }
-                catch (ArgumentException) { throw new CentralException("The file is not text."); }
+                return ms.ToArray();
             }
         }
 

@@ -96,7 +96,7 @@ namespace PatchVice
                 },
                 // The decisions are made again from what was read, so a second save writes the new ones.
                 delegate { FillHoldsTab(); FillApprovalsTab(); SyncHead(); },
-                "Saved the holds. The PCs read them at their next run.");
+                "Saved the holds. The PCs read them at their next run.", SaveHolds);
         }
 
         void ShotHolds()

@@ -38,6 +38,7 @@ namespace PatchVice
         // A share name may end with $ to hide it.
         const string SharePattern = @"^[A-Za-z0-9 ._-]{1,79}\$?$";
         const string PathPattern = @"^[A-Za-z]:\\[\p{L}\p{Nd} ._\\-]{1,200}$";
+        const string UncPattern = @"^(\\\\[A-Za-z0-9._-]{1,253}\\[A-Za-z0-9 ._$-]{1,80})?$";
         const string OuPattern = @"^[\p{L}\p{Nd} ._=,-]{0,400}$";
 
         public static string AzureScript(CentralSetupOptions o)
@@ -49,9 +50,9 @@ namespace PatchVice
             p.Add(Text("ResourceGroupName", o.ResourceGroup, @"^[A-Za-z0-9._()-]{1,90}$", true));
             p.Add(Text("StorageAccountName", o.StorageAccount, "^[a-z0-9]{3,24}$", true));
             p.Add(Text("Location", o.Location, "^[a-z0-9]{1,40}$", true));
-            string end = o.SasEndDate.HasValue ? " = '" + o.SasEndDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "'" : "";
-            p.Add("    # The day the keys of the PCs stop working.\n" + (end.Length == 0 ? "    [Parameter(Mandatory = $true)]\n" : "") +
-                "    [ValidateScript({ $_ -gt (Get-Date) })]\n    [datetime]$SasEndDate" + end);
+            // 1.5 review: text in one fixed form. A [datetime] parameter reads 01-07-2027 the American way, whatever Windows is set to.
+            p.Add("    # The day the keys of the PCs stop working, as year-month-day, for example 2027-06-30.\n" +
+                Text("SasEndDate", o.SasEndDate.HasValue ? o.SasEndDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", true));
             Common(p, o);
             return Build(Azure.Replace("@@APPNAME@@", AppName), p);
         }
@@ -63,6 +64,8 @@ namespace PatchVice
             p.Add("    # The folder on this server, for example D:\\PatchViceCentral.\n" + Text("Path", o.SharePath, PathPattern, true));
             p.Add(Text("ShareName", o.ShareName, SharePattern, true));
             p.Add("    # Where new groups are made, as a distinguished name. Empty: the default container.\n" + Text("GroupPath", o.GroupPath, OuPattern, false));
+            // 1.5 review: for a clustered file server or a DFS name, where the name of this computer is not the name the PCs use.
+            p.Add("    # The address of the share as the PCs reach it, for example \\\\files.contoso.example\\PatchViceCentral. Empty: this server and the share name.\n" + Text("UncRoot", null, UncPattern, false));
             Common(p, o);
             return Build(Share, p);
         }
@@ -112,7 +115,9 @@ You need: the right to create resources and role assignments in the subscription
 User Access Administrator), the right to create groups and app registrations in Entra, and the module
 Microsoft.Graph.Applications for the app registration.
 
-Run it with -WhatIf first to see what would change. Every change is asked for unless you add -Confirm:$false.
+Run it with -WhatIf first to see what would change. Every change is asked for, one question each, unless you add
+-Confirm:$false. It signs in and chooses the tenant and subscription for this PowerShell window only (-Scope Process),
+also with -WhatIf; the context saved for your other windows stays as it is.
 #>
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
@@ -122,13 +127,23 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+# The keys end at 00:00 UTC of this day. It is read in one fixed form, so the language of Windows does not matter.
+$end = [DateTime]::MinValue
+if (-not [DateTime]::TryParseExact($SasEndDate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$end)) {
+    throw ""SasEndDate $SasEndDate is not a day. Write it as year-month-day, for example 2027-06-30.""
+}
+$end = [DateTime]::SpecifyKind($end, [DateTimeKind]::Utc)
+if ($end -le [DateTime]::UtcNow) {
+    throw ""SasEndDate $SasEndDate is not in the future. The keys of the PCs end at 00:00 UTC of that day, so give tomorrow or a later day.""
+}
+
 $appName = '@@APPNAME@@'
 # The fixed application IDs of Azure Storage and Microsoft Graph.
 $storageAppId = 'e406a681-f3d4-42a8-90b6-c2b029497af1'
 $graphAppId = '00000003-0000-0000-c000-000000000000'
 
 function Resolve-PatchViceGroup {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param([Parameter(Mandatory = $true)][string]$Name)
 
     $found = @(Get-AzADGroup -DisplayName $Name)
@@ -142,7 +157,7 @@ function Resolve-PatchViceGroup {
 }
 
 function Set-PatchViceRole {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$ObjectId,
         [Parameter(Mandatory = $true)][string]$RoleName,
@@ -162,6 +177,10 @@ function Set-PatchViceRole {
             }
             catch {
                 if ($_.Exception.Message -match 'already exists') { return }
+                # Waiting does not help when the account may not assign roles.
+                if ($_.Exception.Message -match 'AuthorizationFailed|does not have authorization|Forbidden') {
+                    throw ""Your account may not assign roles on $Scope. That needs Owner or User Access Administrator. $($_.Exception.Message)""
+                }
                 if ($try -eq 12) { throw }
                 Start-Sleep -Seconds 10
             }
@@ -170,7 +189,7 @@ function Set-PatchViceRole {
 }
 
 function Set-PatchViceAccessPolicy {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$Container,
         [Parameter(Mandatory = $true)][string]$PolicyName,
@@ -197,7 +216,7 @@ function Set-PatchViceAccessPolicy {
 }
 
 function Set-PatchViceBlob {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$Container,
         [Parameter(Mandatory = $true)][string]$Name,
@@ -226,7 +245,7 @@ function Set-PatchViceBlob {
 }
 
 function Get-PatchViceScopeId {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$ResourceAppId,
         [Parameter(Mandatory = $true)][string]$ScopeName
@@ -244,12 +263,14 @@ function Get-PatchViceScopeId {
     return [string]$scope[0].Id
 }
 
-# Signing in changes nothing, so it also happens with -WhatIf.
+# Signing in changes nothing in Azure, so it also happens with -WhatIf. -Scope Process keeps the choice of tenant and
+# subscription in this PowerShell window: the context that is saved for your other windows is not changed.
 $context = Get-AzContext
 if (($null -eq $context) -or ($context.Tenant.Id -ne $TenantId)) {
-    Connect-AzAccount -Tenant $TenantId -Subscription $SubscriptionId -WhatIf:$false -Confirm:$false | Out-Null
+    Connect-AzAccount -Tenant $TenantId -Subscription $SubscriptionId -Scope Process -WhatIf:$false -Confirm:$false | Out-Null
 }
-Set-AzContext -Tenant $TenantId -Subscription $SubscriptionId -WhatIf:$false -Confirm:$false | Out-Null
+Set-AzContext -Tenant $TenantId -Subscription $SubscriptionId -Scope Process -WhatIf:$false -Confirm:$false | Out-Null
+Write-Output ""This PowerShell window now works in subscription $SubscriptionId. Your other windows are not changed.""
 
 $adminGroup = Resolve-PatchViceGroup -Name $AdminsGroupName
 $operatorGroup = Resolve-PatchViceGroup -Name $OperatorsGroupName
@@ -279,9 +300,23 @@ if ($storageScope -and $userScope) {
         $uris = @($app.PublicClient.RedirectUris | Where-Object { $_ })
         $granted = @($app.RequiredResourceAccess | ForEach-Object { $_.ResourceAccess } | ForEach-Object { [string]$_.Id })
         if (($uris -notcontains 'http://localhost') -or (-not $app.IsFallbackPublicClient) -or ($granted -notcontains $storageScope) -or ($granted -notcontains $userScope)) {
-            if ($PSCmdlet.ShouldProcess($appName, 'Set the redirect address, public client flows and permissions')) {
+            if ($PSCmdlet.ShouldProcess($appName, 'Add the redirect address, public client flows and the two permissions that are missing')) {
                 if ($uris -notcontains 'http://localhost') { $uris += 'http://localhost' }
-                Update-MgApplication -ApplicationId $app.Id -IsFallbackPublicClient -PublicClient @{ RedirectUris = $uris } -RequiredResourceAccess $required
+                # The permissions the app already has stay; only the two that are missing are added.
+                $merged = @()
+                foreach ($entry in @($app.RequiredResourceAccess)) {
+                    $access = @($entry.ResourceAccess | ForEach-Object { @{ Id = [string]$_.Id; Type = [string]$_.Type } })
+                    $merged += @{ ResourceAppId = [string]$entry.ResourceAppId; ResourceAccess = $access }
+                }
+                foreach ($want in $required) {
+                    $have = @($merged | Where-Object { $_.ResourceAppId -eq $want.ResourceAppId })
+                    if ($have.Count -eq 0) { $merged += $want; continue }
+                    $ids = @($have[0].ResourceAccess | ForEach-Object { $_.Id })
+                    foreach ($one in $want.ResourceAccess) {
+                        if ($ids -notcontains $one.Id) { $have[0].ResourceAccess = @($have[0].ResourceAccess) + $one }
+                    }
+                }
+                Update-MgApplication -ApplicationId $app.Id -IsFallbackPublicClient -PublicClient @{ RedirectUris = $uris } -RequiredResourceAccess $merged
             }
         }
     }
@@ -315,6 +350,10 @@ elseif ((-not $account.EnableHttpsTrafficOnly) -or ($account.AllowBlobPublicAcce
 if ($null -eq $account) {
     Write-Output 'The storage account was not created, so the containers, roles and addresses are left out.'
     return
+}
+# The keys of the PCs are made with the account key. An account that refuses that key cannot give them.
+if ($account.PSObject.Properties['AllowSharedKeyAccess'] -and ($account.AllowSharedKeyAccess -eq $false)) {
+    throw ""Shared key access is turned off on the storage account $StorageAccountName (often by an Azure policy). The keys of the PCs need it. Turn on 'Allow storage account key access' for this account, or use a file share for the central store. Nothing more was changed.""
 }
 
 foreach ($name in 'pv-status', 'pv-control', 'pv-config') {
@@ -357,7 +396,6 @@ if ($present.Count -lt 3) {
 }
 
 # A stored access policy ends a key: delete or change the policy and every address made with it stops working.
-$end = [DateTime]::SpecifyKind($SasEndDate.Date, [DateTimeKind]::Utc)
 Set-PatchViceAccessPolicy -Container 'pv-status' -PolicyName 'pv-pc-write' -Permission 'cw' -ExpiryTime $end -Context $storage
 Set-PatchViceAccessPolicy -Container 'pv-control' -PolicyName 'pv-pc-read' -Permission 'r' -ExpiryTime $end -Context $storage
 Set-PatchViceAccessPolicy -Container 'pv-config' -PolicyName 'pv-pc-read' -Permission 'r' -ExpiryTime $end -Context $storage
@@ -433,7 +471,9 @@ Run it on the file server, as an administrator who may create groups in Active D
 control and config, three groups (kept when they exist), the NTFS rights and the share. What is already right is left
 as it is, so it can be run again.
 
-Run it with -WhatIf first to see what would change. Every change is asked for unless you add -Confirm:$false.
+Run it with -WhatIf first to see what would change. Every change is asked for, one question each, unless you add
+-Confirm:$false. A folder that holds anything other than status, control and config is refused, because the script
+replaces the rights of the folder.
 #>
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
@@ -444,7 +484,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 function Resolve-PatchViceGroup {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param([Parameter(Mandatory = $true)][string]$Name)
 
     $found = @(Get-ADGroup -Filter ""SamAccountName -eq '$Name'"")
@@ -480,7 +520,7 @@ function Get-PatchViceRuleText {
 
 # Replaces the rights of a folder with exactly the rules given, without inherited ones.
 function Set-PatchViceAcl {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$Folder,
         [Parameter(Mandatory = $true)][object[]]$Rules
@@ -499,7 +539,7 @@ function Set-PatchViceAcl {
 }
 
 function Set-PatchViceFile {
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory = $true)][string]$File,
         [Parameter(Mandatory = $true)][string]$Text,
@@ -513,6 +553,14 @@ function Set-PatchViceFile {
     }
     if ($PSCmdlet.ShouldProcess($File, 'Write the file')) {
         [IO.File]::WriteAllText($File, $Text)
+    }
+}
+
+# The script replaces the rights of the folder. A folder that holds anything else is not touched.
+if (Test-Path -LiteralPath $Path) {
+    $other = @(Get-ChildItem -LiteralPath $Path -Force | Where-Object { $_.Name -notin 'status', 'control', 'config' })
+    if ($other.Count -gt 0) {
+        throw ""The folder $Path holds other things than a PatchVice store, for example $($other[0].Name). The script sets the rights of the whole folder, so give it an empty folder or a folder of its own. Nothing was changed.""
     }
 }
 
@@ -635,6 +683,7 @@ $description = [ordered]@{
 Set-PatchViceFile -File (Join-Path -Path $folders[3] -ChildPath 'PatchVice-central.json') -Text ($description | ConvertTo-Json -Depth 4)
 
 $unc = ""\\$env:COMPUTERNAME.$($domain.DNSRoot)\$ShareName""
+if ($UncRoot) { $unc = $UncRoot.TrimEnd('\') }
 $text = @(
     'PatchVice central store: the policy values to set.',
     '',

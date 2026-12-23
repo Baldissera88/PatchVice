@@ -85,7 +85,7 @@ namespace PatchVice
                 : FleetView.N(undecided) + (undecided == 1 ? " update is not approved" : " updates are not approved") + ", " + FleetView.N(waiting) + " of them " + (waiting == 1 ? "is" : "are") + " waited for." +
                   (approvals.Changed ? " " + FleetView.N(approvals.Changes.Count) + (approvals.Changes.Count == 1 ? " change is" : " changes are") + " not saved." : ""));
             string test = CentralApprovals.TestRings(need);
-            lblApprovalNote.Text = "Installed, Failed and Waiting count the test PCs (ring " + test + "). For approval counts the PCs of any ring that hold the update back until it is approved. An approval never makes anything install that would not install without approve first, and holds win.";
+            lblApprovalNote.Text = "Installed, Failed and Waiting count the test PCs (ring " + test + "). Which rings are test PCs comes from the policy ApprovalRings on this PC (without it: Pilot), so set the same policy here as on the PCs. For approval counts the PCs of any ring that hold the update back until it is approved. An approval never makes anything install that would not install without approve first, and holds win.";
             string problem = approvals.Problem != null ? approvals.Problem + " Saving replaces the list in the store." : "";
             lblApprovalProblem.Text = problem;
             lblApprovalProblem.Visible = problem.Length > 0;
@@ -148,15 +148,18 @@ namespace PatchVice
         {
             if (!actions.ApproveAndHold || IsBusy) return;
             string note = txtApprovalNote.Text.Trim();
-            int held = 0;
+            int held = 0, noVersion = 0;
             foreach (ApprovalRow r in SelectedApprovals())
             {
                 if (r.IsHeld) { held++; continue; }
+                // 1.5 review: without a version "This version only" would write an approval of every version.
+                if (r.Approval == null && chkThisVersion.Checked && r.Version == null) { noVersion++; continue; }
                 if (r.Approval == null) Approve(r, chkThisVersion.Checked, note.Length == 0 ? null : note);
             }
             txtApprovalNote.Text = "";
             FillApprovalsTab();
-            if (held > 0) ShowResult(ResultKind.Info, "Held updates cannot be approved.", "Release the hold on the Holds tab and save it first.");
+            if (noVersion > 0) ShowResult(ResultKind.Info, "No report says which version this is.", "It was not approved. To approve every version of it, clear \"This version only\" and choose Approve again.");
+            else if (held > 0) ShowResult(ResultKind.Info, "Held updates cannot be approved.", "Release the hold on the Holds tab and save it first.");
         }
 
         public void WithdrawSelected()
@@ -186,8 +189,9 @@ namespace PatchVice
                 return;
             }
             List<string> names = new List<string>();
-            foreach (ApprovalRow r in l) names.Add(r.Title + " " + r.Version + " (installed on " + FleetView.N(r.Installed) + ")");
-            string text = "These updates installed on " + pcs + " or more and no PC reports a failure:\n\n" + AdminUi.NameList(names, 15) + "\n\nThey are approved in these versions only. Nothing is written until you choose Save.";
+            // 1.5 review: with the names of the PCs, because the number alone comes from reports that any PC can write.
+            foreach (ApprovalRow r in l) names.Add(r.Title + " " + r.Version + " (installed on " + FleetView.N(r.Installed) + ": " + CentralApprovals.PcNames(r.InstalledOn, 5) + ")");
+            string text = "These updates installed on " + pcs + " or more and no PC reports a failure:\n\n" + AdminUi.NameList(names, 15) + "\n\nCheck that these are your test PCs: the numbers come from what the PCs report. They are approved in these versions only. Nothing is written until you choose Save.";
             if (Ask("Approve " + FleetView.N(l.Count) + (l.Count == 1 ? " update?" : " updates?"), text, new string[] { "Approve these", "Cancel" }) != 0) return;
             string note = txtApprovalNote.Text.Trim();
             foreach (ApprovalRow r in l) Approve(r, true, note.Length == 0 ? null : note);
@@ -219,7 +223,7 @@ namespace PatchVice
                     return CentralApprovals.Differences(before, draft.Base, titles);
                 },
                 delegate { FillApprovalsTab(); SyncHead(); },
-                "Saved the approval list. The PCs read it at their next run.");
+                "Saved the approval list. The PCs read it at their next run.", SaveApprovals);
         }
 
         void ShotApprovals()

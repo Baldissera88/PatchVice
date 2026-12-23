@@ -37,6 +37,9 @@ namespace PatchVice
     {
         public bool Read;
         public bool Write;
+        // 1.5 review: the folder is on another computer and its built-in groups (such as Administrators of the file server) would
+        // give more than is said here. Whether the person is in them cannot be seen from this PC.
+        public bool Unsure;
     }
 
     public interface IFolderRights
@@ -64,6 +67,31 @@ namespace PatchVice
         const int GenericAll = 0x10000000;
         const int GenericWrite = 0x40000000;
         const int GenericRead = unchecked((int)0x80000000);
+
+        // 1.5 review: the built-in groups (S-1-5-32-...: Administrators, Users) have the same SID on every computer. A rule for
+        // "Administrators" on a file server means the administrators of that server, not those of this PC, so for a folder on
+        // another computer these SIDs of the local sign-in prove nothing and are left out.
+        public static bool IsBuiltin(string sid)
+        {
+            return sid != null && sid.StartsWith("S-1-5-32-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // True for \\server\share\... ; a mapped drive is found by the caller.
+        public static bool IsRemotePath(string folder)
+        {
+            string f = (folder ?? "").Trim();
+            return f.StartsWith("\\\\", StringComparison.Ordinal) && !f.StartsWith("\\\\.\\", StringComparison.Ordinal) && !f.StartsWith("\\\\?\\", StringComparison.Ordinal);
+        }
+
+        public static FolderAccess EvaluateRemote(IEnumerable<FolderRule> rules, ICollection<string> sids)
+        {
+            List<FolderRule> all = new List<FolderRule>(rules);
+            List<string> own = new List<string>();
+            foreach (string s in sids) if (!IsBuiltin(s)) own.Add(s);
+            FolderAccess a = Evaluate(all, own), with = Evaluate(all, sids);
+            a.Unsure = with.Read != a.Read || with.Write != a.Write;
+            return a;
+        }
 
         public static FolderAccess Evaluate(IEnumerable<FolderRule> rules, ICollection<string> sids)
         {
@@ -118,9 +146,21 @@ namespace PatchVice
                     f.InheritOnly = (r.PropagationFlags & PropagationFlags.InheritOnly) != 0;
                     rules.Add(f);
                 }
-                return FolderRules.Evaluate(rules, sids);
+                return IsRemote(folder) ? FolderRules.EvaluateRemote(rules, sids) : FolderRules.Evaluate(rules, sids);   // 1.5 review
             }
             catch (Exception) { return new FolderAccess(); }
+        }
+
+        // 1.5 review: a UNC path, or a drive letter that is a network drive.
+        static bool IsRemote(string folder)
+        {
+            if (FolderRules.IsRemotePath(folder)) return true;
+            try
+            {
+                string root = Path.GetPathRoot(folder);
+                return !string.IsNullOrEmpty(root) && new DriveInfo(root).DriveType == DriveType.Network;
+            }
+            catch (Exception) { return false; }
         }
     }
 
@@ -163,6 +203,14 @@ namespace PatchVice
             if (config.Write) result.Role = CentralRole.Admin;
             else if (control.Write) result.Role = CentralRole.Operator;
             else if (control.Read && config.Read) result.Role = CentralRole.Reader;
+            // 1.5 review: only a built-in group of the file server gives a right. PatchVice does not claim a role from that.
+            if (result.Role == CentralRole.None && (control.Unsure || config.Unsure))
+            {
+                result.Role = CentralRole.Reader;
+                result.Assumed = true;
+                result.HowFound = "You are in none of the PatchVice groups of these folders. The folders also give rights to built-in groups of the file server, such as its Administrators, and PatchVice cannot see from this PC whether you are in them; changes are tried and the store decides.";
+                return;
+            }
             result.HowFound = result.Role == CentralRole.None
                 ? "Your Windows account has no rights on the folders control and config, or they cannot be read."
                 : "From your rights on the folders control and config.";

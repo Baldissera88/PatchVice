@@ -99,6 +99,21 @@ namespace PatchVice
             return a;
         }
 
+        // 1.5 review: true when the Intune sign-in and the store sign-in are the same person in the same tenant. Only then do
+        // the groups Graph gives say anything about what the store allows.
+        public static bool SamePerson(string upnA, string tenantA, string upnB, string tenantB)
+        {
+            if (string.IsNullOrEmpty(upnA) || string.IsNullOrEmpty(upnB) || string.IsNullOrEmpty(tenantA) || string.IsNullOrEmpty(tenantB)) return false;
+            return string.Equals(upnA.Trim(), upnB.Trim(), StringComparison.OrdinalIgnoreCase) && string.Equals(tenantA.Trim(), tenantB.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool SamePerson(Account graph, Account store)
+        {
+            return graph != null && store != null && graph.SignedIn && store.SignedIn && SamePerson(graph.Upn, graph.TenantId, store.Upn, store.TenantId);
+        }
+
+        public const string OtherAccount = "Reading works. The sign-in to Intune is another account than the sign-in to the store, so your role cannot be looked up; changes are tried and the store decides. Sign in to both with the same account to see your role.";
+
         // The token source for AzureCentralStore: the signed-in account of this run.
         public static string Token()
         {

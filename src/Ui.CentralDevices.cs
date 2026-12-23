@@ -85,6 +85,8 @@ namespace PatchVice
                 string detail = "Report written " + FleetView.When(r.Written.ToLocalTime()) + ".";
                 if (!string.IsNullOrEmpty(r.Summary)) detail += " " + r.Summary;
                 if (!string.IsNullOrEmpty(r.Error)) detail += " Last problem: " + r.Error;
+                string old = StaleNote(r, NowUtc);
+                if (old != null) detail += " " + old;
                 lblPcDetail.Text = detail;
                 // The same groups and words as on the Smart updates page of the PC.
                 foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in SmartPageText.Groups(CentralReports.Plan(r)))
@@ -107,6 +109,18 @@ namespace PatchVice
             btnRemoveReport.Visible = actions.RemoveReports;
         }
 
+        public const int StaleReportDays = 7;
+
+        // 1.5 review: on a file share a report can only be replaced by the computer account that wrote it. A PC that was set up
+        // again or joined the domain again has a new account, so its old report stays until it is removed here.
+        public static string StaleNote(FleetReport r, DateTime nowUtc)
+        {
+            if (r == null) return null;
+            double days = (nowUtc - r.Written.ToUniversalTime()).TotalDays;
+            if (days <= StaleReportDays) return null;
+            return "This report has not changed for " + FleetView.N((int)days) + " days. The PC may be off or gone. If it was set up again or joined the domain again, remove the report here: on a file share the PC cannot replace a report that its old computer account wrote.";
+        }
+
         public void SelectDevice(string name)
         {
             deviceList.Select(name);
@@ -124,7 +138,7 @@ namespace PatchVice
             FleetReport r = SelectedReport();
             if (r == null || store == null || IsBusy || !actions.RemoveReports) return;
             string name = r.Device;
-            string text = "Remove the report of " + name + " from the central store? Do this for a PC that is gone. A PC that still runs PatchVice writes a new report at its next run.";
+            string text = "Remove the report of " + name + " from the central store? Do this for a PC that is gone, or for a PC that was set up again or joined the domain again and no longer updates its report. A PC that still runs PatchVice writes a new report at its next run.";
             if (Ask("Remove the report of " + name + "?", text, new string[] { "Remove the report", "Cancel" }) != 0) return;
             ICentralStore from = store;
             string problem = null;

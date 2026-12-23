@@ -17,6 +17,8 @@ namespace PatchVice
         public int Installed, Failed, Waiting;
         // PCs of any ring where it waits for approval, and failures reported by PCs of the other rings.
         public int ForApproval, OtherFailures;
+        // 1.5 review: the test PCs behind Installed, by name, so that a person sees which PCs the number rests on.
+        public List<string> InstalledOn = new List<string>();
         // The first install or failure the test PCs report (UTC).
         public DateTime? SinceUtc;
         public bool IsHeld;
@@ -204,6 +206,8 @@ namespace PatchVice
             {
                 ApprovalRow row = t.Row;
                 row.Installed = t.Installed.Count;
+                row.InstalledOn = new List<string>(t.Installed.Keys);
+                row.InstalledOn.Sort(StringComparer.OrdinalIgnoreCase);
                 row.Failed = t.Failed.Count;
                 row.Waiting = t.Waiting.Count;
                 row.ForApproval = t.ForApproval.Count;
@@ -256,6 +260,17 @@ namespace PatchVice
                 if (!r.IsHeld && r.Approval == null && r.Version != null && r.Installed >= Math.Max(1, minInstalled) && r.Failed == 0 && r.OtherFailures == 0)
                     l.Add(r);
             return l;
+        }
+
+        // 1.5 review: "PC-1, PC-2, PC-3 and 4 more" for the preview of approving many at once. Reports can be written by any PC,
+        // so the names are shown and the person decides.
+        public static string PcNames(IList<string> names, int max)
+        {
+            if (names == null || names.Count == 0) return "";
+            List<string> l = new List<string>();
+            for (int i = 0; i < names.Count && i < max; i++) l.Add(names[i]);
+            string s = string.Join(", ", l.ToArray());
+            return names.Count > max ? s + " and " + FleetView.N(names.Count - max) + " more" : s;
         }
 
         // The list with the changes on top. The list itself is not changed.
@@ -388,6 +403,7 @@ namespace PatchVice
             string text = next.ToJson();
             string error;
             if (ApprovalFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
+            CentralNames.CheckTag(Exists, ETag);   // 1.5 review
             store.Write(CentralPart.Control, CentralNames.Approvals, text, Exists ? ETag : null);
             Changes.Clear();
             try { Load(store); }
@@ -396,7 +412,7 @@ namespace PatchVice
                 // Saved. The version is not known, so the next save finds a conflict and reads again.
                 Base = next;
                 Exists = true;
-                ETag = "?";
+                ETag = CentralNames.UnknownTag;
             }
         }
     }

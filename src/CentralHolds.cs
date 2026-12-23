@@ -113,6 +113,16 @@ namespace PatchVice
             return o;
         }
 
+        // 1.5 review: the holds of the store with a key that is an id alone (no vendor). The Holds tab has no row for them, so it
+        // neither changes nor removes them.
+        public List<HoldFeedEntry> Untouched(DateTime nowUtc)
+        {
+            List<HoldFeedEntry> l = new List<HoldFeedEntry>();
+            foreach (HoldFeedEntry e in Base.Active(nowUtc))
+                if (FleetHoldKeys.Clean(e.Key) == null) l.Add(e);
+            return l;
+        }
+
         // The holds of the store that saving these decisions would take away.
         public List<string> Removed(IList<FleetHoldDecision> decisions, DateTime nowUtc)
         {
@@ -120,7 +130,7 @@ namespace PatchVice
             foreach (HoldFeedEntry e in FleetHoldRules.ToFeed(decisions, nowUtc).Holds) held[FleetHoldKeys.Clean(e.Key) ?? e.Key] = true;
             List<string> l = new List<string>();
             foreach (HoldFeedEntry e in Base.Active(nowUtc))
-                if (!held.ContainsKey(FleetHoldKeys.Clean(e.Key) ?? e.Key)) l.Add(e.Key);
+                if (FleetHoldKeys.Clean(e.Key) != null && !held.ContainsKey(FleetHoldKeys.Clean(e.Key))) l.Add(e.Key);
             return l;
         }
 
@@ -129,9 +139,13 @@ namespace PatchVice
         public void Save(ICentralStore store, IList<FleetHoldDecision> decisions, FleetHoldOverrides local, DateTime nowUtc)
         {
             HoldFeed feed = FleetHoldRules.ToFeed(decisions, nowUtc);
+            // 1.5 review: a hold whose key no decision here can stand for stays as it is in the store.
+            foreach (HoldFeedEntry e in Untouched(nowUtc))
+                if (feed.Holds.Count < HoldFeed.MaxHolds) feed.Holds.Add(e);
             string text = feed.ToJson();
             string error;
             if (HoldFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
+            CentralNames.CheckTag(Exists, ETag);   // 1.5 review
             store.Write(CentralPart.Control, CentralNames.Holds, text, Exists ? ETag : null);
             if (local != null)
                 foreach (KeyValuePair<string, FleetHoldOverride> c in Changes)
@@ -145,7 +159,7 @@ namespace PatchVice
             {
                 Base = feed;
                 Exists = true;
-                ETag = "?";
+                ETag = CentralNames.UnknownTag;
             }
         }
 

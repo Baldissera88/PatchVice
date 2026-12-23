@@ -26,6 +26,10 @@ namespace PatchVice
 
         public bool NeedsWarning { get { return TurnsOn || Shortens; } }
 
+        // 1.5 review: the scopes ("All PCs" or a group name) whose PCs are turned on or get less time, All PCs first.
+        public readonly List<string> Scopes = new List<string>();
+
+        // 1.5 review: only the PCs that report can be counted, so the number is a lower bound and the text says so.
         public string Warning()
         {
             List<string> l = new List<string>();
@@ -34,7 +38,11 @@ namespace PatchVice
             return string.Join(" ", l.ToArray());
         }
 
-        static string Pcs(int n) { return FleetView.N(n) + (n == 1 ? " PC" : " PCs"); }
+        static string Pcs(int n)
+        {
+            if (n == 0) return "every PC that reads these settings (no PC that reports is known there)";
+            return "at least " + FleetView.N(n) + (n == 1 ? " PC that reports" : " PCs that report");
+        }
     }
 
     // Every decision of the Settings tab, without a window. A scope is a group name, or null for All PCs.
@@ -239,8 +247,10 @@ namespace PatchVice
                 FleetReport r;
                 by.TryGetValue(d, out r);
                 Dictionary<string, object> was = before.For(GroupOf(before, d, r)), now = after.For(GroupOf(after, d, r));
-                if (TurnsOn(was, now) && (r == null || r.Mode != "On")) x.TurnedOn.Add(d);
-                if (Shortens(was, now)) x.Shortened.Add(d);
+                bool on = TurnsOn(was, now) && (r == null || r.Mode != "On"), less = Shortens(was, now);
+                if (on) x.TurnedOn.Add(d);
+                if (less) x.Shortened.Add(d);
+                if (on || less) AddScope(x, GroupOf(after, d, r));
             }
             x.TurnsOn = x.TurnedOn.Count > 0;
             x.Shortens = x.Shortened.Count > 0;
@@ -250,10 +260,26 @@ namespace PatchVice
                 Dictionary<string, object> was = before.For(scope), now = after.For(scope);
                 if (TurnsOn(was, now) && PcsOf(after, scope, reports).Count == 0) x.TurnsOn = true;
                 if (Shortens(was, now) && PcsOf(after, scope, reports).Count == 0) x.Shortens = true;
+                if (TurnsOn(was, now) || Shortens(was, now)) AddScope(x, scope);
             }
+            x.Scopes.Sort(delegate (string a, string b)
+            {
+                if (a == AllPcs || b == AllPcs) return a == b ? 0 : a == AllPcs ? -1 : 1;
+                return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            });
             x.TurnedOn.Sort(StringComparer.OrdinalIgnoreCase);
             x.Shortened.Sort(StringComparer.OrdinalIgnoreCase);
             return x;
+        }
+
+        public const string AllPcs = "All PCs";
+
+        // 1.5 review: a group the file does not have gives the settings of All PCs.
+        static void AddScope(SettingsImpact x, string group)
+        {
+            string name = string.IsNullOrEmpty(group) ? AllPcs : group;
+            foreach (string s in x.Scopes) if (string.Equals(s, name, StringComparison.OrdinalIgnoreCase)) return;
+            x.Scopes.Add(name);
         }
 
         static bool TurnsOn(Dictionary<string, object> was, Dictionary<string, object> now)
@@ -399,11 +425,12 @@ namespace PatchVice
             string name = HoldFeed.CleanReason(by) ?? "";
             next.By = name.Length == 0 ? null : name.Length > CentralSettings.MaxByLength ? name.Substring(0, CentralSettings.MaxByLength).Trim() : name;
             string text = next.ToJson();
+            CentralNames.CheckTag(Exists, ETag);   // 1.5 review
             store.Write(CentralPart.Config, CentralNames.Settings, text, Exists ? ETag : null);
             Base = CentralSettingsEdit.Clone(next);
             Work = next;
             Exists = true;
-            ETag = "?";
+            ETag = CentralNames.UnknownTag;
             try { Load(store, false); }
             catch (CentralException) { }
         }
