@@ -20,7 +20,8 @@ namespace PatchVice
             return "  PatchVice.exe /central [/status]   where the central store is, whether it can be read and your role\r\n" +
                    "  PatchVice.exe /central /setup azure|share /out <file>\r\n" +
                    "                                             writes the PowerShell script that sets up a store; read it, then run it\r\n" +
-                   CustomerReportCli.Usage; // 1.6 (R)
+                   CustomerReportCli.Usage + // 1.6 (R)
+                   CentralPauseCli.Usage(); // 1.6 (P)
         }
 
         // What /status needs; tests replace all of it.
@@ -63,6 +64,7 @@ namespace PatchVice
         public static int Run(string[] args, Deps deps, Action<string> say)
         {
             if (args.Length > 1 && Word(args[1]) == "report") return CustomerReportCli.Run(args, deps, say); // 1.6 (R)
+            if (CentralPauseCli.Handles(args)) return CentralPauseCli.Run(args, deps, say, DateTime.Now); // 1.6 (P)
             string setup = null, outFile = null;
             for (int i = 1; i < args.Length; i++)
             {

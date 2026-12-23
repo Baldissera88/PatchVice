@@ -65,6 +65,7 @@ namespace PatchVice
                 case WaitReason.NotSure: return "Needs a decision";
                 case WaitReason.Failed: return "Failed, tries again";
                 case WaitReason.NeedsApproval: return "Waits for approval"; // 1.5 (A)
+                case WaitReason.Paused: return "Paused"; // 1.6 (P)
                 default: return "Waiting";
             }
         }
@@ -78,6 +79,7 @@ namespace PatchVice
                 case WaitReason.RestartWindow:
                 case WaitReason.RestartAlreadyPending:
                 case WaitReason.NeedsApproval: // 1.5 (A)
+                case WaitReason.Paused: // 1.6 (P)
                 case WaitReason.NotSure: return Chips.Warn;
                 case WaitReason.KindNotIncluded:
                 case WaitReason.Optional: return Chips.Neutral;
@@ -94,6 +96,7 @@ namespace PatchVice
             switch (p.Reason)
             {
                 case WaitReason.RingWait: return "waits until " + day;
+                case WaitReason.Paused: return "paused until " + day + " " + SmartText.Clock(d); // 1.6 (P)
                 case WaitReason.Failed: return "tries again " + day;
                 case WaitReason.RestartWindow:
                 case WaitReason.RestartAlreadyPending:

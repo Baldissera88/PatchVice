@@ -54,6 +54,7 @@ namespace PatchVice
                 try { if (n != null) s.Notice = (NoticeLevel)Enum.Parse(typeof(NoticeLevel), n, true); } catch (ArgumentException) { }
                 SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
                 SmartStatusExtra.SetAgentVersion(s, SmartStatusExtra.ReadAgentVersion(d));
+                SmartStatusExtra.ReadPause(s, d); // 1.6 (P)
                 return s;
             }
             catch (Exception) { return null; }

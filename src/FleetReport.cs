@@ -63,6 +63,8 @@ namespace PatchVice
         public int Waiting, Installed, Held;
         // Updates that wait for approval; null when the ring of the PC needs none.
         public int? AwaitingApproval;
+        // 1.6 (P): a pause covers the PC; the policy HoldFeed is set. Null: a report of an older version.
+        public bool? Paused, HoldFeed;
         // 1.5 (I): the group the policy CentralGroup of the PC names, which wins over the central settings; null when not set.
         public string PolicyGroup;
         public bool RestartPending;
@@ -114,7 +116,10 @@ namespace PatchVice
             r.Installed = Count(status.Installed);
             r.Held = Count(status.Held);
             r.RestartPending = state != null && state.RestartPendingSince.HasValue;
-            if (r.RestartPending) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
+            // 1.6 (P): a paused PC has no deadline.
+            r.Paused = SmartStatusExtra.Paused(status);
+            r.HoldFeed = SmartStatusExtra.HoldFeed(status);
+            if (r.RestartPending && r.Paused != true) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
             r.NextWindow = Utc(status.NextWindowStart);
             r.Health = Count(status.Health != null ? status.Health.Count : 0);
             r.AwaitingApproval = ApprovalMerge.StatusCount(status); // 1.5 (I)
@@ -233,7 +238,7 @@ namespace PatchVice
             return l;
         }
 
-        static bool IsCve(string s) { return s != null && s.Length <= 20 && AdvisoryExtractor.IsCveId(s) && !HoldFeed.HasControl(s); }
+        static bool IsCve(string s) { return s != null && s.Length <= 20 && AdvisoryExtractor.IsCveId(s) && !global::PatchVice.HoldFeed.HasControl(s); }
 
         // 1.6 (R): the CVE numbers that the advisories of one update name, for the history of its install.
         public static List<string> CvesOf(AdvisoryMap map, CatalogUpdate u)
@@ -327,6 +332,8 @@ namespace PatchVice
             w.Bool("on", On).Num("waiting", Count(Waiting)).Num("installed", Count(Installed)).Num("held", Count(Held));
             if (AwaitingApproval.HasValue) w.Num("awaitingApproval", Count(AwaitingApproval.Value));
             w.Bool("restartPending", RestartPending);
+            if (Paused.HasValue) w.Bool("paused", Paused.Value); // 1.6 (P)
+            if (HoldFeed.HasValue) w.Bool("holdFeed", HoldFeed.Value);
             Date(w, "deadline", Deadline);
             Date(w, "nextWindow", NextWindow);
             w.Num("health", Count(Health));
@@ -431,6 +438,8 @@ namespace PatchVice
                 r.Held = ReadCount(d, "held") ?? 0;
                 r.AwaitingApproval = ReadCount(d, "awaitingApproval");
                 r.RestartPending = ReadBool(d, "restartPending");
+                if (d.ContainsKey("paused")) r.Paused = ReadBool(d, "paused"); // 1.6 (P)
+                if (d.ContainsKey("holdFeed")) r.HoldFeed = ReadBool(d, "holdFeed");
                 r.Deadline = ReadDate(d, "deadline");
                 r.NextWindow = ReadDate(d, "nextWindow");
                 r.Health = ReadCount(d, "health") ?? 0;
@@ -507,7 +516,7 @@ namespace PatchVice
             object v = Json.Get(d, key);
             if (v == null) return null;
             string s = v as string;
-            if (s == null || s.Length > max || HoldFeed.HasControl(s)) throw new Bad("The report has a wrong value for \"" + key + "\".");
+            if (s == null || s.Length > max || global::PatchVice.HoldFeed.HasControl(s)) throw new Bad("The report has a wrong value for \"" + key + "\".");
             return s;
         }
 

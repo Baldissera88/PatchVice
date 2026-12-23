@@ -107,7 +107,10 @@ namespace PatchVice
         // Enforced BIOS settings may ask for a restart of their own (signature of the changes): false when the same changes already
         // asked SmartBiosAsks.MaxAsks times and did not take. Null: always (tests of 1.3.0).
         public Func<string, bool> BiosMayAskRestart;
-        // 1.4 (B, fleet hold): the hold feed, read once per run (HoldFeedClient). Null: not used. The feed only adds holds.
+        // 1.6 (P): whether the policy HoldFeed is set, for the report. Null: not set.
+        public Func<bool> HoldFeedSet;
+        // 1.4 (B, fleet hold): the hold feed, read at the start of a run (HoldFeedClient). Null: not used. The feed only adds holds.
+        // 1.6 (P): read once more before the first install, so nothing starts under a pause that could have been read.
         public Func<HoldFeedResult> HoldFeed;
         // 1.5 (A): the approval list, read once per run when approve first applies to this PC (ApprovalFeedClient). Null while approval
         // is required: nothing that needs approval installs.
@@ -150,6 +153,9 @@ namespace PatchVice
                     s.Summary = "Smart updates stopped with an error.";
                     // 1.5 (B1)
                     if (seen.Settings != null) { s.Enabled = seen.Settings.Enabled && seen.Settings.Mode != SmartMode.Off; s.Mode = seen.Settings.Mode; s.Ring = seen.Settings.Ring; } // 1.5 review: as the settings say
+                    MarkPause(s, seen.Pause); SmartStatusExtra.SetHoldFeed(s, seen.HoldFeedSet); // 1.6 (P)
+                    // 1.6 (P): a run that broke must not forget that the one before was paused.
+                    if (seen.Pause == null && SmartStatusExtra.Paused(seen.Previous)) SmartStatusExtra.SetPause(s, true, SmartStatusExtra.PauseText(seen.Previous), SmartStatusExtra.PauseUntil(seen.Previous));
                     seen.Status = s;
                     d.Store.SaveStatus(s);
                 }
@@ -170,6 +176,47 @@ namespace PatchVice
             public SmartState State;
             public SmartStatus Status;
             public DeviceInfo Device;
+            // 1.6 (P): the pause in force for this PC, the policy HoldFeed, and the status of the run before.
+            public HoldPause Pause;
+            public bool HoldFeedSet;
+            public SmartStatus Previous;
+        }
+
+        // 1.6 (P)
+        static void MarkPause(SmartStatus s, HoldPause pause)
+        {
+            SmartStatusExtra.SetPause(s, pause != null, pause == null ? null : PauseMerge.Text(pause), pause == null ? null : pause.Until);
+        }
+
+        // While paused there is no deadline, and one that passed during a pause does not restart the PC at once: the deadline is
+        // set as far ahead as after an install, so the notices and the countdown come again.
+        static void PushDeadline(SmartState state, SmartSettings settings, DateTime now)
+        {
+            if (!state.RestartPendingSince.HasValue) return;
+            DateTime fresh = now.AddHours(Math.Max(1, settings.RestartDeadlineHours));
+            if (!state.RestartDeadline.HasValue || state.RestartDeadline.Value < fresh) state.RestartDeadline = fresh;
+        }
+
+        // Stops a countdown of PatchVice. One that was stopped does not start the gap between automatic restarts.
+        static void StopForPause(SmartAgentDeps d, SmartState state, SmartStatus previous, SmartSettings settings, DateTime now)
+        {
+            bool running = previous != null && previous.CountdownStarted;
+            CancelCountdown(d, previous, now, "updates are paused");
+            if (running && !previous.CountdownStarted) state.LastCountdownAt = null;
+            PushDeadline(state, settings, now);
+        }
+
+        // Reads the feed again in the middle of a run. It can only add a pause; a read that fails changes nothing.
+        static HoldPause PauseNow(SmartAgentDeps d, SmartSettings settings)
+        {
+            if (d.HoldFeed == null) return null;
+            try
+            {
+                HoldFeedResult r = d.HoldFeed();
+                if (r != null && r.Pause != null && r.Pause.Covers(settings.Ring)) PauseMerge.Apply(settings, r.Pause);
+            }
+            catch (Exception ex) { Log(d, "The hold feed was not read again: " + ex.Message); }
+            return PauseMerge.For(settings, d.System.Now);
         }
 
         // 1.5 (B1): best effort. A failure is one line in the log and never changes the result of the run.
@@ -196,6 +243,11 @@ namespace PatchVice
             SmartState state = d.Store.Load() ?? new SmartState();
             SmartStatus previous = d.Store.LoadStatus();
             seen.Settings = settings; seen.State = state; // 1.5 (B1)
+            seen.Previous = previous; // 1.6 (P)
+            bool holdFeedSet = false;
+            try { holdFeedSet = d.HoldFeedSet != null && d.HoldFeedSet(); }
+            catch (Exception) { }
+            seen.HoldFeedSet = holdFeedSet;
 
             if (!settings.Enabled || settings.Mode == SmartMode.Off)
             {
@@ -206,6 +258,7 @@ namespace PatchVice
                 off.Mode = SmartMode.Off;
                 off.Ring = settings.Ring;
                 off.Summary = "Smart updates are off on this PC.";
+                SmartStatusExtra.SetHoldFeed(off, holdFeedSet); // 1.6 (P)
                 d.Store.SaveStatus(off);
                 seen.Status = off; // 1.5 (B1)
                 d.Registry.Write(SmartStatusWriter.Values(off, state, now, settings.Schedule));
@@ -219,6 +272,12 @@ namespace PatchVice
             string approvalNote = Policy.RequireApprovalNote; // 1.5 review
             if (approvalNote != null) Log(d, approvalNote);
             ApprovalMerge.ApplyFeed(settings, d.ApprovalFeed, Policy.RequireApproval, Policy.ApprovalRings, delegate (string t) { Log(d, t); });
+            // 1.6 (P): "Pause everything" from the hold feed.
+            PauseMerge.Apply(settings, feedResult == null ? null : feedResult.Pause);
+            HoldPause pause = PauseMerge.For(settings, now);
+            seen.Pause = pause;
+            bool pauseEnded = pause == null && SmartStatusExtra.Paused(previous);
+            if (pause != null) { Log(d, PauseMerge.Text(pause)); StopForPause(d, state, previous, settings, now); }
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
             // Report only: scan, plan and write the status, but install nothing and never restart or start a countdown.
@@ -240,6 +299,7 @@ namespace PatchVice
             else if (settings.Enforcement == RestartEnforcement.Remind) CancelCountdown(d, previous, now, "the policy is now Remind");
 
             List<string> rolledBack = HealthStep(d, settings, state, signals, now);
+            if (pause != null || pauseEnded) PushDeadline(state, settings, now); // 1.6 (P)
 
             ScanResult scan = null;
             string scanError = null;
@@ -249,6 +309,8 @@ namespace PatchVice
             {
                 string err = scanError ?? (scan == null ? "The scan gave no answer." : scan.Error);
                 SmartStatus bad = Basic(settings, now, state, others);
+                MarkPause(bad, pause); SmartStatusExtra.SetHoldFeed(bad, holdFeedSet); // 1.6 (P)
+                if (pause != null) bad.RestartDeadline = null;
                 bad.LastError = "The scan failed: " + err;
                 bad.Summary = "Smart updates could not read the update list. Nothing was installed.";
                 // LastRun stays: a run that could not scan had no chance to use a restart window, so a window missed this way still
@@ -261,6 +323,8 @@ namespace PatchVice
             if (!scan.Supported)
             {
                 SmartStatus un = Basic(settings, now, state, others);
+                MarkPause(un, pause); SmartStatusExtra.SetHoldFeed(un, holdFeedSet); // 1.6 (P)
+                if (pause != null) un.RestartDeadline = null;
                 un.Summary = scan.UnsupportedReason ?? "This PC has no vendor update catalog.";
                 seen.Status = un; seen.Device = scan.Device; // 1.5 (B1)
                 Finish(d, settings, state, un, now);
@@ -318,6 +382,22 @@ namespace PatchVice
             {
                 foreach (UpdateFinding f in toInstall) notes[Key(f)] = "A restart is on its way. This update installs after it.";
                 toInstall.Clear();
+            }
+            // 1.6 (P): right before the first install the feed is read once more. Nothing starts under a pause.
+            if (toInstall.Count > 0)
+            {
+                bool found = pause == null;
+                if (found) pause = PauseNow(d, settings);
+                if (pause != null)
+                {
+                    toInstall.Clear();
+                    notes.Clear();
+                    seen.Pause = pause;
+                    if (found) { Log(d, PauseMerge.Text(pause)); StopForPause(d, state, previous, settings, now); }
+                    plan = PlanWith(d, findings, settings, state, signals, device, sec);
+                    foreach (PlannedUpdate p in plan.Items)
+                        if (p.Action == SmartAction.InstallNow) PauseMerge.Gate(p, pause);
+                }
             }
 
             bool rideAlong = signals.WindowsRestartPending && !state.RestartPendingSince.HasValue;
@@ -442,13 +522,19 @@ namespace PatchVice
                         if (t.InstalledAt == now && SmartKeys.Of(t) == Key(f)) done = true;
                     if (!done) left.Add(f);
                 }
+                // 1.6 (P): installs take time. A pause set meanwhile holds back the restart.
+                if (pause == null)
+                {
+                    pause = PauseNow(d, settings);
+                    if (pause != null) { seen.Pause = pause; Log(d, PauseMerge.Text(pause)); StopForPause(d, state, previous, settings, now); }
+                }
                 plan = PlanWith(d, left, settings, state, signals, device, sec);
             }
 
             // BIOS settings that the policy enforces ride the restart window like a BIOS update: when the window is open and nothing else
             // asked for a restart yet, they ask for it. Outside the window nothing happens (no unscheduled restart), and without the
             // policy value BiosSettingsEnforce they are only shown.
-            if (!reportOnly && !readOnly && bios != null && bios.Enforce && bios.Changes > 0 && !state.RestartPendingSince.HasValue && !RestartOnItsWay(d, previous, now))
+            if (!reportOnly && !readOnly && pause == null && bios != null && bios.Enforce && bios.Changes > 0 && !state.RestartPendingSince.HasValue && !RestartOnItsWay(d, previous, now))
             {
                 bool windowForBios = (d.InWindow != null ? d.InWindow(now, settings, state) : SmartRestart.InWindow(now, settings)) && SmartPlanner.RuleOk(now, settings, state);
                 if (windowForBios && d.BiosMayAskRestart != null && !SafeMayAsk(d, bios.Signature))
@@ -481,6 +567,15 @@ namespace PatchVice
             }
             status.NextWindowStart = plan.NextWindowStart;
             status.RestartDeadline = state.RestartPendingSince.HasValue ? (state.RestartDeadline ?? plan.RestartDeadline) : plan.RestartDeadline;
+            // 1.6 (P): no deadline and no countdown is shown while paused.
+            MarkPause(status, pause); SmartStatusExtra.SetHoldFeed(status, holdFeedSet);
+            if (pause != null)
+            {
+                status.RestartDeadline = null;
+                plan.RestartDeadline = null;
+                plan.ForceRestart = false;
+                if (state.RestartPendingSince.HasValue) { plan.Notice = NoticeLevel.RestartNeeded; plan.NoticeText = PauseMerge.RestartText; }
+            }
             status.BlockedVendorRestarts = BlockedCount(d, now);
             if (reportOnly && !state.RestartPendingSince.HasValue)
             {
@@ -505,6 +600,7 @@ namespace PatchVice
             ri.Now = now; ri.Settings = settings; ri.State = state; ri.Signals = signals; ri.Plan = plan;
             ri.Choices = d.Signals.Choices ?? new List<UserChoice>();
             ri.OthersSignedIn = others;
+            ri.Paused = pause != null; ri.PauseEnded = pauseEnded; // 1.6 (P)
             ri.Tonight = d.Store.LoadTonight();
             if (previous != null && previous.CountdownStarted) ri.PreviousCountdownEnds = previous.CountdownEnds;
             if (d.InWindow != null)
@@ -581,8 +677,8 @@ namespace PatchVice
                         Log(d, "The forced restart waits: " + why);
                     }
                 }
-                if (go) EnforceBios(d, device);
-                if (go) StartSecureBoot(d, device); // 1.4 (A): the optional start of the certificate update, before a restart PatchVice makes
+                if (go && pause == null) EnforceBios(d, device); // 1.6 (P): a restart of the user's own writes nothing while paused
+                if (go && pause == null) StartSecureBoot(d, device); // 1.4 (A): the optional start of the certificate update, before a restart PatchVice makes
                 if (go) err = d.System.StartRestart(rd.Seconds, comment);
                 if (!go) { }
                 else if (err == null)
@@ -604,6 +700,7 @@ namespace PatchVice
             else if (rd.Reason != null) Log(d, rd.Reason);
 
             status.Summary = Summary(installed, status, plan, state);
+            if (pause != null) status.Summary = Cut(PauseMerge.Text(pause) + (installed > 0 ? " Nothing more is installed" : " Nothing is installed") + " and PatchVice does not restart the PC. " + status.Summary, 500); // 1.6 (P)
             if (rolledBack.Count > 0) status.Summary = Cut(status.Summary + " " + string.Join(" ", rolledBack.ToArray()), 500);
             if (feedResult != null && !string.IsNullOrEmpty(feedResult.Note)) status.Summary = Cut(status.Summary + " " + feedResult.Note, 500); // 1.4: the hold feed could not be read, say so
             // 1.5 review: the central settings could not be read and no copy is young enough: the status says why it only reports.

@@ -103,9 +103,10 @@ namespace PatchVice
             btnSignIn = AdminUi.Primary("Sign in", "Sign in to the storage account of the central store", delegate { SignInNow(); });
             btnReadAgain = AdminUi.Button("Read again", "Read the central store again", delegate { ReadAll(); });
             btnChange = AdminUi.Button("Change the store...", "Enter another folder or storage address", delegate { editingStore = true; txtStore.Text = CentralLocation.KindOf(location) == CentralLocationKind.Invalid ? "" : location; SyncHead(); txtStore.Focus(); });
-            headCard = Parts.CardOf("Central store", lblWhere, lblWho, lblRole, lblHow, lblState, Parts.Wrap(btnSignIn, btnReadAgain, btnChange));
+            headCard = Parts.CardOf("Central store", lblWhere, lblWho, lblRole, lblHow, lblState, Parts.Wrap(btnSignIn, btnReadAgain, btnChange, BuildPauseButton())); // 1.6 (P)
             top.Add(headCard);
             tabs.SetTabs("Devices", "Rollout", "Approvals", "Holds", "Settings", "Setup");
+            top.Add(BuildPauseBar()); // 1.6 (P)
             tabs.AccessibleName = "Central sections";
             tabs.Dock = DockStyle.Fill;
             tabs.SelectedChanged += delegate { ShowTab(tabs.Selected); };
@@ -208,6 +209,7 @@ namespace PatchVice
             else if (tab == TabApprovals) ShotApprovals();
             else if (tab == TabHolds) ShotHolds();
             else if (tab == TabSettings) ShotSettings();
+            if (sel == "paused") ShotPause(); // 1.6 (P)
         }
 
         // ---------- the store ----------
@@ -418,6 +420,7 @@ namespace PatchVice
             btnUseStore.Enabled = !byPolicy && !IsBusy;
             lblPolicy.Text = byPolicy ? CentralText.SetByPolicy + ": the policy CentralStore decides where the store is." : "";
             lblPolicy.Visible = byPolicy;
+            SyncPause(); // 1.6 (P)
         }
 
         void ShowTab(int i)

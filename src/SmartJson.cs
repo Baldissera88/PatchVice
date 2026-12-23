@@ -322,6 +322,13 @@ namespace PatchVice
             NDate(w, "RestartPendingSince", s.RestartPendingSince);
             w.Num("BlockedVendorRestarts", s.BlockedVendorRestarts);
             w.Bool(SmartStatusExtra.OtherUsersKey, SmartStatusExtra.OtherUsers(s));
+            if (SmartStatusExtra.Paused(s)) // 1.6 (P)
+            {
+                w.Bool(SmartStatusExtra.PausedKey, true);
+                w.Str(SmartStatusExtra.PauseTextKey, SmartStatusExtra.PauseText(s));
+                DateTime? until = SmartStatusExtra.PauseUntil(s);
+                if (until.HasValue) w.Str(SmartStatusExtra.PauseUntilKey, until.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture));
+            }
             if (SmartStatusExtra.AgentVersion(s) != null) w.Str(SmartStatusExtra.AgentVersionKey, SmartStatusExtra.AgentVersion(s));
             w.End();
             return w.ToString();
@@ -384,6 +391,7 @@ namespace PatchVice
             s.BlockedVendorRestarts = Math.Max(0, Int(d, "BlockedVendorRestarts", 0));
             SmartStatusExtra.SetOtherUsers(s, SmartStatusExtra.ReadOtherUsers(d));
             SmartStatusExtra.SetAgentVersion(s, SmartStatusExtra.ReadAgentVersion(d));
+            SmartStatusExtra.ReadPause(s, d); // 1.6 (P)
             return s;
         }
 

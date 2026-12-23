@@ -61,7 +61,7 @@ namespace PatchVice.Tests
                 List<KeyValuePair<WaitReason, List<PlannedUpdate>>> g = SmartPageText.Groups(st);
                 foreach (WaitReason r in Enum.GetValues(typeof(WaitReason)))
                 {
-                    if (r == WaitReason.None) continue;
+                    if (r == WaitReason.None || r == WaitReason.Paused) continue; // 1.6 (P): a paused PC is not in the demo; PauseTests covers it
                     bool found = false;
                     foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> k in g) if (k.Key == r && k.Value.Count > 0) found = true;
                     T.Check(found, "smart demo: an item with the reason " + r);

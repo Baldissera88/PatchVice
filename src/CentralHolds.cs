@@ -16,6 +16,9 @@ namespace PatchVice
         public bool Exists;
         // Why the file in the store cannot be read, or null. Saving then replaces it.
         public string Problem;
+        // 1.6 (P): the file speaks of a pause that cannot be read. Holds are not saved over it.
+        public bool PauseUnreadable;
+        public const string PauseUnreadableText = "The hold list in the store has a pause that cannot be read, so the holds are not saved over it. Set the pause again with Pause all updates, or correct the file.";
         // Key to the new decision; null: back to what the evidence says.
         public readonly Dictionary<string, FleetHoldOverride> Changes = new Dictionary<string, FleetHoldOverride>(StringComparer.Ordinal);
 
@@ -26,13 +29,21 @@ namespace PatchVice
             CentralFile f = store.Read(CentralPart.Control, CentralNames.Holds);
             Base = new HoldFeed();
             Problem = null;
+            PauseUnreadable = false; // 1.6 (P)
             Exists = f != null;
             ETag = f == null ? null : f.ETag;
             if (f == null) return;
             string error;
             HoldFeed feed = HoldFeed.Parse(f.Text, out error);
             if (feed != null) Base = feed;
-            else Problem = error;
+            else
+            {
+                Problem = error;
+                // 1.6 (P): a save replaces the file, but it keeps the pause.
+                bool mentioned;
+                Base.Pause = HoldFeed.SalvagePause(f.Text, out mentioned);
+                PauseUnreadable = mentioned && Base.Pause == null;
+            }
         }
 
         // mode: FleetHoldOverride.Hold, Release or Pin, or null for automatic. d is the decision as it shows now.
@@ -142,6 +153,9 @@ namespace PatchVice
             // 1.5 review: a hold whose key no decision here can stand for stays as it is in the store.
             foreach (HoldFeedEntry e in Untouched(nowUtc))
                 if (feed.Holds.Count < HoldFeed.MaxHolds) feed.Holds.Add(e);
+            // 1.6 (P): saving holds never ends or changes the pause of the store. After a conflict Base is read again, so the newer one stays.
+            if (PauseUnreadable) throw new InvalidOperationException(PauseUnreadableText);
+            feed.Pause = Base.Pause;
             string text = feed.ToJson();
             string error;
             if (HoldFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
@@ -179,6 +193,10 @@ namespace PatchVice
                 }
             foreach (string k in old.Keys)
                 if (!now.ContainsKey(k)) l.Add("No longer held: " + k);
+            // 1.6 (P)
+            HoldPause a = before == null ? null : before.Pause, b = after == null ? null : after.Pause;
+            if (!HoldPause.Same(a, b))
+                l.Insert(0, b == null ? "The pause of all updates was ended." : "Updates are paused" + (b.By.Length > 0 ? " by " + b.By : "") + (b.Reason.Length > 0 ? ": " + b.Reason : "."));
             return l;
         }
     }
