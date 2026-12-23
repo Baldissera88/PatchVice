@@ -30,6 +30,8 @@ namespace PatchVice
         readonly Func<DateTime> nowUtc;
         readonly Func<string, IFileFetcher> newHttp;
         readonly Action<string> log;
+        // 1.5 review: false when the copy was not made by an administrator or SYSTEM, so it is not used. Null in tests.
+        public Func<string, bool> Trusted;
 
         public HoldFeedClient(string cachePath, Func<DateTime> nowUtc, Func<string, IFileFetcher> newHttp, Action<string> log)
         {
@@ -42,18 +44,28 @@ namespace PatchVice
         // The client of this PC: the Smart folder, the real clock, the real https.
         public static HoldFeedClient ForThisPc(Action<string> log)
         {
-            return new HoldFeedClient(Path.Combine(SmartPaths.Root, CacheName), null, delegate (string url)
+            HoldFeedClient c = new HoldFeedClient(Path.Combine(SmartPaths.Root, CacheName), null, delegate (string url)
             {
                 Uri u = CatalogSourceRules.ParseHttps(url);
-                return new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                PatchHttp http = new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                http.TotalSeconds = PatchHttp.FeedSeconds; // 1.5 review: one feed read never holds a run for long
+                http.TimeoutMs = 20000;
+                return http;
             }, log);
+            c.Trusted = FeedCache.TrustedOnThisPc;
+            return c;
         }
 
         // The feed as the policies say. source null or empty: no feed, no work.
         public HoldFeedResult Read(string source, int maxAgeDays)
         {
             HoldFeedResult r = new HoldFeedResult();
-            if (string.IsNullOrWhiteSpace(source)) return r;
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                // 1.5 review: no feed any more, so no copy is kept (a copy of 1.4 holds the address in clear).
+                try { if (File.Exists(cachePath)) File.Delete(cachePath); } catch (Exception) { }
+                return r;
+            }
             DateTime now = nowUtc();
             string error = null, text = null;
             HoldFeed feed = null;
@@ -79,9 +91,12 @@ namespace PatchVice
                 r.Source = "cache";
                 r.FetchedUtc = fetched;
                 r.Holds = cached.Active(now);
-                r.Note = "The hold feed could not be read: " + why + " The copy from " + fetched.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture) + " is used.";
+                // 1.5 review: the holds of a copy never run out with the age of the copy. A hold only blocks.
+                bool old = now - fetched > TimeSpan.FromDays(Math.Max(1, maxAgeDays));
+                r.Note = "The hold feed could not be read: " + why + " The copy from " + fetched.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture) + " is used." +
+                    (old ? " It is older than " + Math.Max(1, maxAgeDays) + " days: its holds stay until the feed can be read again." : "");
             }
-            else r.Note = "The hold feed could not be read: " + why + " There is no copy from the last " + Math.Max(1, maxAgeDays) + " days, so no holds come from the feed.";
+            else r.Note = "The hold feed could not be read: " + why + " There is no copy of it on this PC, so no holds come from the feed.";
             Say(r.Note);
             return r;
         }
@@ -150,7 +165,7 @@ namespace PatchVice
         static string Hash(string source)
         {
             using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
-                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(source)));
+                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(FeedCache.KeyOf(source)))); // 1.5 review: without the query
         }
 
         // A SHA-256 in base64: 44 characters ending in "=". No path or address looks like that.
@@ -166,17 +181,18 @@ namespace PatchVice
                 JsonWriter w = new JsonWriter();
                 w.Begin(null).Num("schema", 1).Str("fetched", now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Str("source", Hash(source)).Str("feed", text).End(); // 1.5 (I)
                 SafeIo.WriteAtomic(cachePath, w.ToString() + "\n", new UTF8Encoding(false));
+                FeedCache.OwnByAdministrators(cachePath);
             }
             catch (Exception ex) { Say("The hold feed copy could not be saved: " + Plain(ex)); }
         }
 
-        // The last good copy when it is for the same source and not older than maxAgeDays; else null.
+        // The last good copy when it is for the same address; else null.
         HoldFeed LoadCache(string source, DateTime now, int maxAgeDays, out DateTime fetched)
         {
             fetched = DateTime.MinValue;
             try
             {
-                if (!File.Exists(cachePath)) return null;
+                if (!File.Exists(cachePath) || (Trusted != null && !Trusted(cachePath))) return null;
                 string raw = new UTF8Encoding(false).GetString(SafeIo.ReadLimited(cachePath, MaxCacheBytes));
                 bool complete;
                 Dictionary<string, object> d = Json.Parse(raw, out complete) as Dictionary<string, object>;
@@ -196,8 +212,7 @@ namespace PatchVice
                 DateTime f;
                 string fs = Json.Get(d, "fetched") as string;
                 if (fs == null || !DateTime.TryParseExact(fs, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out f)) return null;
-                // A copy from the future (a clock that jumped) is not trusted.
-                if (f > now.AddMinutes(10) || now - f > TimeSpan.FromDays(maxAgeDays)) return null;
+                // 1.5 review: no age rule here. A hold only blocks, so the holds of the last good copy stay however old it is.
                 string err;
                 HoldFeed feed = HoldFeed.Parse(Json.Get(d, "feed") as string, out err);
                 if (feed == null) return null;

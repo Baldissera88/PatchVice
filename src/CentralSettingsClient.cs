@@ -22,6 +22,11 @@ namespace PatchVice
         public string FeedName;
         // Plain words for the log; null when all is well.
         public string Note;
+        // 1.5 review: a SettingsFeed is set, and there is neither a fresh file nor a copy young enough. The PC then only reports.
+        public bool Missing;
+        // 1.5 review: the copy that is too old to be used. Only its holds are still kept: a hold only blocks.
+        public CentralSettings Stale;
+        public DateTime? StaleFetchedUtc;
     }
 
     // The central settings of the policy SettingsFeed (an https address, or a UNC or local path of the file or its folder).
@@ -31,6 +36,8 @@ namespace PatchVice
     public sealed class CentralSettingsClient
     {
         public const string CacheName = "settings.cache.json";
+        public const string ViewName = "settings.view.json";
+        public const string ReportOnlyWhy = "so this PC only reports until they can be read: nothing is installed and nothing restarts.";
         const string DownloadName = "settings.download.tmp";
         // The copy holds the file as one JSON text, so it can be a good deal longer than the file.
         const int MaxCopyText = 4 * CentralSettings.MaxBytes;
@@ -44,8 +51,15 @@ namespace PatchVice
 
         // The computer name, to keep only this PC's entry of the devices list in the copy.
         public Func<string> DeviceName = delegate { return Environment.MachineName; };
-        // Lets users read the copy. Null in tests.
+        // Lets users read the copy for the page and the tray. Null in tests.
         public Action<string> Protect;
+        // 1.5 review: the second copy, which users can read. SYSTEM and administrators read the first one (cachePath), which
+        // users cannot open, so nobody can block or replace what the agent and the service decide on. Null: no second copy.
+        public string ViewPath;
+        // True for a process without administrator rights (the page, the tray): it reads the second copy.
+        public bool ReadView;
+        // How often a copy was read from disk (for the test of the quick read).
+        public static int CopyReads;
         // False when the copy was not made by an administrator or SYSTEM, so it is not used.
         public Func<string, bool> Trusted;
 
@@ -63,18 +77,19 @@ namespace PatchVice
             CentralSettingsClient c = new CentralSettingsClient(Path.Combine(SmartPaths.Root, CacheName), null, delegate (string url)
             {
                 Uri u = CatalogSourceRules.ParseHttps(url);
-                return new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                PatchHttp http = new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                http.TotalSeconds = PatchHttp.FeedSeconds; // 1.5 review: one feed read never holds a run for long
+                http.TimeoutMs = 20000;
+                return http;
             }, log);
             c.Protect = delegate (string file)
             {
                 string warning = SmartPaths.MakeStatusReadable(file);
                 if (warning != null && log != null) log(warning);
             };
-            c.Trusted = delegate (string file)
-            {
-                if (Path.DirectorySeparatorChar != '\\') return true;
-                return ProgramDataAcl.IsTrustedOwner(SmartPaths.OwnerOf(file), null);
-            };
+            c.Trusted = FeedCache.TrustedOnThisPc; // 1.5 review
+            c.ViewPath = Path.Combine(SmartPaths.Root, ViewName);
+            c.ReadView = Path.DirectorySeparatorChar == '\\' && !ProgramDataAcl.IsAdmin();
             return c;
         }
 
@@ -119,8 +134,12 @@ namespace PatchVice
             string why = error ?? "It could not be read.";
             r.Note = "The central settings could not be read: " + why + (r.Settings != null
                 ? " The copy from " + r.FetchedUtc.Value.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture) + " is used."
-                : " There is no copy from the last " + days + " days, so the local settings are used.");
-            SaveCache(source, r.FetchedUtc, true, r.Settings);
+                : " There is no copy from the last " + days + " days, " + ReportOnlyWhy);
+            // 1.5 review: a failed read never overwrites a good copy. The copy of this address is kept as it is and only marked;
+            // a copy of another address is left alone.
+            CentralSettings kept = r.Settings ?? r.Stale;
+            if (kept != null) SaveCache(source, r.Settings != null ? r.FetchedUtc : r.StaleFetchedUtc, true, kept);
+            else if (!File.Exists(cachePath)) SaveCache(source, null, true, null);
             Say(r.Note);
             return r;
         }
@@ -132,10 +151,13 @@ namespace PatchVice
             if (string.IsNullOrWhiteSpace(source)) return r;
             source = source.Trim();
             r.FeedName = Display(source);
+            r.Missing = true; // 1.5 review: until a copy that can be used is found
+            string path = ReadView && ViewPath != null ? ViewPath : cachePath;
             try
             {
-                if (!File.Exists(cachePath) || (Trusted != null && !Trusted(cachePath))) return r;
-                string raw = new UTF8Encoding(false).GetString(SafeIo.ReadLimited(cachePath, MaxCacheBytes));
+                if (!File.Exists(path) || (Trusted != null && !Trusted(path))) return r;
+                CopyReads++;
+                string raw = new UTF8Encoding(false).GetString(SafeIo.ReadLimited(path, MaxCacheBytes));
                 bool complete;
                 Dictionary<string, object> d = Json.Parse(raw, out complete) as Dictionary<string, object>;
                 if (d == null || !complete) return r;
@@ -144,16 +166,44 @@ namespace PatchVice
                 DateTime f, now = nowUtc();
                 string fs = Json.Get(d, "fetched") as string;
                 if (fs == null || !DateTime.TryParseExact(fs, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out f)) return r;
-                // A copy from the future (a clock that jumped) is not trusted.
-                if (f > now.AddMinutes(10) || now - f > TimeSpan.FromDays(Math.Max(1, maxAgeDays))) return r;
                 string err;
                 CentralSettings c = CentralSettings.Parse(Json.Get(d, "feed") as string, MaxCopyText, out err);
                 if (c == null) return r;
+                // A copy from the future (a clock that jumped) is not trusted, and one that is too old is not used: only its holds stay.
+                if (f > now.AddMinutes(10) || now - f > TimeSpan.FromDays(Math.Max(1, maxAgeDays))) { r.Stale = c; r.StaleFetchedUtc = f; return r; }
+                r.Missing = false;
                 r.Settings = c;
                 r.Source = "cache";
                 r.FetchedUtc = f;
             }
             catch (Exception) { }
+            return r;
+        }
+
+        // 1.5 review: the copy as Cached gives it, read from disk again only when the file changed or a minute went by. For the
+        // service and the tray, which ask every few seconds.
+        static readonly object quickGate = new object();
+        static string quickStamp;
+        static DateTime quickAt;
+        static CentralSettingsResult quick;
+
+        public CentralSettingsResult CachedQuick(string source, int maxAgeDays)
+        {
+            string path = ReadView && ViewPath != null ? ViewPath : cachePath;
+            string stamp = path + "|" + (source ?? "") + "|" + maxAgeDays + "|";
+            try
+            {
+                FileInfo fi = new FileInfo(path);
+                stamp += fi.Exists ? fi.LastWriteTimeUtc.Ticks + "|" + fi.Length : "none";
+            }
+            catch (Exception) { stamp += "unknown"; }
+            DateTime now = nowUtc();
+            lock (quickGate)
+            {
+                if (quick != null && quickStamp == stamp && now >= quickAt && (now - quickAt).TotalSeconds < 60) return quick;
+            }
+            CentralSettingsResult r = Cached(source, maxAgeDays);
+            lock (quickGate) { quick = r; quickStamp = stamp; quickAt = now; }
             return r;
         }
 
@@ -166,7 +216,14 @@ namespace PatchVice
                 if (c != null && fetched.HasValue) w.Str("fetched", fetched.Value.ToString(Stamp, CultureInfo.InvariantCulture)).Str("feed", OwnPart(c).Render(true));
                 w.End();
                 SafeIo.WriteAtomic(cachePath, w.ToString() + "\n", new UTF8Encoding(false));
-                if (Protect != null) Protect(cachePath);
+                FeedCache.OwnByAdministrators(cachePath);
+                // 1.5 review: users read the second copy only; the first one stays for SYSTEM and administrators.
+                if (ViewPath != null)
+                {
+                    SafeIo.WriteAtomic(ViewPath, w.ToString() + "\n", new UTF8Encoding(false));
+                    FeedCache.OwnByAdministrators(ViewPath);
+                    if (Protect != null) Protect(ViewPath);
+                }
             }
             catch (Exception ex) { Say("The copy of the central settings could not be saved: " + Plain(source, ex)); }
         }
@@ -188,7 +245,7 @@ namespace PatchVice
         static string Hash(string source)
         {
             using (SHA256 sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(source))).Replace("-", "").ToLowerInvariant();
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(FeedCache.KeyOf(source)))).Replace("-", "").ToLowerInvariant(); // 1.5 review: without the query
         }
 
         void Say(string t)

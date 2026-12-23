@@ -144,7 +144,7 @@ namespace PatchVice
             string problem = null;
             Action work = delegate
             {
-                try { from.Delete(CentralPart.Status, name + ".json"); }
+                try { CentralActions.RefuseWhenReadOnly(); from.Delete(CentralPart.Status, name + ".json"); } // 1.5 review
                 catch (CentralException ex) { problem = ex.Message; }
             };
             Action after = delegate

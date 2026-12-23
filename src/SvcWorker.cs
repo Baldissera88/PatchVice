@@ -311,6 +311,12 @@ namespace PatchVice
             catch (Exception) { return false; }
         }
 
+        bool AgentWanted()
+        {
+            try { return d.AgentWanted != null && d.AgentWanted(); }
+            catch (Exception) { return false; }
+        }
+
         void Loop()
         {
             d.Log("PatchVice Service " + d.Version + " started. Daily run " + SvcSchedule.DailyTime(d.Now(), state.DailyMinutes).ToString("HH:mm") + ".");
@@ -331,9 +337,11 @@ namespace PatchVice
             if (n > 0) lock (gate) traysStarted += n;
             bool running = d.Agent.IsRunning();
             // 1.5 (C): an administrator asked from another PC.
-            if (d.RunNow != null && d.RunNow.Check(now, Enabled(), running, d.Log)) lock (gate) SvcSchedule.AskRunNow(state);
+            // 1.5 review: one answer for both uses, and a PC that waits for its central settings can be asked to check too.
+            bool wanted = Enabled() || AgentWanted();
+            if (d.RunNow != null && d.RunNow.Check(now, wanted, running, d.Log)) lock (gate) SvcSchedule.AskRunNow(state);
             SvcTrigger t;
-            lock (gate) t = SvcSchedule.Due(state, now, Enabled() || (d.AgentWanted != null && d.AgentWanted()), running); // 1.5 (B2)
+            lock (gate) t = SvcSchedule.Due(state, now, wanted, running); // 1.5 (B2)
             if (t == SvcTrigger.None) return;
             string error;
             if (d.Agent.Start(out error))

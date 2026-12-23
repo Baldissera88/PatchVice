@@ -82,6 +82,7 @@ namespace PatchVice
             FleetReport r = new FleetReport();
             string name = device != null && !string.IsNullOrEmpty(device.ComputerName) ? device.ComputerName : Environment.MachineName;
             r.Device = StatusDropRules.DeviceName(name) ?? "UNKNOWN";
+            string pc = name; // 1.5 review: the PC's own name is not cut out of the texts
             if (device != null)
             {
                 r.Vendor = Plain(device.Vendor != global::PatchVice.Vendor.Unknown ? Vendors.Name(device.Vendor) : device.Manufacturer, NameLen, serial);
@@ -105,8 +106,8 @@ namespace PatchVice
             r.AwaitingApproval = ApprovalMerge.StatusCount(status); // 1.5 (I)
             string group = Policy.CentralGroup; // 1.5 (I)
             r.PolicyGroup = group != null && CentralSettings.IsGroupName(group) ? group : null;
-            r.Error = ReportScrub.Text(status.LastError, ErrorLen, serial);
-            r.Summary = ReportScrub.Text(status.Summary, SummaryLen, serial);
+            r.Error = ReportScrub.TextOf(status.LastError, ErrorLen, serial, pc, null);
+            r.Summary = ReportScrub.TextOf(status.Summary, SummaryLen, serial, pc, null);
             if (status.Conflicts != null)
                 foreach (UpdateSourceConflict c in status.Conflicts)
                 {
@@ -132,7 +133,7 @@ namespace PatchVice
                     i.Severity = u.Severity.ToString();
                     i.Action = p.Action.ToString();
                     i.Reason = p.Reason.ToString();
-                    i.Text = ReportScrub.Text(p.Text, TextLen, serial, u.Version, p.Finding.InstalledVersion);
+                    i.Text = ReportScrub.TextOf(p.Text, TextLen, serial, pc, new string[] { u.Version, p.Finding.InstalledVersion });
                     i.NotBefore = Utc(p.NotBefore);
                     i.NeedsRestart = p.NeedsRestart;
                     r.Items.Add(i);

@@ -289,7 +289,7 @@ namespace PatchVice
         }
 
         // For text that is already known to be valid JSON.
-        static bool HasSameNameTwice(string t)
+        internal static bool HasSameNameTwice(string t)
         {
             Stack<HashSet<string>> open = new Stack<HashSet<string>>();
             for (int i = 0; i < t.Length; i++)
@@ -328,8 +328,32 @@ namespace PatchVice
             foreach (KeyValuePair<string, object> kv in Default) result[kv.Key] = kv.Value;
             Dictionary<string, object> g;
             if (!string.IsNullOrEmpty(group) && Groups.TryGetValue(group, out g))
-                foreach (KeyValuePair<string, object> kv in g) result[kv.Key] = kv.Value;
+                foreach (KeyValuePair<string, object> kv in g)
+                {
+                    // 1.5 review: holds add up (default and group); a group never takes a hold of the default away.
+                    object before;
+                    if (kv.Key == "Holds" && result.TryGetValue("Holds", out before)) result[kv.Key] = JoinHolds(before as string[], kv.Value as string[]);
+                    else result[kv.Key] = kv.Value;
+                }
             return result;
+        }
+
+        // Both lists, each hold once (case ignored), in that order.
+        public static string[] JoinHolds(string[] first, string[] second)
+        {
+            List<string> all = new List<string>();
+            foreach (string[] part in new string[][] { first, second })
+            {
+                if (part == null) continue;
+                foreach (string h in part)
+                {
+                    if (string.IsNullOrEmpty(h)) continue;
+                    bool have = false;
+                    foreach (string x in all) if (string.Equals(x, h, StringComparison.OrdinalIgnoreCase)) have = true;
+                    if (!have) all.Add(h);
+                }
+            }
+            return all.ToArray();
         }
 
         // The same shape that Parse reads. Throws InvalidOperationException when the result would not be read by the PCs

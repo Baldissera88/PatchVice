@@ -319,7 +319,7 @@ namespace PatchVice
             needSignIn = r.NeedSignIn;
             if (r.NeedSignIn) { SyncAll(); return; }
             role = r.Role;
-            actions = CentralActions.For(role.Role, role.Assumed);
+            actions = CentralActions.For(role.Role, role.Assumed, CentralActions.ReadOnlyNow()); // 1.5 review
             reports = r.Reports;
             problems.Clear();
             foreach (KeyValuePair<string, string> p in r.Problems) problems[p.Key] = p.Value;
@@ -394,7 +394,7 @@ namespace PatchVice
             bool signedIn = a != null && a.SignedIn;
             lblWho.Text = azure ? (signedIn ? "Signed in as " + (a.Upn ?? a.DisplayName ?? "your account") + "." : "Not signed in.") : "";
             lblWho.Visible = lblWho.Text.Length > 0;
-            lblRole.Text = role == null ? "" : CentralActions.Sentence(role.Role, role.Assumed);
+            lblRole.Text = role == null ? "" : CentralActions.Sentence(role.Role, role.Assumed, CentralActions.ReadOnlyNow()); // 1.5 review
             lblRole.Visible = lblRole.Text.Length > 0;
             lblHow.Text = role == null ? "" : "How this was found: " + role.HowFound;
             lblHow.Visible = lblHow.Text.Length > 0;

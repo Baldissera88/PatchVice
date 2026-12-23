@@ -121,6 +121,11 @@ namespace PatchVice
         public int TimeoutMs = 30000;
         // Whole-transfer limit for large downloads.
         public int MaxTransferMinutes = 60;
+        // 1.5 review: when above 0, the whole fetch (every redirect, the answer and the file) is given up after so many seconds,
+        // also when the server sends a little now and then. For the small feed files.
+        public int TotalSeconds;
+        public const int FeedSeconds = 60;
+        public const string TooLong = "The download took too long and was stopped.";
 
         public PatchHttp(IEnumerable<string> extraHosts, string proxyUrl)
         {
@@ -154,6 +159,7 @@ namespace PatchVice
         public void Fetch(string url, string destFile, long maxBytes, Action<long, long> progress, CancellationToken cancel)
         {
             string current = url;
+            DateTime giveUp = TotalSeconds > 0 ? DateTime.UtcNow.AddSeconds(TotalSeconds) : DateTime.MaxValue;
             for (int hop = 0; hop <= CatalogSourceRules.MaxRedirects; hop++)
             {
                 string refuse = CatalogSourceRules.Refusal(current, extraHosts);
@@ -166,10 +172,21 @@ namespace PatchVice
                 rq.ReadWriteTimeout = TimeoutMs;
                 rq.Proxy = Proxy();
                 rq.Accept = "*/*";
+                Timer stopper = null;
+                if (TotalSeconds > 0)
+                {
+                    double left = (giveUp - DateTime.UtcNow).TotalMilliseconds;
+                    if (left <= 0) throw new WebException(TooLong);
+                    HttpWebRequest toStop = rq;
+                    stopper = new Timer(delegate { try { toStop.Abort(); } catch (Exception) { } }, null, (int)Math.Min(left, int.MaxValue - 1), Timeout.Infinite);
+                }
+                try
+                {
                 HttpWebResponse rs;
                 try { rs = (HttpWebResponse)rq.GetResponse(); }
                 catch (WebException ex)
                 {
+                    if (DateTime.UtcNow >= giveUp) throw new WebException(TooLong);
                     rs = ex.Response as HttpWebResponse;
                     if (rs == null) throw new WebException("Could not reach " + new Uri(current).Host + ": " + ex.Message, ex);
                 }
@@ -199,7 +216,7 @@ namespace PatchVice
                         while ((n = s.Read(buf, 0, buf.Length)) > 0)
                         {
                             cancel.ThrowIfCancellationRequested();
-                            if (DateTime.UtcNow > end) throw new WebException("The download took too long and was stopped.");
+                            if (DateTime.UtcNow > end || DateTime.UtcNow >= giveUp) throw new WebException(TooLong);
                             done += n;
                             if (maxBytes > 0 && done > maxBytes) throw new WebException("The file is larger than allowed.");
                             o.Write(buf, 0, n);
@@ -214,6 +231,14 @@ namespace PatchVice
                     if (progress != null) progress(done, total > 0 ? total : done);
                     return;
                 }
+                }
+                catch (Exception)
+                {
+                    // The stopper ended the request: say that, not the error of the broken connection.
+                    if (TotalSeconds > 0 && DateTime.UtcNow >= giveUp) throw new WebException(TooLong);
+                    throw;
+                }
+                finally { if (stopper != null) stopper.Dispose(); }
             }
             throw new WebException("Too many redirects.");
         }

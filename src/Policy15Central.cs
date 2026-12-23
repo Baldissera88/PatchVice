@@ -24,7 +24,7 @@ namespace PatchVice
         }
 
         // How long the last good copy is used when the file cannot be read. 1 to 365 days, default 30.
-        public static int SettingsFeedMaxAgeDays { get { return Clamp(SmartValue(SettingsFeedMaxAgeDaysName), 1, 365, DefaultSettingsFeedMaxAgeDays); } }
+        public static int SettingsFeedMaxAgeDays { get { return Nearest(SmartValue(SettingsFeedMaxAgeDaysName), 1, 365, DefaultSettingsFeedMaxAgeDays); } } // 1.5 review: out of range goes to the nearest limit
 
         // The group of this PC in the central settings; wins over the devices list of the file. Null: not set or not a group name.
         public static string CentralGroup

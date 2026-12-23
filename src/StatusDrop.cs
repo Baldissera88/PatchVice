@@ -180,17 +180,53 @@ namespace PatchVice
         // One PUT of a block blob. No redirect is followed, so the SAS goes to the host of the policy only.
         static int Put(string url, byte[] body)
         {
-            HttpWebRequest req = GraphHttp.Create(url, HttpTimeoutMs);
-            req.Method = "PUT";
-            req.Headers["x-ms-blob-type"] = "BlockBlob";
+            IWebProxy p = null;
             string proxy = PcSettings.ProxyUrl;
             if (!string.IsNullOrEmpty(proxy))
             {
-                WebProxy p = new WebProxy(proxy);
-                p.Credentials = CredentialCache.DefaultCredentials;
-                req.Proxy = p;
+                WebProxy w = new WebProxy(proxy);
+                w.Credentials = CredentialCache.DefaultCredentials;
+                p = w;
             }
-            return GraphHttp.Execute(req, body, "application/json", CancellationToken.None).Status;
+            return PutOnce(url, body, HttpTimeoutMs, p, false);
+        }
+
+        // 1.5 review: the whole PUT (connect, send, the status line) is given up after totalMs, and the body of the answer is never
+        // read: only the status counts. 0: not reached or too slow. proxy null: the system's. direct: no proxy at all (tests).
+        public static int PutOnce(string url, byte[] body, int totalMs, IWebProxy proxy, bool direct)
+        {
+            HttpWebRequest req = GraphHttp.Create(url, totalMs);
+            req.Method = "PUT";
+            req.Headers["x-ms-blob-type"] = "BlockBlob";
+            req.ContentType = "application/json";
+            req.ContentLength = body.Length;
+            req.KeepAlive = false;
+            if (direct) req.Proxy = null;
+            else if (proxy != null) req.Proxy = proxy;
+            HttpWebResponse resp = null;
+            using (Timer stopper = new Timer(delegate { try { req.Abort(); } catch (Exception) { } }, null, totalMs, Timeout.Infinite))
+            {
+                try
+                {
+                    using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+                    try { resp = (HttpWebResponse)req.GetResponse(); }
+                    catch (WebException ex)
+                    {
+                        resp = ex.Response as HttpWebResponse;
+                        if (resp == null) return 0;
+                    }
+                    return (int)resp.StatusCode;
+                }
+                catch (WebException) { return 0; }
+                catch (IOException) { return 0; }
+                catch (ObjectDisposedException) { return 0; }
+                finally
+                {
+                    // Abort first: closing a response whose body was not read would otherwise wait for the rest of it.
+                    try { req.Abort(); } catch (Exception) { }
+                    try { if (resp != null) resp.Close(); } catch (Exception) { }
+                }
+            }
         }
 
         static string Plain(string message)

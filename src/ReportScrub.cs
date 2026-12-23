@@ -35,6 +35,25 @@ namespace PatchVice
         // like an IP address and are kept.
         public static string Text(string s, int max, string serial, params string[] versions)
         {
+            return TextOf(s, max, serial, null, versions);
+        }
+
+        // 1.5 review: computer is the name of this PC. It is in the report anyway (it names the report), so it stays in the texts
+        // as it is, also when it holds the serial number or looks like an account.
+        public static string TextOf(string s, int max, string serial, string computer, string[] versions)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            const string mark = "\uE000\uE001\uE000";
+            string name = computer == null ? "" : computer.Trim();
+            if (name.Length < 3 || s.IndexOf('\uE000') >= 0 || s.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) return Scrub(s, max, serial, versions);
+            if (s.Length > 4000) s = s.Substring(0, 4000);
+            string kept = Regex.Replace(s, Regex.Escape(name), mark, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            // Twice the room for the scrubbing, so the marks are whole when they are put back; then the real cut.
+            return Line(Scrub(kept, 8000, serial, versions).Replace(mark, name), max);
+        }
+
+        static string Scrub(string s, int max, string serial, string[] versions)
+        {
             if (string.IsNullOrEmpty(s)) return "";
             // A very long text is cut first, so the patterns below stay quick.
             if (s.Length > 4000) s = s.Substring(0, 4000);

@@ -149,7 +149,7 @@ namespace PatchVice
                     s.LastError = ex.Message;
                     s.Summary = "Smart updates stopped with an error.";
                     // 1.5 (B1)
-                    if (seen.Settings != null) { s.Enabled = true; s.Mode = seen.Settings.Mode; s.Ring = seen.Settings.Ring; }
+                    if (seen.Settings != null) { s.Enabled = seen.Settings.Enabled && seen.Settings.Mode != SmartMode.Off; s.Mode = seen.Settings.Mode; s.Ring = seen.Settings.Ring; } // 1.5 review: as the settings say
                     seen.Status = s;
                     d.Store.SaveStatus(s);
                 }
@@ -216,6 +216,8 @@ namespace PatchVice
             // 1.4 (B, fleet hold): holds from the hold feed, added to the holds of the policy for this run.
             HoldFeedResult feedResult = FleetHoldMerge.ApplyFeed(settings, d.HoldFeed, now, delegate (string t) { Log(d, t); });
             // 1.5 (A): approve first (policies RequireApproval and ApprovalRings).
+            string approvalNote = Policy.RequireApprovalNote; // 1.5 review
+            if (approvalNote != null) Log(d, approvalNote);
             ApprovalMerge.ApplyFeed(settings, d.ApprovalFeed, Policy.RequireApproval, Policy.ApprovalRings, delegate (string t) { Log(d, t); });
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
@@ -603,6 +605,9 @@ namespace PatchVice
             status.Summary = Summary(installed, status, plan, state);
             if (rolledBack.Count > 0) status.Summary = Cut(status.Summary + " " + string.Join(" ", rolledBack.ToArray()), 500);
             if (feedResult != null && !string.IsNullOrEmpty(feedResult.Note)) status.Summary = Cut(status.Summary + " " + feedResult.Note, 500); // 1.4: the hold feed could not be read, say so
+            // 1.5 review: the central settings could not be read and no copy is young enough: the status says why it only reports.
+            string centralWhy = SmartSettingsOrigin.Of(settings).ReportOnlyBecause;
+            if (centralWhy != null) status.Summary = Cut(centralWhy + " " + status.Summary, 500);
             seen.Status = status; // 1.5 (B1)
             Finish(d, settings, state, status, now);
             Log(d, status.Summary);

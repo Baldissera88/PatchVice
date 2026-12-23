@@ -32,6 +32,8 @@ namespace PatchVice
         readonly Func<DateTime> nowUtc;
         readonly Func<string, IFileFetcher> newHttp;
         readonly Action<string> log;
+        // 1.5 review: false when the copy was not made by an administrator or SYSTEM, so it is not used. Null in tests.
+        public Func<string, bool> Trusted;
 
         public ApprovalFeedClient(string cachePath, Func<DateTime> nowUtc, Func<string, IFileFetcher> newHttp, Action<string> log)
         {
@@ -44,11 +46,16 @@ namespace PatchVice
         // The client of this PC: the Smart folder, the real clock, the real https.
         public static ApprovalFeedClient ForThisPc(Action<string> log)
         {
-            return new ApprovalFeedClient(Path.Combine(SmartPaths.Root, CacheName), null, delegate (string url)
+            ApprovalFeedClient c = new ApprovalFeedClient(Path.Combine(SmartPaths.Root, CacheName), null, delegate (string url)
             {
                 Uri u = CatalogSourceRules.ParseHttps(url);
-                return new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                PatchHttp http = new PatchHttp(new string[] { u == null ? "" : u.Host }, PcSettings.ProxyUrl);
+                http.TotalSeconds = PatchHttp.FeedSeconds; // 1.5 review: one feed read never holds a run for long
+                http.TimeoutMs = 20000;
+                return http;
             }, log);
+            c.Trusted = FeedCache.TrustedOnThisPc;
+            return c;
         }
 
         // The list as the policies say. source null or empty: no list, nothing is approved.
@@ -111,7 +118,7 @@ namespace PatchVice
         static string Hash(string source)
         {
             using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
-                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(source)));
+                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(FeedCache.KeyOf(source)))); // 1.5 review: without the query
         }
 
         // The text of the feed, or null and the reason. https goes through the safe downloader (https only, size cap); a path is read with a size cap.
@@ -167,6 +174,7 @@ namespace PatchVice
                 JsonWriter w = new JsonWriter();
                 w.Begin(null).Num("schema", 1).Str("fetched", now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Str("source", Hash(source)).Str("feed", text).End();
                 SafeIo.WriteAtomic(cachePath, w.ToString() + "\n", new UTF8Encoding(false));
+                FeedCache.OwnByAdministrators(cachePath);
             }
             catch (Exception ex) { Say("The approval list copy could not be saved: " + Plain(ex)); }
         }
@@ -177,7 +185,7 @@ namespace PatchVice
             fetched = DateTime.MinValue;
             try
             {
-                if (!File.Exists(cachePath)) return null;
+                if (!File.Exists(cachePath) || (Trusted != null && !Trusted(cachePath))) return null;
                 string raw = new UTF8Encoding(false).GetString(SafeIo.ReadLimited(cachePath, MaxCacheBytes));
                 bool complete;
                 Dictionary<string, object> d = Json.Parse(raw, out complete) as Dictionary<string, object>;

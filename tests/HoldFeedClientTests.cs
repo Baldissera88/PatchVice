@@ -104,8 +104,10 @@ namespace PatchVice.Tests
                 T.Check(r.Logs.Count == 1, "logged once");
                 r.Now = r.Now.AddDays(10);
                 x = r.Client().Read(Url, 14);
-                T.Equal("none", x.Source, "15 days old: no longer used");
-                T.Equal(0, x.Holds.Count, "no holds");
+                // 1.5 review: a hold only blocks, so the holds of the copy stay however old it is.
+                T.Equal("cache", x.Source, "15 days old: the holds stay");
+                T.Equal(1, x.Holds.Count, "the hold is kept");
+                T.Check(x.Note.Contains("older than 14 days"), "the note says how old: " + x.Note);
                 x = r.Client().Read(Url, 30);
                 T.Equal("cache", x.Source, "a longer age policy keeps it");
             }
@@ -152,7 +154,7 @@ namespace PatchVice.Tests
                 r.Http.Fail = new Exception("down");
                 T.Equal("none", r.Client().Read("https://other.example.com/x.json", 14).Source, "another address: the copy is not used");
                 r.Now = r.Now.AddDays(-3);
-                T.Equal("none", r.Client().Read(Url, 14).Source, "a copy from the future is not trusted");
+                T.Equal("cache", r.Client().Read(Url, 14).Source, "1.5 review: a clock that jumped does not drop the holds");
                 File.WriteAllText(r.Cache, "{ broken");
                 r.Now = r.Now.AddDays(3);
                 T.Equal("none", r.Client().Read(Url, 14).Source, "a broken copy gives none");
