@@ -101,26 +101,26 @@ namespace PatchVice
             tools.Visible = false;
             versions.Empty = "";
 
-            rowEnabled = Row(Glyph.Live, "Smart updates", "On installs drivers, firmware and BIOS in the background. Report only checks and plans but installs nothing and never restarts the PC.", modeSeg);
-            rowRing = Row(Glyph.Pin, "Ring", "How long to wait after the vendor's release. Pilot: no wait. Early: days to weeks. Broad: the longest.", ring);
-            rowSchedule = Row(Glyph.Watch, "Restart window", "How often updates that need a restart are installed.", schedule);
+            rowEnabled = Row("SmartMode", modeSeg);
+            rowRing = Row("Ring", ring);
+            rowSchedule = Row("RestartSchedule", schedule);
             Fill(dayBox, new string[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }, 150);
-            rowDay = Row(Glyph.Events, "Restart day", "The day of the restart window.", dayBox);
+            rowDay = Row("RestartDay", dayBox);
             Fill(weekBox, SmartPageText.WeekWords, 150);
-            rowWeek = Row(Glyph.Events, "Which one in the month", "The 2nd Wednesday is the day after Patch Tuesday.", weekBox);
+            rowWeek = Row("MonthlyWeek", weekBox);
             List<string> times = new List<string>();
             for (int m = 0; m < 24 * 60; m += 30) times.Add(SmartText.Clock(m));
             Fill(timeBox, times.ToArray(), 100);
             timeBox.DropDownStyle = ComboBoxStyle.DropDown;   // a time that is not in the list can be typed: 12:15
             timeBox.MaxLength = 5;
             timeBox.AccessibleDescription = "Pick a time or type one, for example 12:15";
-            rowTime = Row(Glyph.Watch, "Starts at", "The window opens at this time and stays open for the rest of the day.", timeBox);
-            rowDeadline = Row(Glyph.Warning, "Restart deadline", "Hours after the install until Windows restarts by itself, after a countdown.", deadlineBox);
-            rowOptional = Row(Glyph.Plus, "Include optional updates", "Optional updates are left out by default.", optionalToggle);
-            rowBios = Row(Glyph.Server, "BIOS updates", "Install BIOS updates in the restart window, on AC power only.", biosToggle);
-            rowEnforce = Row(Glyph.Warning, "At the deadline", "Restart after a countdown, or only keep reminding and never restart the PC by itself.", enforceSeg);
-            rowActive = Row(Glyph.Watch, "Only outside active hours", "A restart at the deadline waits for a time outside your Windows Update active hours.", activeHoursToggle);
-            rowBlock = Row(Glyph.Shield, "Stop installers from restarting the PC", "A vendor installer that starts a restart by itself is stopped. The PC restarts in the window or at the deadline.", blockToggle);
+            rowTime = Row("RestartWindowStart", timeBox);
+            rowDeadline = Row("RestartDeadlineHours", deadlineBox);
+            rowOptional = Row("IncludeOptional", optionalToggle);
+            rowBios = Row("AllowBios", biosToggle);
+            rowEnforce = Row("RestartEnforcement", enforceSeg);
+            rowActive = Row("ForceOutsideActiveHoursOnly", activeHoursToggle);
+            rowBlock = Row("BlockVendorRestarts", blockToggle);
 
             modeSeg.Changed += delegate { Apply(true); };
             enforceSeg.Changed += delegate { Apply(false); };
@@ -164,6 +164,13 @@ namespace PatchVice
             col.Add(actions);
             preview.Visible = false;
             Body.Controls.Add(col);
+        }
+
+        // 1.5 (I): the texts are shared with the settings of the Central page.
+        static SettingRow Row(string name, Control accessory)
+        {
+            SmartSettingText t = SmartSettingText.Of(name);
+            return Row(t.Glyph, t.Title, t.Text, accessory);
         }
 
         static SettingRow Row(Glyph glyph, string title, string desc, Control accessory)

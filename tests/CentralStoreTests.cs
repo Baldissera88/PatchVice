@@ -75,7 +75,7 @@ namespace PatchVice.Tests
         {
             T.Equal(CentralLocationKind.None, CentralLocation.KindOf("  "), "nothing set");
             T.Equal(CentralLocationKind.Azure, CentralLocation.KindOf(Account + "/"), "an account");
-            T.Equal(CentralLocationKind.Azure, CentralLocation.KindOf("https://contosopv.blob.core.usgovcloudapi.net"), "another cloud");
+            T.Equal(CentralLocationKind.Invalid, CentralLocation.KindOf("https://contosopv.blob.core.usgovcloudapi.net"), "only the public cloud for now");   // 1.5 (I)
             T.Equal(CentralLocationKind.Folder, CentralLocation.KindOf(Path.GetTempPath()), "a folder");
             string[] bad = { "http://contosopatchvice.blob.core.windows.net", Account + ":8443", "https://user@contosopatchvice.blob.core.windows.net",
                 Account + "/pv-status", Account + "?sv=1", "https://blob.core.windows.net", "https://a.b.blob.core.windows.net",
@@ -138,8 +138,8 @@ namespace PatchVice.Tests
                 T.Check(Thrown(delegate { s.Read(CentralPart.Config, "..\\x.json"); }) is CentralException, "read checks the name");
                 T.Check(Thrown(delegate { s.Write(CentralPart.Config, "../x.json", "", null); }) is CentralException, "write checks the name");
                 T.Check(Thrown(delegate { s.Delete(CentralPart.Status, "../control/" + CentralNames.Holds); }) is CentralException, "delete checks the name");
-                T.Check(Thrown(delegate { s.Write(CentralPart.Config, "a.json", new string('a', 70000), null); }) is CentralException, "too large to write");
-                File.WriteAllText(Path.Combine(s.FolderOf(CentralPart.Config), "b.json"), new string('a', 70000));
+                T.Check(Thrown(delegate { s.Write(CentralPart.Config, "a.json", new string('a', CentralSettings.MaxBytes + 1), null); }) is CentralException, "too large to write");
+                File.WriteAllText(Path.Combine(s.FolderOf(CentralPart.Config), "b.json"), new string('a', CentralSettings.MaxBytes + 1));
                 T.Check(Thrown(delegate { s.Read(CentralPart.Config, "b.json"); }) is CentralException, "too large to read");
 
                 // A folder in the place of the lock file is refused by the system the way a missing right is.
@@ -211,7 +211,7 @@ namespace PatchVice.Tests
 
             int calls = h.Calls.Count;
             T.Check(Thrown(delegate { s.Read(CentralPart.Status, "../pv-config/x.json"); }) is CentralException, "name is checked");
-            T.Check(Thrown(delegate { s.Write(CentralPart.Config, "a.json", new string('a', 70000), null); }) is CentralException, "size is checked");
+            T.Check(Thrown(delegate { s.Write(CentralPart.Config, "a.json", new string('a', CentralSettings.MaxBytes + 1), null); }) is CentralException, "size is checked");
             AzureCentralStore none = new AzureCentralStore(Account, delegate { throw new GraphException("Not signed in."); }, h);
             T.Check(Thrown(delegate { none.Read(CentralPart.Config, "a.json"); }) is CentralDeniedException, "not signed in");
             T.Equal(calls, h.Calls.Count, "nothing was sent for these");

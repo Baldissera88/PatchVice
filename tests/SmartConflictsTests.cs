@@ -457,7 +457,7 @@ namespace PatchVice.Tests
             DateTime now = DateTime.Now;
             T.Equal(2, SmartFleet.Summarize(l, now).Conflicts, "PCs with other update tools");
             T.Equal(2, SmartFleet.Filter(l, 6, 0, "", now).Count, "filter");
-            T.Equal(8, SmartFleet.Filters.Length, "eight filters");
+            T.Equal(9, SmartFleet.Filters.Length, "nine filters");   // 1.5 (I): waits for approval
             T.Equal("Windows Update, Dell Command | Update", SmartFleet.ConflictsText(l[0]), "text");
             T.Equal("", SmartFleet.ConflictsText(l[1]), "no text for none");
             T.Equal("", SmartFleet.ConflictsText(l[3]), "no text without a status");

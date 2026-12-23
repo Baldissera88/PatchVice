@@ -117,7 +117,7 @@ exit $code
         public static string StatusScript()
         {
             string s = @"# " + StatusName + @"
-# Script version " + StatusVersion + @" (PatchVice 1.4)
+# Script version " + StatusVersion + @" (PatchVice 1.5)
 # Intune remediation (Devices, Scripts and remediations, Remediations): a detection script only, no remediation script.
 # Run it as the system account, with the 64-bit PowerShell host, no signature check, once a day.
 # It reads HKLM\SOFTWARE\PatchVice\Smart and writes ONE line (at most " + MaxLine + @" characters):

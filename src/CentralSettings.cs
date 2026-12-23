@@ -13,7 +13,7 @@ namespace PatchVice
     public sealed class CentralSettings
     {
         public const int Schema = 1;
-        public const int MaxBytes = 64 * 1024;
+        public const int MaxBytes = 1024 * 1024;   // 1.5 (I): 20000 devices fit
         public const int MaxGroups = 200;
         public const int MaxDevices = 20000;
         public const int MaxGroupNameLength = 64;
@@ -333,7 +333,7 @@ namespace PatchVice
         }
 
         // The same shape that Parse reads. Throws InvalidOperationException when the result would not be read by the PCs
-        // (a wrong name or value, too many entries, more than 64 KB).
+        // (a wrong name or value, too many entries, more than 1 MB).
         public string ToJson()
         {
             string text = Render(false);

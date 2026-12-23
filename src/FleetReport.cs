@@ -51,8 +51,10 @@ namespace PatchVice
         public string Mode, Ring, Schedule;
         public bool On;
         public int Waiting, Installed, Held;
-        // Updates that wait for approval. From() leaves it null: approve first is built in part A, the integration pass fills it.
+        // Updates that wait for approval; null when the ring of the PC needs none.
         public int? AwaitingApproval;
+        // 1.5 (I): the group the policy CentralGroup of the PC names, which wins over the central settings; null when not set.
+        public string PolicyGroup;
         public bool RestartPending;
         // UTC.
         public DateTime? Deadline, NextWindow;
@@ -100,6 +102,9 @@ namespace PatchVice
             if (r.RestartPending) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
             r.NextWindow = Utc(status.NextWindowStart);
             r.Health = Count(status.Health != null ? status.Health.Count : 0);
+            r.AwaitingApproval = ApprovalMerge.StatusCount(status); // 1.5 (I)
+            string group = Policy.CentralGroup; // 1.5 (I)
+            r.PolicyGroup = group != null && CentralSettings.IsGroupName(group) ? group : null;
             r.Error = ReportScrub.Text(status.LastError, ErrorLen, serial);
             r.Summary = ReportScrub.Text(status.Summary, SummaryLen, serial);
             if (status.Conflicts != null)
@@ -246,6 +251,7 @@ namespace PatchVice
             w.End();
             if (Cves.HasValue) w.Num("cves", Count(Cves.Value));
             if (BiosDiffers.HasValue) w.Num("biosDiffers", Count(BiosDiffers.Value));
+            Str(w, "policyGroup", PolicyGroup, CentralSettings.MaxGroupNameLength); // 1.5 (I)
             Str(w, "secureBoot", SecureBoot, ModeLen);
             Str(w, "bios", Bios, BiosLen);
             Str(w, "os", Os, ShortLen);
@@ -336,6 +342,7 @@ namespace PatchVice
                 }
                 r.Cves = ReadCount(d, "cves");
                 r.BiosDiffers = ReadCount(d, "biosDiffers");
+                r.PolicyGroup = Read(d, "policyGroup", CentralSettings.MaxGroupNameLength); // 1.5 (I)
                 r.SecureBoot = Read(d, "secureBoot", ModeLen);
                 r.Bios = Read(d, "bios", BiosLen);
                 r.Os = Read(d, "os", ShortLen);
@@ -449,7 +456,7 @@ namespace PatchVice
             s.Installed = Installed;
             s.Held = Held;
             s.Health = Health;
-            // AwaitingApproval: Pv1Status gets the field in part A; the integration pass copies it here.
+            s.AwaitingApproval = AwaitingApproval; // 1.5 (I)
             s.RestartPending = RestartPending;
             s.Deadline = Local(Deadline);
             s.Run = Local(Written);

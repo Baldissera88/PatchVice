@@ -155,7 +155,7 @@ namespace PatchVice
     // How the sidebar fits the height of the window.
     public static class SidebarFit
     {
-        public const int Pages = 12;   // 1.5 (C): Remote PC
+        public const int Pages = 13;   // 1.5: Central, Remote PC
         public const int Groups = 3;
         // The rows below the pages: Help and Fold (Settings is a page, counted in Pages).
         public const int BottomRows = 2;
