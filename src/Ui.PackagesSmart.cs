@@ -35,6 +35,8 @@ namespace PatchVice
             smartRolloutView.Add(new Card("Smart updates rollout", g));
             smartRolloutView.Add(AdminUi.Note("Steps for Intune: 1. Import PatchVice.admx and PatchVice.adml (Devices, Configuration, Import ADMX). 2. Make a profile of the type Imported Administrative templates for each ring and set the ring. 3. Add the platform script that registers Smart updates. 4. Add the status remediation with a detection script only, daily. 5. Read the result on the Fleet page, Smart updates. The README that is saved with the ring files has every step.", wraps));
 
+            BuildRingPolicy(); // 1.5 (E)
+
             txtSmartRegister = ScriptBox("Register script");
             txtSmartStatus = ScriptBox("Status detection script");
             txtSmartReg = ScriptBox("Registry file of the ring");

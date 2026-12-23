@@ -97,6 +97,7 @@ namespace PatchVice.Tests
 
         public string Get(string p, CancellationToken c) { return Run("GET", p, null); }
         public string Post(string p, string json, CancellationToken c) { return Run("POST", p, json); }
+        public string Patch(string p, string json, CancellationToken c) { return Run("PATCH", p, json); } // 1.5 (E)
 
         string Run(string m, string p, string body)
         {

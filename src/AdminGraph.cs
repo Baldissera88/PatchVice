@@ -14,6 +14,7 @@ namespace PatchVice
     {
         string Get(string pathOrUrl, CancellationToken c);
         string Post(string pathOrUrl, string json, CancellationToken c);
+        string Patch(string pathOrUrl, string json, CancellationToken c); // 1.5 (E)
     }
 
     // An HTTP error from Graph. Status is the HTTP status; RetryAfterSeconds is the Retry-After header (0 when none).
@@ -405,6 +406,13 @@ namespace PatchVice
         {
             CheckUrl(path);
             return Retry(delegate { return graph.Post(path, json, c); }, c);
+        }
+
+        // 1.5 (E)
+        public string Patch(string path, string json, CancellationToken c)
+        {
+            CheckUrl(path);
+            return Retry(delegate { return graph.Patch(path, json, c); }, c);
         }
 
         string Retry(Func<string> call, CancellationToken c)
