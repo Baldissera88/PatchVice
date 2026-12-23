@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.4" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.5" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="patchvice" namespace="Baldissera88.Policies.PatchVice" />
   </policyNamespaces>
@@ -11,6 +11,7 @@
       <definition name="SUPPORTED_PatchVice_1_2" displayName="$(string.SUPPORTED_PatchVice_1_2)" />
       <definition name="SUPPORTED_PatchVice_1_3" displayName="$(string.SUPPORTED_PatchVice_1_3)" />
       <definition name="SUPPORTED_PatchVice_1_4" displayName="$(string.SUPPORTED_PatchVice_1_4)" />
+      <definition name="SUPPORTED_PatchVice_1_5" displayName="$(string.SUPPORTED_PatchVice_1_5)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -40,6 +41,12 @@
       <parentCategory ref="PatchVice" />
     </category>
     <category name="PatchViceCompare" displayName="$(string.PatchViceCompare)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceApprovals" displayName="$(string.PatchViceApprovals)">
+      <parentCategory ref="PatchVice" />
+    </category>
+    <category name="PatchViceCentral" displayName="$(string.PatchViceCentral)">
       <parentCategory ref="PatchVice" />
     </category>
   </categories>
@@ -898,6 +905,86 @@
       <disabledValue>
         <decimal value="0" />
       </disabledValue>
+    </policy>
+    <policy name="RequireApproval" class="Machine" displayName="$(string.RequireApproval)" explainText="$(string.RequireApproval_Help)" key="Software\Policies\PatchVice\Smart" valueName="RequireApproval">
+      <parentCategory ref="PatchViceApprovals" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ApprovalFeed" class="Machine" displayName="$(string.ApprovalFeed)" explainText="$(string.ApprovalFeed_Help)" presentation="$(presentation.ApprovalFeed)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceApprovals" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="ApprovalFeed" valueName="ApprovalFeed" required="true" maxLength="1000" />
+      </elements>
+    </policy>
+    <policy name="ApprovalFeedMaxAgeDays" class="Machine" displayName="$(string.ApprovalFeedMaxAgeDays)" explainText="$(string.ApprovalFeedMaxAgeDays_Help)" presentation="$(presentation.ApprovalFeedMaxAgeDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceApprovals" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <decimal id="ApprovalFeedMaxAgeDays" valueName="ApprovalFeedMaxAgeDays" required="true" minValue="1" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="ApprovalRings" class="Machine" displayName="$(string.ApprovalRings)" explainText="$(string.ApprovalRings_Help)" presentation="$(presentation.ApprovalRings)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceApprovals" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="ApprovalRings" valueName="ApprovalRings" required="true" />
+      </elements>
+    </policy>
+    <policy name="StatusDrop" class="Machine" displayName="$(string.StatusDrop)" explainText="$(string.StatusDrop_Help)" presentation="$(presentation.StatusDrop)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="StatusDrop" valueName="StatusDrop" required="true" maxLength="2000" />
+      </elements>
+    </policy>
+    <policy name="SettingsFeed" class="Machine" displayName="$(string.SettingsFeed)" explainText="$(string.SettingsFeed_Help)" presentation="$(presentation.SettingsFeed)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="SettingsFeed" valueName="SettingsFeed" required="true" maxLength="1000" />
+      </elements>
+    </policy>
+    <policy name="SettingsFeedMaxAgeDays" class="Machine" displayName="$(string.SettingsFeedMaxAgeDays)" explainText="$(string.SettingsFeedMaxAgeDays_Help)" presentation="$(presentation.SettingsFeedMaxAgeDays)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <decimal id="SettingsFeedMaxAgeDays" valueName="SettingsFeedMaxAgeDays" required="true" minValue="1" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="CentralGroup" class="Machine" displayName="$(string.CentralGroup)" explainText="$(string.CentralGroup_Help)" presentation="$(presentation.CentralGroup)" key="Software\Policies\PatchVice\Smart">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="CentralGroup" valueName="CentralGroup" required="true" maxLength="64" />
+      </elements>
+    </policy>
+    <policy name="CentralStore" class="Machine" displayName="$(string.CentralStore)" explainText="$(string.CentralStore_Help)" presentation="$(presentation.CentralStore)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="CentralStore" valueName="CentralStore" required="true" maxLength="1000" />
+      </elements>
+    </policy>
+    <policy name="CentralClientId" class="Machine" displayName="$(string.CentralClientId)" explainText="$(string.CentralClientId_Help)" presentation="$(presentation.CentralClientId)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="CentralClientId" valueName="CentralClientId" required="true" maxLength="38" />
+      </elements>
+    </policy>
+    <policy name="CentralTenant" class="Machine" displayName="$(string.CentralTenant)" explainText="$(string.CentralTenant_Help)" presentation="$(presentation.CentralTenant)" key="Software\Policies\PatchVice">
+      <parentCategory ref="PatchViceCentral" />
+      <supportedOn ref="SUPPORTED_PatchVice_1_5" />
+      <elements>
+        <text id="CentralTenant" valueName="CentralTenant" required="true" maxLength="253" />
+      </elements>
     </policy>
   </policies>
 </policyDefinitions>

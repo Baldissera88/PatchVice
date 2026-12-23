@@ -28,6 +28,24 @@ Intune (Devices > Configuration > Import ADMX)
   If you only use a few settings, you can also set the same registry values with a custom
   profile or a settings catalog; the names and values are in the policy table of the README.
 
+New in 1.5
+  Under PatchVice > Approve first (HKLM\SOFTWARE\Policies\PatchVice\Smart):
+    Require approval before updates install         RequireApproval
+    Approval list                                   ApprovalFeed
+    Days to use the last good approval list         ApprovalFeedMaxAgeDays
+    Rings that need approval                        ApprovalRings
+  Under PatchVice > Central store, for the PCs that are updated (the same key, ...\Smart):
+    Place for the status report of each PC          StatusDrop
+    Central settings                                SettingsFeed
+    Days to use the last good central settings      SettingsFeedMaxAgeDays
+    Group of this PC in the central settings        CentralGroup
+  Under PatchVice > Central store, for the PC of an administrator (HKLM\SOFTWARE\Policies\PatchVice):
+    Central store of the administrator              CentralStore
+    Client ID for the sign-in to the central store  CentralClientId
+    Tenant for the sign-in to the central store     CentralTenant
+  Central settings apply only when no policy under PatchVice > Smart updates is configured.
+  An address with a SAS is a secret: give the SAS as few rights as the policy text says.
+
 Which policies are new?
   The section Policies of the version in CHANGELOG.md lists the policies that are new. When it
   lists any, import the new template. When it lists none, the template of the earlier version
