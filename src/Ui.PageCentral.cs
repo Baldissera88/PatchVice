@@ -211,6 +211,8 @@ namespace PatchVice
         public void UseStore(string given)
         {
             string s = (given ?? "").Trim();
+            // 1.5 review: Enter in the box is not stopped by the disabled button. A read that still runs would fill the new store's lists.
+            if (IsBusy) return;
             if (Policy.CentralStore != null && !demo) { ShowResult(ResultKind.Info, CentralText.SetByPolicy + ".", "The policy CentralStore decides where the store is."); return; }
             CentralLocationKind kind = CentralLocation.KindOf(s);
             if (kind == CentralLocationKind.None || kind == CentralLocationKind.Invalid)
@@ -338,6 +340,8 @@ namespace PatchVice
             if (store is MemoryCentralStore) { ReadNow(); return; }
             ICentralStore from = store;
             bool graphSignedIn = SignInState.SignedIn;
+            // 1.5 review: the groups are looked up with the Intune sign-in. They only count when that is the account the store is used with.
+            bool otherAccount = false;
             Reading result = null;
             string problem = null;
             Run("Reading the central store", delegate (IJob job)
@@ -345,7 +349,11 @@ namespace PatchVice
                 try
                 {
                     job.Progress(-1, "Reading the central store");
+                    // Restoring a saved sign-in asks the sign-in service, so it is done here and not on the window thread.
+                    if (graphSignedIn && from is AzureCentralStore && AdminGraphClient.Override == null && CentralAuth.Restore(null) != null
+                        && !CentralAuth.SamePerson(Account.Current, CentralAuth.Current)) { graphSignedIn = false; otherAccount = true; }
                     result = Read(from, graphSignedIn ? AdminGraphClient.ForSignedInAccount(job.Log) : null, job);
+                    if (otherAccount && result.Role != null && result.Role.Assumed && result.Role.Description != null) result.Role.HowFound = CentralAuth.OtherAccount;
                 }
                 catch (CentralException ex) { problem = ex.Message; }
             }, delegate
@@ -432,7 +440,9 @@ namespace PatchVice
 
         // Runs a save off the window thread. On a conflict the file of the other person is read and shown, and the person decides
         // whether to save the own changes on top of it.
-        void SaveWithConflict(string what, Func<ICentralStore, string> save, Func<ICentralStore, List<string>> reread, Action refill, string done)
+        // 1.5 review: again is the save of the tab itself (SaveSettings, SaveHolds, SaveApprovals). "Save my changes on top" runs it,
+        // so every question of that tab is asked again for what the two changes make together.
+        void SaveWithConflict(string what, Func<ICentralStore, string> save, Func<ICentralStore, List<string>> reread, Action refill, string done, Action again)
         {
             if (store == null || IsBusy) return;
             ICentralStore to = store;
@@ -459,7 +469,7 @@ namespace PatchVice
                     (theirs.Count == 0 ? "  Nothing that shows here." : AdminUi.NameList(theirs, 12)) +
                     "\n\nYour changes can be put on top of theirs. Where both changed the same thing, yours counts.";
                 if (Ask("Someone else saved first", text, new string[] { "Save my changes on top", "Not now" }) == 0)
-                    SaveWithConflict(what, save, reread, refill, done);
+                    again();
             };
             // The demo store answers at once, so that tests do not have to wait.
             if (to is MemoryCentralStore) { work(); after(); }

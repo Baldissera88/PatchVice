@@ -46,7 +46,9 @@ namespace PatchVice
                 {
                     if (SignInConfig.Disabled) return null;
                     Account a = SignInConfig.NewAccount();
-                    return a.TryRestore() ? new AdminGraphClient(new GraphClient(a)) : null;
+                    if (!a.TryRestore()) return null;
+                    // 1.5 review: the groups of another account say nothing about the account the store is used with.
+                    return CentralAuth.SamePerson(a, CentralAuth.Current) ? new AdminGraphClient(new GraphClient(a)) : null;
                 };
                 return d;
             }

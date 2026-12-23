@@ -1,7 +1,7 @@
 namespace PatchVice
 {
     // 1.5 (E): puts the settings of the three rings in Intune as custom configuration profiles.
-    // It creates and updates profiles that carry its mark and adds group assignments. It never deletes, and it never changes a
+    // It creates and updates profiles that carry its mark and assigns a profile that has no assignment yet. It never deletes, and it never changes a
     // profile without the mark. Read only mode and the demo change nothing. Every Graph request is in this file (v1.0 only).
 
     using System;
@@ -75,14 +75,14 @@ namespace PatchVice
         public override string ToString() { return Name; }
     }
 
-    // What an assignment to one more group sends: every assignment the profile has now, and the new one.
+    // What an assignment sends: the one group. 1.5 review: only for a profile that has no assignment yet.
     public sealed class AssignPlan
     {
         public RingProfile Profile;
         public string GroupId;
         public string GroupName;
-        public int Kept;
-        public bool AlreadyAssigned;
+        // False when PatchVice may not look groups up, so the ID could not be checked.
+        public bool GroupChecked;
         public string Body;
     }
 
@@ -94,7 +94,6 @@ namespace PatchVice
         const string CustomType = "#microsoft.graph.windows10CustomConfiguration";
         const string StringSettingType = "#microsoft.graph.omaSettingString";
         const string GroupTargetType = "#microsoft.graph.groupAssignmentTarget";
-        const string ExclusionTargetType = "#microsoft.graph.exclusionGroupAssignmentTarget";
         const string AssignmentType = "#microsoft.graph.deviceConfigurationAssignment";
 
         public const string Permission = SignInConfig.ConfigurationPermission;
@@ -354,6 +353,19 @@ namespace PatchVice
                             result.Problem = r.Name + " no longer carries the PatchVice mark, so it was not changed.";
                             return result;
                         }
+                        // 1.5 review: the change replaces every setting of the profile. What it does is worked out again from the
+                        // profile as it is now; when that is not what the preview showed, nothing is sent.
+                        RingPolicyPlan now = new RingPolicyPlan();
+                        now.Ring = r.Ring;
+                        now.Name = r.Name;
+                        now.ProfileId = r.ProfileId;
+                        now.Settings = r.Settings;
+                        Compare(now, current, c);
+                        if (string.Join("\n", now.Lines.ToArray()) != string.Join("\n", r.Lines.ToArray()))
+                        {
+                            result.Problem = r.Name + " was changed in Intune after the preview, so it was not changed. Choose Publish to Intune again.";
+                            return result;
+                        }
                         Guard(delegate { return session.Patch(Profiles + "/" + r.ProfileId, UpdateBody(r), c); });
                         result.Updated++;
                         result.Lines.Add(r.Name + ": changed.");
@@ -423,8 +435,40 @@ namespace PatchVice
             return list;
         }
 
-        // Reads the assignments of the profile now. The assign action replaces them all, so every one is sent again.
-        // GET deviceConfigurations/{id}/assignments
+        // 1.5 review: the assign action of Intune replaces every assignment of a profile. PatchVice cannot be sure that it reads
+        // an assignment back whole (a filter, for one), so it assigns only a profile that has no assignment at all. Then nothing
+        // that is there can change.
+        public static string HasAssignments(string profileName)
+        {
+            return "The profile \"" + profileName + "\" already has assignments. PatchVice only assigns a profile that has none, so that nothing that is there can change. Add the group in Intune: Devices, Configuration, the profile, Assignments.";
+        }
+
+        // GET deviceConfigurations/{id} and deviceConfigurations/{id}/assignments. Throws when the profile may not be assigned here.
+        void CheckFree(RingProfile profile, CancellationToken c)
+        {
+            Dictionary<string, object> current = GetObject(Profiles + "/" + profile.Id, c);
+            if (current == null || !Carries(current, profile.Ring) || !IsCustom(current)) throw new IntunePolicyException("This profile does not carry the PatchVice mark, so it is not changed.");
+            if (ReadAll(Profiles + "/" + profile.Id + "/assignments", c).Count > 0) throw new IntunePolicyException(HasAssignments(profile.Name ?? ProfileName(profile.Ring)));
+        }
+
+        // GET groups/{id}: the name of the group. Null when PatchVice may not look groups up; an ID that is no group is refused.
+        string GroupName(string groupId, CancellationToken c)
+        {
+            try
+            {
+                Dictionary<string, object> d = session.GetObject("v1.0/groups/" + groupId + "?$select=id,displayName", c);
+                string name = AdminJson.Str(d, "displayName");
+                return string.IsNullOrEmpty(name) ? groupId : name;
+            }
+            catch (AdminGraphException ex)
+            {
+                if (ex.Status == 404 || ex.Status == 400) throw new IntunePolicyException("No group has the object ID " + groupId + ". Check the ID, or find the group by its name.");
+                if (ex.Status == 403) return null;
+                throw;
+            }
+        }
+
+        // What an assignment would send. Reads only.
         public AssignPlan PlanAssign(RingProfile profile, string groupId, string groupName, CancellationToken c)
         {
             if (profile == null || !Guids.IsGuid(profile.Id)) throw new IntunePolicyException("Choose a profile.");
@@ -433,28 +477,14 @@ namespace PatchVice
             a.Profile = profile;
             a.GroupId = Guids.Clean(groupId);
             a.GroupName = string.IsNullOrEmpty(groupName) ? a.GroupId : groupName;
+            a.Body = AdminJson.Write(new AdminJsonObject().Add("assignments", new List<object> { new AdminJsonObject().Add("@odata.type", AssignmentType)
+                .Add("target", new AdminJsonObject().Add("@odata.type", GroupTargetType).Add("groupId", a.GroupId)) }));
             if (demo) return a;
-            Dictionary<string, object> current = GetObject(Profiles + "/" + profile.Id, c);
-            if (current == null || !Carries(current, profile.Ring)) throw new IntunePolicyException("This profile does not carry the PatchVice mark, so it is not changed.");
-            List<object> send = new List<object>();
-            foreach (Dictionary<string, object> item in ReadAll(Profiles + "/" + profile.Id + "/assignments", c))
-            {
-                Dictionary<string, object> target = AdminJson.Obj(AdminJson.Get(item, "target"));
-                if (target == null || AdminJson.Str(target, "@odata.type") == null)
-                    throw new IntunePolicyException("An assignment of this profile could not be read, so nothing was changed. Assign the group in Intune.");
-                if (string.Equals(AdminJson.Str(target, "groupId"), a.GroupId, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (string.Equals(AdminJson.Str(target, "@odata.type"), ExclusionTargetType, StringComparison.OrdinalIgnoreCase))
-                        throw new IntunePolicyException("This group is excluded from the profile. Change that in Intune first.");
-                    a.AlreadyAssigned = true;
-                }
-                // The target goes back exactly as it came, with its filter.
-                send.Add(new AdminJsonObject().Add("@odata.type", AssignmentType).Add("target", target));
-                a.Kept++;
-            }
-            send.Add(new AdminJsonObject().Add("@odata.type", AssignmentType)
-                .Add("target", new AdminJsonObject().Add("@odata.type", GroupTargetType).Add("groupId", a.GroupId)));
-            a.Body = AdminJson.Write(new AdminJsonObject().Add("assignments", send));
+            CheckFree(profile, c);
+            // 1.5 review: a pasted ID is looked up, so that the question names the group and an ID that is no group stops here.
+            string found = GroupName(a.GroupId, c);
+            a.GroupChecked = found != null;
+            if (found != null) a.GroupName = found;
             return a;
         }
 
@@ -463,8 +493,12 @@ namespace PatchVice
         {
             string locked = Locked();
             if (locked != null) return locked;
-            if (a.AlreadyAssigned) return "The group is already assigned to this profile.";
-            try { Guard(delegate { return session.Post(Profiles + "/" + a.Profile.Id + "/assign", a.Body, c); }); }
+            try
+            {
+                // 1.5 review: looked at again right before sending: an assignment made since the question is never replaced.
+                CheckFree(a.Profile, c);
+                Guard(delegate { return session.Post(Profiles + "/" + a.Profile.Id + "/assign", a.Body, c); });
+            }
             catch (IntunePolicyException ex) { return ex.Message; }
             catch (AdminGraphException ex) { return AdminGraphException.Explain(ex); }
             return null;

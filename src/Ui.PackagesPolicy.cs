@@ -134,9 +134,10 @@ namespace PatchVice
             RunRing("Reading the assignments", delegate (IJob job) { a = RingPublisher(job).PlanAssign(profile, group.Id, group.DisplayName, job.Cancel); }, delegate
             {
                 if (a == null) return;
-                if (a.AlreadyAssigned) { ShowResult(ResultKind.Info, "The group is already assigned to this profile.", ""); return; }
-                string question = "Assign \"" + a.Profile.Name + "\" to the group \"" + a.GroupName + "\"?\r\n\r\n"
-                    + "Intune replaces the whole list of assignments, so PatchVice sends the " + a.Kept + " that the profile has now together with the new one.\r\n\r\n"
+                // 1.5 review: the object ID is shown, because two groups can have one name.
+                string question = "Assign \"" + a.Profile.Name + "\" to the group \"" + a.GroupName + "\"?\r\nObject ID of the group: " + a.GroupId + "\r\n\r\n"
+                    + (a.GroupChecked ? "" : "PatchVice may not look up groups, so it could not check that this ID is a group.\r\n\r\n")
+                    + "The profile has no assignments now. To add a second group later, do it in Intune: PatchVice does not change assignments that are there.\r\n\r\n"
                     + "Keep each PC in the group of one ring only.";
                 if (Dlg.Choose(FindForm(), "Assign to a group", question, "Assign", "Cancel") != 0) return;
                 string problem = null;
@@ -210,7 +211,13 @@ namespace PatchVice
                 ListBox list = new ListBox();
                 list.Size = new Size(Dpi.S(440), Dpi.S(180));
                 list.AccessibleName = "Groups found";
-                list.DisplayMember = "DisplayName";
+                // 1.5 review: name and object ID, so that two groups of one name can be told apart.
+                list.FormattingEnabled = true;
+                list.Format += delegate (object o, ListControlConvertEventArgs e)
+                {
+                    GroupInfo x = e.ListItem as GroupInfo;
+                    if (x != null) e.Value = x.DisplayName == x.Id ? x.Id : x.DisplayName + "  (" + x.Id + ")";
+                };
                 Label status = new Label();
                 status.AutoSize = true;
                 status.MaximumSize = new Size(Dpi.S(440), 0);

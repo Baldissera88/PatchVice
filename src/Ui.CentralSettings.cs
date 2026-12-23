@@ -394,7 +394,7 @@ namespace PatchVice
                     return CentralSettingsEdit.Differences(before, draft.Base);
                 },
                 delegate { FillSettingsTab(); SyncHead(); },
-                "Saved the settings. The PCs read them at their next run.");
+                "Saved the settings. The PCs read them at their next run.", SaveSettings);
         }
 
         // A clear summary before saving; a change that turns Smart updates on or shortens the deadline also asks for the number
@@ -405,9 +405,12 @@ namespace PatchVice
             foreach (string scope in CentralSettingsEdit.Scopes(settings.Work))
                 lines.Add(CentralSettingsEdit.Summary(settings.Work, scope, CentralSettingsEdit.PcsOf(settings.Work, scope, list).Count));
             string text = AdminUi.NameList(lines, 12);
-            if (impact.NeedsWarning && impact.Count > 0)
+            // 1.5 review: the reports are what the number is counted from. Without them, or when none of them is hit, the number
+            // would be 0 or wrong, so the name of the settings that change is typed instead.
+            bool counted = reports != null && !problems.ContainsKey("reports") && impact.Count > 0;
+            if (impact.NeedsWarning && counted)
             {
-                string typed = AskNumber(impact.Warning() + "\n\n" + text + "\n\nType the number of PCs (" + impact.Count.ToString(CultureInfo.InvariantCulture) + ") to save.");
+                string typed = AskTyped(impact.Warning() + "\n\n" + text + "\n\nPCs that do not report are not counted. Type the number of PCs (" + impact.Count.ToString(CultureInfo.InvariantCulture) + ") to save.", "Number of PCs");
                 if (typed == null) return false;
                 if (typed.Trim() != impact.Count.ToString(CultureInfo.InvariantCulture) && typed.Trim() != FleetView.N(impact.Count))
                 {
@@ -416,14 +419,28 @@ namespace PatchVice
                 }
                 return true;
             }
-            string warning = impact.NeedsWarning ? "PCs that read these settings " + (impact.TurnsOn ? "turn Smart updates on. They install and restart by their restart window." : "restart sooner after an install.") + "\n\n" : "";
-            return Ask("Save the settings?", warning + text, new string[] { "Save", "Cancel" }) == 0;
+            if (impact.NeedsWarning)
+            {
+                string name = impact.Scopes.Count > 0 ? impact.Scopes[0] : Scope ?? AllPcs;
+                string why = reports == null || problems.ContainsKey("reports")
+                    ? "The reports of the PCs could not be read, so PatchVice cannot count the PCs this reaches."
+                    : "No PC that reports is in these settings, so PatchVice cannot count the PCs this reaches.";
+                string typed = AskTyped(impact.Warning() + " " + why + "\n\n" + text + "\n\nType \"" + name + "\" to save.", "Name of the settings");
+                if (typed == null) return false;
+                if (!string.Equals(typed.Trim(), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    ShowResult(ResultKind.Info, "Nothing was saved.", "The name did not match \"" + name + "\".");
+                    return false;
+                }
+                return true;
+            }
+            return Ask("Save the settings?", text, new string[] { "Save", "Cancel" }) == 0;
         }
 
         // Asks for the typed confirmation; tests answer it without a window.
         public Func<string, string> TypedAnswer;
 
-        string AskNumber(string text)
+        string AskTyped(string text, string label)
         {
             if (TypedAnswer != null) return TypedAnswer(text);
             using (Form f = Dlg.Make("Save the settings?"))
@@ -435,8 +452,8 @@ namespace PatchVice
                 l.MaximumSize = new Size(Dpi.S(480), 0);
                 l.Margin = new Padding(0, 0, 0, 12);
                 g.Full(l);
-                TextBox box = g.Add("Number of PCs", Ui.Text(""));
-                box.AccessibleName = "Number of PCs";
+                TextBox box = g.Add(label, Ui.Text(""));
+                box.AccessibleName = label;
                 Button ok = Ui.Primary("Save", delegate { f.DialogResult = DialogResult.OK; });
                 Button cancel = Ui.Button("Cancel", delegate { f.DialogResult = DialogResult.Cancel; });
                 f.CancelButton = cancel;

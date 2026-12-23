@@ -171,7 +171,7 @@ namespace PatchVice.Tests
             List<FleetReport> reports = new List<FleetReport> { Pc("PC-0101", "Broad"), Pc("PC-0102", "Broad") };
             SettingsImpact x = CentralSettingsEdit.Impact(before, after, reports);
             T.Equal(1, x.Count, "only the PC of the group is turned on");
-            T.Equal("This turns Smart updates on for 1 PC. They install and restart by their restart window.", x.Warning(), "warning");
+            T.Equal("This turns Smart updates on for at least 1 PC that reports. They install and restart by their restart window.", x.Warning(), "warning");
             reports[0].Mode = "On";
             T.Check(!CentralSettingsEdit.Impact(before, after, reports).NeedsWarning, "a PC that is on already is not turned on");
 

@@ -94,6 +94,8 @@ namespace PatchVice
                 cancel.ThrowIfCancellationRequested();
                 if (progress != null && done % 10 == 0) progress(done, list.Count);
                 done++;
+                // 1.5 review: the list says how large the file is; one that is too large to be a report is not fetched at all.
+                if (e.Size > FleetReport.MaxBytes) { set.Skipped++; continue; }
                 string name = e.Name.Substring(0, e.Name.Length - ".json".Length).ToUpperInvariant();
                 CentralReportSet.Seen seen = null;
                 if (before != null && before.Files.TryGetValue(name, out seen) && (seen.Modified != e.ModifiedUtc || seen.Size != e.Size)) seen = null;

@@ -272,45 +272,96 @@ namespace PatchVice.Tests
             T.Equal(0, g.Calls.Count, "the demo calls nothing");
         }
 
-        public static void TestAssignKeepsExistingAssignments()
+        // 1.5 review: a profile that has any assignment is never assigned by PatchVice, so nothing that is there (a filter, an
+        // exclusion) can be changed or lost.
+        public static void TestAssignOnlyAProfileWithoutAssignments()
         {
             string existing = "{\"id\":\"a1\",\"target\":{\"@odata.type\":\"#microsoft.graph.groupAssignmentTarget\",\"groupId\":\"" + GroupA
                 + "\",\"deviceAndAppManagementAssignmentFilterId\":\"f1\",\"deviceAndAppManagementAssignmentFilterType\":\"include\"}}";
-            string all = "{\"id\":\"a2\",\"target\":{\"@odata.type\":\"#microsoft.graph.allDevicesAssignmentTarget\"}}";
             FakeGraph g = Tenant(Profile(IdPilot, "PatchVice Smart updates - Pilot", IntunePolicyPublisher.Mark(Ring.Pilot), "[]"),
                 Profile(IdOther, "Other", "no mark", "[]"));
             Func<string, string, string, string> before = g.Handler;
-            string page = "{\"value\":[" + existing + "],\"@odata.nextLink\":\"https://graph.microsoft.com/v1.0/next\"}";
+            string page = "{\"value\":[]}";
+            int groupStatus = 200;
             g.Handler = delegate (string m, string p, string body)
             {
                 if (p.EndsWith("/assignments")) return page;
-                if (p.EndsWith("/v1.0/next")) return "{\"value\":[" + all + "]}";
+                if (p.StartsWith("v1.0/groups/"))
+                {
+                    if (groupStatus != 200) throw new AdminGraphException(groupStatus, "no");
+                    return "{\"id\":\"" + GroupB + "\",\"displayName\":\"Contoso Pilot\"}";
+                }
                 return before(m, p, body);
             };
             IntunePolicyPublisher w = Publisher(g);
             RingProfile profile = w.ListProfiles(None)[0];
-            AssignPlan a = w.PlanAssign(profile, GroupB, "Contoso Pilot", None);
-            T.Equal(2, a.Kept, "both kept, over two pages");
+
+            AssignPlan a = w.PlanAssign(profile, GroupB, GroupB, None);
+            T.Equal("Contoso Pilot", a.GroupName, "a pasted ID gets the name of the group");
+            T.Check(a.GroupChecked, "the group was looked up");
+            T.Equal(0, Writes(g), "planning writes nothing");
             T.Check(w.Assign(a, None) == null, "assigned");
             T.Equal("POST v1.0/deviceManagement/deviceConfigurations/" + IdPilot + "/assign", g.Calls[g.Calls.Count - 1], "address");
             List<object> sent = AdminJson.Arr(AdminJson.Get(AdminJson.Obj(AdminJson.Parse(g.Bodies[g.Bodies.Count - 1])), "assignments"));
-            T.Equal(3, sent.Count, "two old and one new");
-            Dictionary<string, object> first = AdminJson.Obj(AdminJson.Get(AdminJson.Obj(sent[0]), "target"));
-            T.Equal("f1", AdminJson.Str(first, "deviceAndAppManagementAssignmentFilterId"), "the filter stays");
-            Dictionary<string, object> added = AdminJson.Obj(AdminJson.Get(AdminJson.Obj(sent[2]), "target"));
-            T.Equal(GroupB, AdminJson.Str(added, "groupId"), "the new group");
-            T.Check(w.PlanAssign(profile, GroupA, "A", None).AlreadyAssigned, "an assigned group is seen");
+            T.Equal(1, sent.Count, "only the new group is sent");
+            T.Equal(GroupB, AdminJson.Str(AdminJson.Obj(AdminJson.Get(AdminJson.Obj(sent[0]), "target")), "groupId"), "the new group");
 
-            page = "{}";
+            // An assignment made by someone else between the question and the answer.
+            int writes = Writes(g);
+            a = w.PlanAssign(profile, GroupB, "B", None);
+            page = "{\"value\":[" + existing + "]}";
+            string why = w.Assign(a, None);
+            T.Equal(IntunePolicyPublisher.HasAssignments(profile.Name), why, "an assignment that appeared stops the assign");
+            T.Equal(writes, Writes(g), "and nothing is sent");
+
             string said = null;
             try { w.PlanAssign(profile, GroupB, "B", None); }
             catch (IntunePolicyException ex) { said = ex.Message; }
+            T.Check(said != null && said.Contains("already has assignments") && said.Contains("in Intune"), "a profile with assignments is left to Intune: " + said);
+            T.Equal(writes, Writes(g), "nothing is sent for it");
+
+            page = "{}";
+            said = null;
+            try { w.PlanAssign(profile, GroupB, "B", None); }
+            catch (IntunePolicyException ex) { said = ex.Message; }
             T.Check(said != null, "an unreadable assignment list stops the assignment");
+
+            page = "{\"value\":[]}";
+            groupStatus = 404;
+            said = null;
+            try { w.PlanAssign(profile, GroupB, GroupB, None); }
+            catch (IntunePolicyException ex) { said = ex.Message; }
+            T.Check(said != null && said.Contains("No group"), "an ID that is no group is refused");
+            groupStatus = 403;
+            a = w.PlanAssign(profile, GroupB, GroupB, None);
+            T.Check(!a.GroupChecked && a.GroupName == GroupB, "without the right to look up groups the ID is used and marked as not checked");
 
             said = null;
             try { w.PlanAssign(new RingProfile { Id = IdOther, Ring = Ring.Pilot }, GroupB, "B", None); }
             catch (IntunePolicyException ex) { said = ex.Message; }
             T.Check(said != null, "a profile without the mark is not assigned");
+        }
+
+        // 1.5 review: the change replaces all settings, so a profile that was edited after the preview is not changed.
+        public static void TestProfileEditedAfterThePreviewIsNotChanged()
+        {
+            List<IntuneOmaSetting> pilot = IntunePolicy.ForRing(Ring.Pilot);
+            string old = Saved(pilot).Replace("value=\\\"Pilot\\\"", "value=\\\"Broad\\\"");
+            string mark = IntunePolicyPublisher.Mark(Ring.Pilot);
+            FakeGraph g = Tenant(Profile(IdPilot, "PatchVice Smart updates - Pilot", mark, old));
+            IntunePolicyPublisher p = Publisher(g);
+            PolicyPlan plan = p.Plan(None);
+            T.Equal(PolicyAction.Update, plan.Rings[0].Action, "Pilot changes");
+            string extra = old.Substring(0, old.Length - 1) + ",{\"@odata.type\":\"#microsoft.graph.omaSettingString\",\"displayName\":\"Added by hand\",\"omaUri\":\"./Device/Vendor/MSFT/Contoso/Thing\",\"value\":\"1\"}]";
+            Func<string, string, string, string> before = g.Handler;
+            g.Handler = delegate (string m, string path, string body)
+            {
+                if (m == "GET" && path.EndsWith(IdPilot)) return Profile(IdPilot, "PatchVice Smart updates - Pilot", mark, extra);
+                return before(m, path, body);
+            };
+            PolicyPublishResult r = p.Publish(plan, None);
+            T.Check(!r.Ok && r.Problem.Contains("after the preview"), "said: " + r.Problem);
+            T.Equal(0, g.Count("PATCH "), "the setting added by hand is not removed");
         }
 
         public static void TestGroupSearchPath()

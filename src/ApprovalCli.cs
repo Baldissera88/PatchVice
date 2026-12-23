@@ -71,6 +71,25 @@ namespace PatchVice
         {
             Options o = Parse(args);
             if (o.Error != null) { say("PatchVice: " + o.Error); say(Usage()); return PatchCli.ExitFailed; }
+            if (o.Action == "list") return Run(o, say, nowUtc, userName);
+            // 1.5 review: the list may be the one of a central store. A change takes the lock that the Central page takes for its
+            // save, so the two never write over each other between reading and writing.
+            IDisposable gate = null;
+            try
+            {
+                string file = o.Feed;
+                if (Directory.Exists(file)) file = Path.Combine(file, ApprovalFeed.FileName);
+                gate = FolderCentralStore.TakeLock(file);
+            }
+            catch (CentralConflictException ex) { say("PatchVice: " + ex.Message + " The file was not changed."); return PatchCli.ExitFailed; }
+            // No lock can be made (no folder, no right): reading or writing the list says what is wrong.
+            catch (Exception) { gate = null; }
+            try { return Run(o, say, nowUtc, userName); }
+            finally { if (gate != null) gate.Dispose(); }
+        }
+
+        static int Run(Options o, Action<string> say, DateTime nowUtc, string userName)
+        {
             string path = o.Feed;
             ApprovalFeed feed;
             try
