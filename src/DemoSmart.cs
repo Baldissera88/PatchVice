@@ -81,6 +81,7 @@ namespace PatchVice
             st.Items.Add(Item("sp10", "Storage controller driver 19.5.1", UpdateKind.Driver, WaitReason.RestartAlreadyPending, window, "Waits for the restart that is already needed. It goes in the next restart window" + win + ".", true, false, now));
             st.Items.Add(Item("sp11", "SD card reader driver 10.0.22", UpdateKind.Driver, WaitReason.NotSure, null, "PatchVice is not sure this update fits this PC, so it waits for you to decide on the Updates page.", false, false, now));
             st.Items.Add(Item("sp12", "Chipset driver 10.1.19", UpdateKind.Driver, WaitReason.Failed, now.AddDays(1), "Failed 1 time. Tries again tomorrow.", false, false, now));
+            st.Items.Add(Item("sp13", "Fingerprint reader driver 6.2.1", UpdateKind.Driver, WaitReason.NeedsApproval, null, ApprovalMerge.WaitText, false, false, now)); // 1.5 (A)
             st.Conflicts = Conflicts();
             st.Waiting = st.Items.Count - 3;
             st.Held = 1;

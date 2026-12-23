@@ -64,6 +64,7 @@ namespace PatchVice
                 case WaitReason.RestartAlreadyPending: return "Restart pending";
                 case WaitReason.NotSure: return "Needs a decision";
                 case WaitReason.Failed: return "Failed, tries again";
+                case WaitReason.NeedsApproval: return "Waits for approval"; // 1.5 (A)
                 default: return "Waiting";
             }
         }
@@ -76,6 +77,7 @@ namespace PatchVice
                 case WaitReason.Failed: return Chips.Bad;
                 case WaitReason.RestartWindow:
                 case WaitReason.RestartAlreadyPending:
+                case WaitReason.NeedsApproval: // 1.5 (A)
                 case WaitReason.NotSure: return Chips.Warn;
                 case WaitReason.KindNotIncluded:
                 case WaitReason.Optional: return Chips.Neutral;
