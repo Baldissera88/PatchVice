@@ -631,7 +631,7 @@ namespace PatchVice
                 f.Selected = false;
                 if (f.Reason.IndexOf(yd, StringComparison.Ordinal) < 0) f.Reason += " " + yd;
             }
-            return f;
+            return StorageFirmware.ApplyMakerTool(f); // 1.5.1
         }
 
         static UpdateFinding EvalBios(DeviceInfo device, CatalogUpdate u)

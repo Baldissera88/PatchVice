@@ -32,12 +32,13 @@ namespace PatchVice
         UpdateFinding expanded, current;
         int hover = -1;
         int hoverLink = -1;
+        readonly ToolTip tip = new ToolTip(); // 1.5.1
         bool checksShown = true;
         string emptyText = "";
 
         public event EventHandler TicksChanged;
         public event EventHandler CurrentChanged;
-        // A link in the details: "notes", "copy-url", "copy-hash", "copy-details".
+        // A link in the details: "vendor", "notes", "copy-url", "copy-hash", "copy-details".
         public event Action<UpdateFinding, string> LinkClicked;
         // The security advisories of an update (AdvisoryState.For); null shows none. Links in the details have the action "open:<https url>".
         public Func<CatalogUpdate, List<Advisory>> AdvisoryFor;
@@ -52,6 +53,12 @@ namespace PatchVice
             AccessibleName = "Updates";
             SetStyle(ControlStyles.Selectable, true);
             Height = Dpi.S(80);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) tip.Dispose(); // 1.5.1
+            base.Dispose(disposing);
         }
 
         public string EmptyText
@@ -312,6 +319,8 @@ namespace PatchVice
         {
             if (current == null) return;
             AccessibleDescription = current.Update.Title + ", " + PcText.StateText(current) + ", " + PcText.SeverityText(current.Update.Severity) + (current.Selected ? ", ticked" : "");
+            string cannot = PcText.CannotTickWhy(current); // 1.5.1
+            if (cannot != null) AccessibleDescription += ". " + cannot;
             try { AccessibilityNotifyClients(AccessibleEvents.NameChange, -1); } catch (Exception) { }
         }
 
@@ -341,6 +350,8 @@ namespace PatchVice
             int l = LinkAt(e.Location);
             if (i != hover || l != hoverLink)
             {
+                // 1.5.1: the row that cannot be ticked says why.
+                if (i != hover) tip.SetToolTip(this, (i >= 0 ? PcText.CannotTickWhy(rows[i].F) : null) ?? "");
                 hover = i;
                 hoverLink = l;
                 Cursor = l >= 0 || (i >= 0 && rows[i].Header) || (i >= 0 && rows[i].F != null && e.Y < rows[i].Y + ItemH) ? Cursors.Hand : Cursors.Default;
@@ -351,6 +362,7 @@ namespace PatchVice
 
         protected override void OnMouseLeave(EventArgs e)
         {
+            tip.SetToolTip(this, ""); // 1.5.1
             if (hover != -1 || hoverLink != -1) { hover = -1; hoverLink = -1; Cursor = Cursors.Default; Invalidate(); }
             base.OnMouseLeave(e);
         }
@@ -508,7 +520,8 @@ namespace PatchVice
             // state: 0 off, 1 on, 2 some
             RectangleF r = new RectangleF(box.X, box.Y, box.Width, box.Height);
             float rad = Dpi.F(4);
-            if (!enabled) { Draw.Stroke(g, r, rad, Theme.Mix(theme.Card, theme.Text3, 0.5f), 1f); return; }
+            // 1.5.1: a box that cannot be ticked is filled grey, so it does not look like an empty one.
+            if (!enabled) { Draw.Fill(g, r, rad, Theme.Mix(theme.Card, theme.Text3, 0.28f)); Draw.Stroke(g, r, rad, Theme.Mix(theme.Card, theme.Text3, 0.45f), 1f); return; }
             if (state == 0) { Draw.Stroke(g, r, rad, theme.Text3, 1.3f); return; }
             Draw.Fill(g, r, rad, theme.Accent);
             if (state == 1) Draw.Icon(g, Glyph.Check, new RectangleF(box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2), theme.OnAccent);
@@ -716,7 +729,9 @@ namespace PatchVice
                 }
             }
             int lx = x;
-            if (SafeUrl(u.ReleaseNotesUrl)) lx = PaintLink(g, f, "notes", "Open release notes", lx, y) + Dpi.S(18);
+            // 1.5.1: for an update PatchVice cannot check, the link says it is the place to look.
+            if (f.State == UpdateState.Unknown && VendorPage.Of(u) != null) lx = PaintLink(g, f, "vendor", VendorPage.LinkText, lx, y) + Dpi.S(18);
+            else if (SafeUrl(u.ReleaseNotesUrl)) lx = PaintLink(g, f, "notes", "Open release notes", lx, y) + Dpi.S(18);
             if (!string.IsNullOrEmpty(u.DownloadUrl)) lx = PaintLink(g, f, "copy-url", "Copy download link", lx, y) + Dpi.S(18);
             if (!string.IsNullOrEmpty(u.Sha256) || !string.IsNullOrEmpty(u.Md5)) lx = PaintLink(g, f, "copy-hash", "Copy hash", lx, y) + Dpi.S(18);
             PaintLink(g, f, "copy-details", "Copy details", lx, y);

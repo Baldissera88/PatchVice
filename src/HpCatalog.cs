@@ -701,7 +701,7 @@ namespace PatchVice
             UpdateFinding found = EvaluateKind(d, u);
             string yd;
             if (u.Extra.TryGetValue("YourDrive", out yd) && yd.Length > 0 && found.Reason != null && found.Reason.IndexOf(yd, StringComparison.Ordinal) < 0) found.Reason += " " + yd;
-            return found;
+            return StorageFirmware.ApplyMakerTool(found); // 1.5.1
         }
 
         static UpdateFinding EvaluateKind(DeviceInfo d, CatalogUpdate u)

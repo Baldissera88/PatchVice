@@ -445,8 +445,18 @@ namespace PatchVice
         public static string ListWhy(UpdateFinding f)
         {
             string why = WhyText(f);
+            // 1.5.1: the reason that names the drive maker's tool already says what to do.
+            if (why.StartsWith(StorageFirmware.MakerToolStart, StringComparison.Ordinal)) return why;
             if (f != null && f.State == UpdateState.Unknown && !f.RestartPending) return ManualHint + " " + why;
             return why;
+        }
+
+        public const string CannotTickText = "PatchVice cannot tell what is installed, so it does not install this for you.";
+
+        // 1.5.1: why the box of this row cannot be ticked, for the tooltip and screen readers; null for other rows.
+        public static string CannotTickWhy(UpdateFinding f)
+        {
+            return f != null && f.State == UpdateState.Unknown && !f.RestartPending ? CannotTickText : null;
         }
 
         public static string WhyText(UpdateFinding f)

@@ -56,6 +56,7 @@ namespace PatchVice
             scriptsView.Add(ScriptCard("Intune: " + RemediationScriptBuilder.RemediationName, "Installs the updates. Intune: Devices, Scripts and remediations, Create.", txtRemediate));
             scriptsView.Add(ScriptCard("Configuration Manager: " + RemediationScriptBuilder.DiscoveryName, "The discovery script of a configuration item: it writes True when nothing is available (compliant).", txtDiscover));
             scriptsView.Add(ScriptCard("Configuration Manager: remediation script", "The same installer script, for the remediation of the noncompliant setting.", txtCmRemediate));
+            BuildOtherTools(); // 1.5.1
         }
 
         TextBox ScriptBox(string name)

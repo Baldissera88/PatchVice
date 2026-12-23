@@ -85,6 +85,34 @@ namespace PatchVice
             }
         }
 
+        // 1.5.1: the right hand text of a waiting update says what its date is, so it is not read as a date of the driver.
+        public static string WhenText(PlannedUpdate p)
+        {
+            if (p == null || !p.NotBefore.HasValue) return null;
+            DateTime d = p.NotBefore.Value;
+            string day = d.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
+            switch (p.Reason)
+            {
+                case WaitReason.RingWait: return "waits until " + day;
+                case WaitReason.Failed: return "tries again " + day;
+                case WaitReason.RestartWindow:
+                case WaitReason.RestartAlreadyPending:
+                case WaitReason.Disruptive: return "next window " + day + " " + SmartText.Clock(d);
+                default: return "from " + day;
+            }
+        }
+
+        // 1.5.1: the second line of a waiting update: the vendor's release date (when known), then why it waits.
+        public static string WaitLine(PlannedUpdate p, DateTime now)
+        {
+            string text = p == null ? null : p.Text;
+            CatalogUpdate u = p == null || p.Finding == null ? null : p.Finding.Update;
+            if (u == null || !u.ReleaseDate.HasValue) return text;
+            DateTime r = u.ReleaseDate.Value;
+            string released = "Released " + r.ToString(r.Year == now.Year ? "d MMM" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            return string.IsNullOrEmpty(text) ? released : released + " " + text;
+        }
+
         public static string KindLabel(UpdateKind k)
         {
             return k == UpdateKind.Bios ? "BIOS" : k.ToString();

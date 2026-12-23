@@ -27,7 +27,7 @@ namespace PatchVice
             lblPcDetail = AdminUi.Note("", wraps);
             btnOpenRemote = AdminUi.Button("Open in Remote PC", "Read this PC over the network on the Remote PC page", delegate { OpenInRemote(); });
             btnRemoveReport = AdminUi.Button("Remove the report", "Remove the report of a PC that is gone from the store", delegate { RemoveReport(); });
-            lvPlan = AdminUi.List("What waits on the chosen PC and why", 210, 3, false, "Update|260", "Kind|80", "State|170", "Why|330", "From|90");
+            lvPlan = AdminUi.List("What waits on the chosen PC and why", 210, 3, false, "Update|250", "Kind|80", "State|150", "Why|300", "When|190"); // 1.5.1
             lvRecent = AdminUi.List("Recent installs and failures of the chosen PC", 150, 0, false, "Update|300", "Version|150", "When|130", "Result|120");
             Label waits = AdminUi.Line("What waits and why", null, wraps);
             waits.Font = Fonts.UiSemibold;
@@ -91,8 +91,8 @@ namespace PatchVice
                 // The same groups and words as on the Smart updates page of the PC.
                 foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in SmartPageText.Groups(CentralReports.Plan(r)))
                     foreach (PlannedUpdate p in g.Value)
-                        lvPlan.Items.Add(AdminUi.Row(p, p.Finding.Update.Title, SmartPageText.KindLabel(p.Finding.Update.Kind), SmartPageText.ReasonLabel(g.Key), p.Text ?? "",
-                            p.NotBefore.HasValue ? p.NotBefore.Value.ToString("ddd d MMM", CultureInfo.InvariantCulture) : ""));
+                        lvPlan.Items.Add(AdminUi.Row(p, p.Finding.Update.Title, SmartPageText.KindLabel(p.Finding.Update.Kind), SmartPageText.ReasonLabel(g.Key), SmartPageText.WaitLine(p, now) ?? "",
+                            SmartPageText.WhenText(p) ?? "")); // 1.5.1
                 foreach (FleetReportRecent e in r.Recent)
                 {
                     ListViewItem i = AdminUi.Row(e, string.IsNullOrEmpty(e.Title) ? e.Key : e.Title, e.Version ?? "",
