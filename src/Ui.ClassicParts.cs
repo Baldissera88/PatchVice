@@ -99,7 +99,7 @@ namespace PatchVice
     }
 
     // Cards one under the other, each as wide as the page.
-    public sealed class PageStack : TableLayoutPanel
+    public class PageStack : TableLayoutPanel
     {
         int row;
 

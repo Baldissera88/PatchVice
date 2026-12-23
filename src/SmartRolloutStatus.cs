@@ -203,6 +203,8 @@ namespace PatchVice
         public int Devices, Reporting, RestartPending, Overdue, Health, Errors, NotReporting, Conflicts, ReportOnly;
         // 1.4 (A): PCs that report a Secure Boot certificate state that is not done (see SecureBootCertRules.NeedsAttention).
         public int SecureBoot;
+        // 1.5 (I): PCs with updates that wait for approval.
+        public int AwaitingApproval;
     }
 
     public static class SmartFleet
@@ -310,6 +312,8 @@ namespace PatchVice
             return c.HasValue ? SecureBootCertRules.Label(c.Value) : "";
         }
 
+        // 1.5 (I)
+        public static bool IsWaitingForApproval(SmartDevice d) { return d.Status != null && d.Status.AwaitingApproval.GetValueOrDefault() > 0; }
         public static bool IsRestart(SmartDevice d) { return d.Status != null && d.Status.RestartPending == true; }
         // The PC only reports (policy SmartMode = ReportOnly): it installs nothing and never restarts.
         public static bool IsReportOnly(SmartDevice d) { return d.Status != null && d.Status.Mode == "ReportOnly" && d.Status.On != false; }
@@ -329,11 +333,12 @@ namespace PatchVice
                 if (HasConflicts(d)) r.Conflicts++;
                 if (IsReportOnly(d)) r.ReportOnly++;
                 if (HasSecureBootWork(d)) r.SecureBoot++; // 1.4 (A)
+                if (IsWaitingForApproval(d)) r.AwaitingApproval++; // 1.5 (I)
             }
             return r;
         }
 
-        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days", "Other update tools", "Report only" };
+        public static readonly string[] Filters = { "All devices", "Restart pending", "Restart overdue", "Health problems", "Errors", "Not reporting in 3 days", "Other update tools", "Report only", "Waits for approval" };   // 1.5 (I)
         public static readonly string[] RingFilters = { "All rings", "Pilot", "Early", "Broad", "No ring" };
 
         public static bool Matches(SmartDevice d, int filter, int ring, string search, DateTime now)
@@ -347,6 +352,7 @@ namespace PatchVice
                 case 5: if (!IsStale(d, now.ToUniversalTime())) return false; break;
                 case 6: if (!HasConflicts(d)) return false; break;
                 case 7: if (!IsReportOnly(d)) return false; break;
+                case 8: if (!IsWaitingForApproval(d)) return false; break; // 1.5 (I)
             }
             if (ring > 0)
             {
@@ -425,7 +431,7 @@ namespace PatchVice
             char c = string.IsNullOrEmpty(sep) ? ',' : sep[0];
             StringBuilder b = new StringBuilder();
             AddRow(b, c, "Device", "User", "Manufacturer", "Model", "Ring", "Schedule", "Smart updates on", "Mode", "Waiting", "Installed", "Held", "Restart pending",
-                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Secure Boot certificates", "Failed updates (14 days)", "Installed updates (14 days)", "Error", "Summary");
+                "Restart deadline", "Overdue", "Health problems", "Other update tools", "BIOS settings differing", "Open high advisories", "Last run", "Last report (UTC)", "Secure Boot certificates", "Failed updates (14 days)", "Installed updates (14 days)", "Waiting for approval", "Error", "Summary");
             foreach (SmartDevice d in list)
             {
                 Pv1Status s = d.Status;
@@ -439,6 +445,7 @@ namespace PatchVice
                     d.LastReport.HasValue ? d.LastReport.Value.ToUniversalTime().ToString(iso, CultureInfo.InvariantCulture) : "",
                     SecureBootText(d),
                     s == null || s.FailedKeys == null ? "" : string.Join(" ", s.FailedKeys.ToArray()), s == null || s.InstalledKeys == null ? "" : string.Join(" ", s.InstalledKeys.ToArray()),
+                    s == null || !s.AwaitingApproval.HasValue ? "" : N(s.AwaitingApproval),   // 1.5 (I)
                     s == null ? "No status line" : s.Error, s == null ? "" : s.Summary);
             }
             return b.ToString();

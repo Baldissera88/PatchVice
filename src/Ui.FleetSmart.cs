@@ -15,43 +15,36 @@ namespace PatchVice
         List<SmartScript> smartScripts;
         SmartScript smartScript;
         List<SmartDevice> smartDevices;
-        List<SmartDevice> smartShown = new List<SmartDevice>();
         DateTime smartReadAt;
-        int smartSort;
-        bool smartDescending;
-        ComboBox cmbSmartScript, cmbSmartFilter, cmbSmartRing;
-        TextBox txtSmartSearch;
-        Button btnSmartScripts, btnSmartRead, btnSmartExport;
-        Label lblSmartSummary, lblSmartNote, lblSmartCount;
-        StatChip chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent, chipSmartTools, chipSmartReportOnly, chipSmartSecureBoot;
-        ListView lvSmart;
+        ComboBox cmbSmartScript, cmbSmartSource;
+        Button btnSmartScripts, btnSmartRead;
+        Label lblSmartSummary, lblSmartNote, capSmartScript, capSmartSource, lblSmartWhat;
+        SmartDeviceList smartList; // 1.5 (I): shared with the Central page
+        Control smartRow;
+        CentralReportSet smartCentral;
         bool smartFilling;
 
+        const string IntuneWhat = "Smart updates install drivers, firmware, BIOS and vendor software in rings and collect restarts into one window. Each PC reports its status to an Intune remediation that only reads (Report-PatchViceSmartStatus.ps1, made on the Packages page, Smart updates rollout). This tab reads those reports. Nothing is changed in your tenant from here.";
+        const string CentralWhat = "Smart updates install drivers, firmware, BIOS and vendor software in rings and collect restarts into one window. Each PC writes a report to your central store (policy StatusDrop). This tab reads those reports. Nothing is changed from here.";
+
         DateTime SmartNow { get { return demo ? DemoFleet.Now : DateTime.Now; } }
+
+        // 1.5 (I): a central store is set, so the reports can come from there.
+        bool HasCentral { get { return demo || CentralLocation.KindOf(CentralSettingsKeys.CurrentStore()) != CentralLocationKind.None; } }
+        bool UseCentral { get { return cmbSmartSource != null && cmbSmartSource.SelectedIndex == 1; } }
 
         void BuildSmart()
         {
             lblSmartSummary = AdminUi.Line("", null, wraps);
             lblSmartSummary.Font = Fonts.UiSemibold;
-            chipSmartReporting = new StatChip("Devices reporting", 0);
-            chipSmartRestart = new StatChip("Restart pending", 1);
-            chipSmartOverdue = new StatChip("Restart overdue", 2);
-            chipSmartHealth = new StatChip("Health problems", 2);
-            chipSmartErrors = new StatChip("Errors", 2);
-            chipSmartSilent = new StatChip("Not reporting in 3 days", 1);
-            chipSmartTools = new StatChip("Other update tools", 1);
-            chipSmartReportOnly = new StatChip("Report only", 0);
-            chipSmartSecureBoot = new StatChip("Secure Boot certificates not done", 1); // 1.4 (A)
-            StatChip[] chips = { chipSmartReporting, chipSmartRestart, chipSmartOverdue, chipSmartHealth, chipSmartErrors, chipSmartSilent, chipSmartTools, chipSmartReportOnly, chipSmartSecureBoot };
-            foreach (StatChip c in chips)
-            {
-                c.TabStop = false;
-                c.Cursor = Cursors.Default;
-                c.AccessibleName = c.Label;
-                c.AccessibleRole = AccessibleRole.StaticText;
-                c.Selected = false;
-            }
-            Control what = AdminUi.Note("Smart updates install drivers, firmware, BIOS and vendor software in rings and collect restarts into one window. Each PC reports its status to an Intune remediation that only reads (Report-PatchViceSmartStatus.ps1, made on the Packages page, Smart updates rollout). This tab reads those reports. Nothing is changed in your tenant from here.", wraps);
+            smartList = new SmartDeviceList(delegate { return SmartNow; }, wraps, "fleet-smart-updates.csv", SaveSmartCsv);
+            lblSmartWhat = AdminUi.Note(IntuneWhat, wraps);
+            capSmartSource = AdminUi.Caption("Source");
+            cmbSmartSource = AdminUi.Combo("Where the status of the PCs comes from", "Intune remediation", "Central store");
+            cmbSmartSource.SelectedIndex = 0;
+            cmbSmartSource.Width = Dpi.S(190);
+            cmbSmartSource.SelectedIndexChanged += delegate { OnSmartSource(); };
+            capSmartScript = AdminUi.Caption("Remediation");
             cmbSmartScript = AdminUi.Combo("The remediation that reports the Smart updates status");
             cmbSmartScript.Width = Dpi.S(320);
             cmbSmartScript.SelectedIndexChanged += delegate
@@ -61,41 +54,44 @@ namespace PatchVice
                 SyncSmart();
             };
             btnSmartScripts = AdminUi.Button("Find the remediations", "Read the remediations of the tenant", delegate { ReadSmartScripts(false); });
-            btnSmartRead = AdminUi.Primary("Read the status", "Read the status of every PC from the chosen remediation", delegate { ReadSmartStatus(); });
+            btnSmartRead = AdminUi.Primary("Read the status", "Read the status of every PC", delegate { ReadSmartStatus(); });
             lblSmartNote = AdminUi.Note("", wraps);
-            smartView.Add(Parts.CardOf("Smart updates in your fleet", what, lblSmartSummary, Parts.Wrap(chips),
-                Parts.Wrap(AdminUi.Caption("Remediation"), cmbSmartScript, btnSmartScripts, btnSmartRead), lblSmartNote));
+            smartRow = Parts.Wrap(capSmartSource, cmbSmartSource, capSmartScript, cmbSmartScript, btnSmartScripts, btnSmartRead);
+            smartView.Add(Parts.CardOf("Smart updates in your fleet", lblSmartWhat, lblSmartSummary, smartList.Chips, smartRow, lblSmartNote));
+            smartView.Add(smartList.Card);
+        }
 
-            cmbSmartFilter = AdminUi.Combo("Show these devices", SmartFleet.Filters);
-            cmbSmartFilter.SelectedIndex = 0;
-            cmbSmartFilter.Width = Dpi.S(190);
-            cmbSmartRing = AdminUi.Combo("Show the devices of this ring", SmartFleet.RingFilters);
-            cmbSmartRing.SelectedIndex = 0;
-            cmbSmartRing.Width = Dpi.S(110);
-            txtSmartSearch = AdminUi.Text("Search the devices", "", 200);
-            cmbSmartFilter.SelectedIndexChanged += delegate { FillSmart(); };
-            cmbSmartRing.SelectedIndexChanged += delegate { FillSmart(); };
-            txtSmartSearch.TextChanged += delegate { FillSmart(); };
-            btnSmartExport = AdminUi.Button("Export...", "Export the devices shown to a CSV file", delegate { ExportSmart(); });
-            lblSmartCount = AdminUi.Note("", wraps);
-            lblSmartCount.Margin = new Padding(8, 6, 0, 0);
-            lvSmart = AdminUi.List("Smart updates status of the devices", 380, 0, false,
-                "Device|150", "Model|170", "Ring|105", "Schedule|85", "Waiting|70|r", "Restart|170", "Health|70|r", "Other update tools|170", "BIOS settings|125|r", "Last run|110", "Secure Boot certificates|140", "Error|220");
-            lvSmart.ColumnClick += delegate (object s, ColumnClickEventArgs e)
-            {
-                if (smartSort == e.Column) smartDescending = !smartDescending; else { smartSort = e.Column; smartDescending = false; }
-                FillSmart();
-            };
-            smartView.Add(Parts.CardOf("Devices", Parts.Wrap(AdminUi.Caption("Show"), cmbSmartFilter, cmbSmartRing, AdminUi.Caption("Search"), txtSmartSearch, btnSmartExport, lblSmartCount), lvSmart));
+        void OnSmartSource()
+        {
+            smartDevices = null;
+            smartCentral = null;
+            lblSmartNote.Text = "";
+            lblSmartWhat.Text = UseCentral ? CentralWhat : IntuneWhat;
+            SyncAll();
+            FillSmartAll();
+            if (tabs.Selected == 2 && !UseCentral) MaybeReadSmart();
+        }
+
+        void SaveSmartCsv(string csv, string what)
+        {
+            string[] p = what.Split('|');
+            string path = AdminUi.SaveCsvPath(FindForm(), p[1]);
+            if (path == null) return;
+            WriteCsv(path, csv, p[0]);
         }
 
         void SyncSmart()
         {
             if (btnSmartRead == null) return;
+            bool central = UseCentral;
+            bool has = HasCentral;
+            if (!has && central) cmbSmartSource.SelectedIndex = 0;
+            capSmartSource.Visible = cmbSmartSource.Visible = has;
+            capSmartScript.Visible = cmbSmartScript.Visible = btnSmartScripts.Visible = !central;
+            smartRow.PerformLayout();
             btnSmartScripts.Enabled = signedIn && !IsBusy && !SignInConfig.Disabled;
-            btnSmartRead.Enabled = signedIn && smartScript != null && !IsBusy && !SignInConfig.Disabled;
+            btnSmartRead.Enabled = !IsBusy && (central || (signedIn && smartScript != null && !SignInConfig.Disabled));
             btnSmartRead.Text = smartDevices == null ? "Read the status" : "Read again";
-            btnSmartExport.Enabled = smartShown.Count > 0;
         }
 
         void MaybeReadSmart()
@@ -156,8 +152,62 @@ namespace PatchVice
             });
         }
 
+        // 1.5 (I): the reports of the central store; no Intune sign-in is needed.
+        void ReadSmartCentral()
+        {
+            if (IsBusy) return;
+            ICentralStore store;
+            if (demo) store = DemoCentral.Store();
+            else
+            {
+                try { store = CentralUi.OpenStore(); }
+                catch (CentralException ex) { ShowResult(ResultKind.Failed, "The central store could not be opened.", ex.Message); return; }
+            }
+            // The demo store answers at once, as on the Central page.
+            if (store is MemoryCentralStore)
+            {
+                smartCentral = CentralReports.Load(store, smartCentral, CentralReports.MaxReports, null, System.Threading.CancellationToken.None);
+                smartDevices = smartCentral.Devices();
+                smartReadAt = SmartNow;
+                FillSmartAll();
+                ShowDone(smartCentral.Summary());
+                return;
+            }
+            CentralReportSet before = smartCentral, result = null;
+            string problem = null;
+            bool signIn = false;
+            Run("Reading the reports", delegate (IJob job)
+            {
+                try
+                {
+                    if (store is AzureCentralStore && CentralAuth.Restore(null) == null) { signIn = true; return; }
+                    result = CentralReports.Load(store, before, CentralReports.MaxReports, delegate (int done, int total)
+                    {
+                        job.Progress(FleetView.Percent(done, total), "Read " + FleetView.N(done) + " of " + FleetView.N(total) + " reports");
+                    }, job.Cancel);
+                }
+                catch (CentralException ex) { problem = ex.Message; }
+            }, delegate
+            {
+                // Signs in to the storage account and reads again.
+                if (signIn)
+                {
+                    if (CentralUi.SignIn(FindForm(), false)) BeginInvoke((MethodInvoker)delegate { ReadSmartCentral(); });
+                    return;
+                }
+                if (problem != null) { ShowResult(ResultKind.Failed, "The reports could not be read.", problem); return; }
+                if (result == null || !UseCentral) return;
+                smartCentral = result;
+                smartDevices = result.Devices();
+                smartReadAt = SmartNow;
+                FillSmartAll();
+                ShowDone(result.Summary());
+            });
+        }
+
         void ReadSmartStatus()
         {
+            if (UseCentral) { ReadSmartCentral(); return; }
             SmartScript sc = smartScript;
             if (sc == null || IsBusy) return;
             if (demo)
@@ -190,67 +240,21 @@ namespace PatchVice
 
         void FillSmartAll()
         {
-            SmartSummary s = SmartFleet.Summarize(smartDevices ?? new List<SmartDevice>(), SmartNow);
             if (smartDevices == null)
             {
-                lblSmartSummary.Text = signedIn ? "Nothing read yet. Choose Read the status." : "Sign in, then choose Read the status.";
+                lblSmartSummary.Text = UseCentral ? "Nothing read yet. Choose Read the status." : signedIn ? "Nothing read yet. Choose Read the status." : "Sign in, then choose Read the status.";
             }
             else
             {
-                lblSmartSummary.Text = FleetView.N(s.Devices) + " devices in the remediation. Read " + FleetView.When(smartReadAt) + ".";
+                lblSmartSummary.Text = FleetView.N(smartDevices.Count) + (UseCentral ? " devices in the central store. Read " : " devices in the remediation. Read ") + FleetView.When(smartReadAt) + ".";
                 int missing = 0;
                 foreach (SmartDevice d in smartDevices) if (d.Status == null) missing++;
                 lblSmartNote.Text = missing > 0 ? FleetView.N(missing) + (missing == 1 ? " device has" : " devices have") + " not sent a status line yet (PatchVice may not be installed, or the remediation has not run). They count as not reporting." : "";
             }
-            chipSmartReporting.SetCount(s.Reporting, false);
-            chipSmartRestart.SetCount(s.RestartPending, s.RestartPending > 0);
-            chipSmartOverdue.SetCount(s.Overdue, s.Overdue > 0);
-            chipSmartHealth.SetCount(s.Health, s.Health > 0);
-            chipSmartErrors.SetCount(s.Errors, s.Errors > 0);
-            chipSmartSilent.SetCount(s.NotReporting, s.NotReporting > 0);
-            chipSmartTools.SetCount(s.Conflicts, s.Conflicts > 0);
-            chipSmartReportOnly.SetCount(s.ReportOnly, false);
-            chipSmartSecureBoot.SetCount(s.SecureBoot, s.SecureBoot > 0); // 1.4 (A)
             lblSmartNote.Visible = lblSmartNote.Text.Length > 0;
-            FillSmart();
-            if (tabs.Selected == 4) FillHolds();
-        }
-
-        void FillSmart()
-        {
-            if (lvSmart == null) return;
-            DateTime now = SmartNow;
-            smartShown = new List<SmartDevice>();
-            lvSmart.BeginUpdate();
-            lvSmart.Items.Clear();
-            if (smartDevices != null)
-            {
-                smartShown = SmartFleet.Filter(smartDevices, cmbSmartFilter.SelectedIndex, cmbSmartRing.SelectedIndex, txtSmartSearch.Text, now);
-                int col = smartSort;
-                bool desc = smartDescending;
-                smartShown.Sort(delegate (SmartDevice a, SmartDevice b) { return SmartFleet.Compare(a, b, col, desc); });
-                foreach (SmartDevice d in smartShown)
-                {
-                    Pv1Status st = d.Status;
-                    ListViewItem i = AdminUi.Row(d, d.Name, d.Model ?? "", SmartFleet.RingText(d), st == null ? "" : st.Schedule ?? "",
-                        st == null ? "" : FleetView.N(st.Waiting.GetValueOrDefault()), SmartFleet.DeadlineText(d, now),
-                        st == null ? "" : FleetView.N(st.Health.GetValueOrDefault()), SmartFleet.ConflictsText(d), SmartFleet.BiosText(d), SmartFleet.LastRunText(d), SmartFleet.SecureBootText(d), st == null ? "No status line" : st.Error ?? "");
-                    if (SmartFleet.IsOverdue(d, now) || SmartFleet.HasHealth(d) || SmartFleet.HasError(d)) i.ForeColor = Theme.ErrFg;
-                    else if (SmartFleet.IsStale(d, now.ToUniversalTime()) || SmartFleet.HasConflicts(d)) i.ForeColor = Theme.WarnFg;
-                    lvSmart.Items.Add(i);
-                }
-            }
-            lvSmart.EndUpdate();
-            lblSmartCount.Text = smartDevices == null ? "" : (smartShown.Count == smartDevices.Count ? FleetView.N(smartShown.Count) + " devices" : FleetView.N(smartShown.Count) + " of " + FleetView.N(smartDevices.Count) + " devices");
+            smartList.Show(smartDevices);
             SyncSmart();
-        }
-
-        void ExportSmart()
-        {
-            if (smartShown.Count == 0) return;
-            string path = AdminUi.SaveCsvPath(FindForm(), "fleet-smart-updates.csv");
-            if (path == null) return;
-            WriteCsv(path, SmartFleet.Csv(smartShown, AdminUi.ListSeparator().ToString(), SmartNow), FleetView.N(smartShown.Count) + " devices");
+            if (tabs.Selected == 4) FillHolds();
         }
 
         // --select smart: the demo status of 120 devices, the restart overdue filter off, sorted by name.

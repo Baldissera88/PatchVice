@@ -185,7 +185,7 @@ namespace PatchVice
         public override bool FocusSearch()
         {
             if (tabs.Selected == 1) { txtApprovalSearch.Focus(); return true; }
-            if (tabs.Selected == 2) { txtSmartSearch.Focus(); return true; }
+            if (tabs.Selected == 2) { smartList.Search.Focus(); return true; }
             txtSearch.Focus();
             return true;
         }
@@ -233,7 +233,7 @@ namespace PatchVice
                     inventory = null;
                     smartScripts = null;
                     smartScript = null;
-                    smartDevices = null;
+                    if (!UseCentral) smartDevices = null; // 1.5 (I)
                     FillSmartAll();
                     LoadCache();
                 }
@@ -247,7 +247,8 @@ namespace PatchVice
         void SyncAll()
         {
             if (signCard == null) return;
-            signCard.Visible = !signedIn;
+            // 1.5 (I): the reports of the central store need no Intune sign-in.
+            signCard.Visible = !signedIn && !(UseCentral && (tabs.Selected == 2 || tabs.Selected == 4));
             bool has = fleet != null;
             btnRead.Text = has ? "Read again" : "Read the fleet";
             btnRead.AutoWidth();

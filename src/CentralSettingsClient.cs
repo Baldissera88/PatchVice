@@ -206,6 +206,7 @@ namespace PatchVice
                 m = m.Replace(source, Display(source));
                 m = Regex.Replace(m, "\\?\\S*", "");
             }
+            m = ReportScrub.Addresses(m);   // 1.5 (I): any other address an error repeats
             if (m.Length > 160) m = m.Substring(0, 160);
             return m.Length == 0 ? "It could not be read." : m.TrimEnd('.') + ".";
         }

@@ -59,11 +59,9 @@ namespace PatchVice
     // Which addresses are a storage account.
     public static class AzureAccountRules
     {
-        // The blob hosts of the Azure clouds: public, US Government and China. Kept in this one place.
-        public static readonly string[] BlobSuffixes =
-        {
-            NetSafety.BlobSuffix, ".blob.core.usgovcloudapi.net", ".blob.core.chinacloudapi.cn"
-        };
+        // 1.5 (I): the public cloud only, because the sign-in only reaches its login host. Other clouds are refused,
+        // so that nothing half works. Kept in this one place.
+        public static readonly string[] BlobSuffixes = { NetSafety.BlobSuffix };
 
         static readonly Regex RxAccount = new Regex(@"^[a-z0-9]{3,24}\z", RegexOptions.CultureInvariant);
 

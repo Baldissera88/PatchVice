@@ -50,6 +50,9 @@ namespace PatchVice
                 "What PatchVice installed on this PC, when, and how it ended.", "log installs results reports export"),
             new PageInfo(PageIds.Fleet, "Fleet", PageGroups.Admin, "FleetPage", Glyph.Cloud, "Alt+6", PolicyNames.DisableGraphSignIn,
                 "Intune devices by vendor and model, with their BIOS version against the newest one.", "intune graph devices tenant approvals"),
+            // 1.5 (I)
+            new PageInfo(PageIds.Central, "Central", PageGroups.Admin, "CentralPage", Glyph.Server, null, null,
+                "All PCs in one place: their reports, approvals, holds and settings, with roles that the store enforces.", "central store azure share reports approve approval hold settings groups roles entra setup"),
             // 1.5 (C)
             new PageInfo(PageIds.Remote, "Remote PC", PageGroups.Admin, "RemotePage", Glyph.Computer, null, null,
                 "Another PC on your network: what waits there and why, its history and log, and Check now.", "remote computer connect unc admin share status check now"),

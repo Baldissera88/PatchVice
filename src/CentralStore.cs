@@ -111,7 +111,7 @@ namespace PatchVice
         // The largest file of a part that is read or written, in bytes.
         public static int MaxBytes(CentralPart part)
         {
-            return part == CentralPart.Config ? 64 * 1024 : 256 * 1024;
+            return part == CentralPart.Config ? CentralSettings.MaxBytes : 256 * 1024;   // 1.5 (I)
         }
 
         public static void CheckSize(CentralPart part, long bytes)
@@ -159,7 +159,7 @@ namespace PatchVice
     // Where the store is, as the policy or the setting says.
     public static class CentralLocation
     {
-        public const string WhatIsAllowed = "Enter a folder such as \\\\server\\PatchViceCentral, or the address of a storage account such as https://contosopatchvice.blob.core.windows.net.";
+        public const string WhatIsAllowed = "Enter a folder such as \\\\server\\PatchViceCentral, or the address of a storage account such as https://contosopatchvice.blob.core.windows.net. Only the public Azure cloud (blob.core.windows.net) is supported for now.";
 
         public static CentralLocationKind KindOf(string location)
         {

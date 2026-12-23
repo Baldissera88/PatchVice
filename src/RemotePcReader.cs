@@ -119,7 +119,7 @@ namespace PatchVice
                     pc.HeldNames.Add(Clean(h, MaxText));
                 }
             });
-            Part(pc, "The history could not be read.", delegate
+            Part(pc, HistoryNote, delegate
             {
                 bool cut = false;
                 byte[] b = Timed(delegate { return files.ReadTail(data + "History.jsonl", MaxHistory, out cut); }, cancel);
@@ -134,10 +134,35 @@ namespace PatchVice
                 pc.LogLines = ParseLog(Text(b), cut, LogLineCount);
             });
             Part(pc, "The daily reports could not be read.", delegate { ReadReports(pc, smart + "Reports", cancel); });
+            UseReportHistory(pc);   // 1.5 (I)
 
             if (statusBad) RemotePcText.Set(pc, RemotePcProblem.StatusUnreadable);
             else if (pc.Status == null || !pc.Status.Enabled || pc.Status.Mode == SmartMode.Off) RemotePcText.Set(pc, RemotePcProblem.SmartOff);
             else if (pc.ReadAt - pc.Status.WrittenAt > TimeSpan.FromDays(RemotePcText.StaleDays)) RemotePcText.Set(pc, RemotePcProblem.StatusTooOld);
+        }
+
+        public const string HistoryNote = "The history could not be read.";
+        public const string FromReportNote = "The recent installs and failures come from its latest daily report.";
+
+        // 1.5 (I): when History.jsonl could not be read, the last 14 days of the newest daily report stand in for it.
+        public static void UseReportHistory(RemotePc pc)
+        {
+            if (pc.History.Count > 0 || pc.NewestReport == null || !pc.Notes.Contains(HistoryNote)) return;
+            string error;
+            FleetReport r = FleetReport.Parse(pc.NewestReport, out error);
+            if (r == null || r.Recent.Count == 0) return;
+            foreach (FleetReportRecent e in r.Recent)
+            {
+                HistoryEntry h = new HistoryEntry();
+                h.Time = e.When.ToLocalTime();
+                h.Title = Clean(string.IsNullOrEmpty(e.Title) ? e.Key : e.Title, MaxText);
+                h.Kind = "";
+                h.ToVersion = Clean(e.Version, MaxText);
+                h.Result = e.Result == FleetReportRecent.Installed ? "Success" : e.Result == FleetReportRecent.RolledBack ? RollbackService.ResultName : "Failed";
+                pc.History.Add(h);
+            }
+            pc.History.Sort(delegate (HistoryEntry a, HistoryEntry b) { return b.Time.CompareTo(a.Time); });
+            pc.Notes.Add(FromReportNote);
         }
 
         void ReadReports(RemotePc pc, string folder, CancellationToken cancel)

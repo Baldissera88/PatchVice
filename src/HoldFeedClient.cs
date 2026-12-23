@@ -20,6 +20,7 @@ namespace PatchVice
 
     // Reads the hold feed of the policy HoldFeed (an https address, or a UNC or local path of the file or its folder) once per run.
     // A failure never stops a run: the last good copy (holdfeed.json in the Smart folder, admin only) is used for HoldFeedMaxAgeDays.
+    // 1.5 (I): the copy keeps only a hash of the address, so a SAS in it is not written to a second place.
     public sealed class HoldFeedClient
     {
         public const string CacheName = "holdfeed.json";
@@ -93,7 +94,8 @@ namespace PatchVice
 
         static string Plain(Exception ex)
         {
-            string m = ex == null ? "" : ex.Message;
+            // 1.5 (I): an error text of the downloader may repeat the address; its query (a SAS) is never shown.
+            string m = ex == null ? "" : ReportScrub.Addresses(ex.Message);
             if (m.Length > 160) m = m.Substring(0, 160);
             return m.Length == 0 ? "It could not be read." : m.TrimEnd('.') + ".";
         }
@@ -144,12 +146,25 @@ namespace PatchVice
             catch (Exception) { error = "The file is not text."; return null; }
         }
 
+        // 1.5 (I)
+        static string Hash(string source)
+        {
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(source)));
+        }
+
+        // A SHA-256 in base64: 44 characters ending in "=". No path or address looks like that.
+        static bool IsHash(string s)
+        {
+            return s.Length == 44 && s[43] == '=' && s.IndexOf(':') < 0 && s.IndexOf('\\') < 0 && s.IndexOf('.') < 0;
+        }
+
         void SaveCache(string source, DateTime now, string text)
         {
             try
             {
                 JsonWriter w = new JsonWriter();
-                w.Begin(null).Num("schema", 1).Str("fetched", now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Str("source", source).Str("feed", text).End();
+                w.Begin(null).Num("schema", 1).Str("fetched", now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)).Str("source", Hash(source)).Str("feed", text).End(); // 1.5 (I)
                 SafeIo.WriteAtomic(cachePath, w.ToString() + "\n", new UTF8Encoding(false));
             }
             catch (Exception ex) { Say("The hold feed copy could not be saved: " + Plain(ex)); }
@@ -166,7 +181,18 @@ namespace PatchVice
                 bool complete;
                 Dictionary<string, object> d = Json.Parse(raw, out complete) as Dictionary<string, object>;
                 if (d == null || !complete) return null;
-                if (!string.Equals(Json.Get(d, "source") as string, source, StringComparison.Ordinal)) return null;
+                // 1.5 (I): a copy of 1.4 holds the address in clear. It is rewritten with the hash at once, whatever becomes of it.
+                string stored = Json.Get(d, "source") as string;
+                if (stored == null) return null;
+                if (!IsHash(stored))
+                {
+                    stored = Hash(stored);
+                    JsonWriter w = new JsonWriter();
+                    w.Begin(null).Num("schema", 1).Str("fetched", Json.Get(d, "fetched") as string ?? "").Str("source", stored).Str("feed", Json.Get(d, "feed") as string ?? "").End();
+                    try { SafeIo.WriteAtomic(cachePath, w.ToString() + "\n", new UTF8Encoding(false)); }
+                    catch (Exception ex) { Say("The hold feed copy could not be saved: " + Plain(ex)); }
+                }
+                if (!string.Equals(stored, Hash(source), StringComparison.Ordinal)) return null;
                 DateTime f;
                 string fs = Json.Get(d, "fetched") as string;
                 if (fs == null || !DateTime.TryParseExact(fs, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out f)) return null;
