@@ -36,6 +36,8 @@ namespace PatchVice
         public bool BlockVendorRestarts;
         // Makes the watch for one install; the Installer gives it what to do when a restart was stopped. Null: no watch.
         public Func<Action<string>, RestartWatch> Watch;
+        // 1.6 (R): the CVE numbers the advisories of an update name, kept in the history of its install. Null: none are kept.
+        public Func<CatalogUpdate, List<string>> Cves;
         // Asked right before a package whose script (.cmd or .bat) may restart the PC runs (BlockVendorRestarts on): true only in the
         // restart window with nobody signed in, or when the only signed-in user chose "Restart now". Null: such a script is refused.
         public Func<bool> ScriptRestartOk;
@@ -236,6 +238,12 @@ namespace PatchVice
                 // 1.3 rollback (marked edit): the earlier driver goes into a finished install's entry.
                 RollbackRecord rec;
                 if (o.Success && r.Records.TryGetValue(f, out rec)) e.Rollback = rec;
+                // 1.6 (R): the advisories are only known now, so their numbers are kept with a finished install.
+                if (o.Success && r.O.Cves != null)
+                {
+                    try { e.Cves = r.O.Cves(f.Update); }
+                    catch (Exception) { e.Cves = null; }
+                }
                 history.Append(e);
             }
             Report(r, f, "Done", 100, message);

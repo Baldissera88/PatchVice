@@ -61,7 +61,7 @@ namespace PatchVice
     // Every decision of the Approvals tab, without a window.
     public static class CentralApprovals
     {
-        static bool Same(string a, string b)
+        internal static bool Same(string a, string b) // 1.6 (R): shared with the rollout view
         {
             return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         }
@@ -197,10 +197,7 @@ namespace PatchVice
                     foreach (Tally t in table.Values) if (Covers(a, t.Row.Key, t.Row.Version)) mentioned = true;
                     if (!mentioned) Get(table, a.Key, a.Version);
                 }
-            Dictionary<string, HoldFeedEntry> held = new Dictionary<string, HoldFeedEntry>(StringComparer.OrdinalIgnoreCase);
-            if (holds != null)
-                foreach (HoldFeedEntry h in holds.Active(nowUtc))
-                    if (h.Key != null) held[h.Key] = h;
+            Dictionary<string, HoldFeedEntry> held = ActiveHolds(holds, nowUtc); // 1.6 (R)
             List<ApprovalRow> result = new List<ApprovalRow>();
             foreach (Tally t in table.Values)
             {
@@ -213,9 +210,8 @@ namespace PatchVice
                 row.ForApproval = t.ForApproval.Count;
                 row.OtherFailures = t.OtherFailures.Count;
                 if (row.Title == null) row.Title = row.Key;
-                HoldFeedEntry hold;
-                // The keys of the hold feed are cleaned (lower case, no odd characters), so both forms are tried.
-                if (held.TryGetValue(row.Key, out hold) || held.TryGetValue(FleetHoldKeys.Clean(row.Key) ?? row.Key, out hold))
+                HoldFeedEntry hold = HoldOf(held, row.Key); // 1.6 (R)
+                if (hold != null)
                 {
                     row.IsHeld = true;
                     row.HoldReason = hold.Reason;
@@ -227,6 +223,24 @@ namespace PatchVice
             }
             result.Sort(Compare);
             return result;
+        }
+
+        // 1.6 (R): the holds in force, by key.
+        internal static Dictionary<string, HoldFeedEntry> ActiveHolds(HoldFeed holds, DateTime nowUtc)
+        {
+            Dictionary<string, HoldFeedEntry> held = new Dictionary<string, HoldFeedEntry>(StringComparer.OrdinalIgnoreCase);
+            if (holds != null)
+                foreach (HoldFeedEntry h in holds.Active(nowUtc))
+                    if (h.Key != null) held[h.Key] = h;
+            return held;
+        }
+
+        // The hold of an update, or null. The keys of the hold feed are cleaned (lower case, no odd characters), so both forms
+        // are tried.
+        internal static HoldFeedEntry HoldOf(Dictionary<string, HoldFeedEntry> held, string key)
+        {
+            HoldFeedEntry hold;
+            return held.TryGetValue(key, out hold) || held.TryGetValue(FleetHoldKeys.Clean(key) ?? key, out hold) ? hold : null;
         }
 
         static void Add(Dictionary<string, List<Tally>> byKey, Tally t)

@@ -24,6 +24,9 @@ namespace PatchVice
         // 1.3: a stable id for /rollback, and the driver that was there before (for drivers only; null otherwise).
         public string EntryId;
         public RollbackRecord Rollback;
+        // 1.6 (R): the release date of the update and the CVE numbers its advisories named; null when not known.
+        public DateTime? Released;
+        public List<string> Cves;
     }
 
     // What PatchVice installed, one JSON line per update in %ProgramData%\PatchVice\History.jsonl. Append only.
@@ -59,6 +62,9 @@ namespace PatchVice
             // 1.3: the id and the earlier driver (flat keys, so older versions of PatchVice read the line and ignore them).
             if (!string.IsNullOrEmpty(e.EntryId)) sb.Append(",\"entryId\":").Append(HistoryJson.Quote(e.EntryId));
             if (e.Rollback != null) HistoryJson.AppendRollback(sb, e.Rollback);
+            // 1.6 (R): flat keys, so older versions of PatchVice ignore them.
+            if (e.Released.HasValue) sb.Append(",\"released\":").Append(HistoryJson.Quote(e.Released.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+            if (e.Cves != null && e.Cves.Count > 0) sb.Append(",\"cves\":").Append(HistoryJson.Quote(string.Join(",", e.Cves.ToArray())));
             sb.Append("}");
             return sb.ToString();
         }
@@ -87,6 +93,11 @@ namespace PatchVice
             // Old lines have neither; a bad id or an incomplete record is dropped, not guessed.
             e.EntryId = HistoryJson.ReadEntryId(Text(d, "entryId"));
             e.Rollback = HistoryJson.ReadRollback(d);
+            // 1.6 (R)
+            DateTime released;
+            if (DateTime.TryParseExact(Text(d, "released") ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out released)) e.Released = released;
+            string cves = Text(d, "cves");
+            if (cves != null) e.Cves = FleetReport.CveIds(cves.Split(','));
             return e;
         }
 
@@ -110,6 +121,7 @@ namespace PatchVice
                 e.Title = u.Title;
                 e.Kind = Vendors.KindName(u.Kind);
                 e.ToVersion = u.Version;
+                e.Released = u.ReleaseDate; // 1.6 (R)
             }
             e.FromVersion = o.Finding == null ? null : o.Finding.InstalledVersion;
             e.Result = o.Result.ToString();

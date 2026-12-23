@@ -364,7 +364,7 @@ namespace PatchVice.Tests
                     T.Check(p.Script().Length > 100, "Azure script");
                     p.SetupKind = 1;
                     T.Check(p.Script().Length > 100, "share script");
-                    T.Equal(6, p.Commands().Count, "commands");
+                    T.Equal(7, p.Commands().Count, "commands"); // 1.6 (R): rollout
                 }
             }
             finally { DemoMode.Force = was; }

@@ -144,7 +144,7 @@ namespace PatchVice
         public const string HistoryNote = "The history could not be read.";
         public const string FromReportNote = "The recent installs and failures come from its latest daily report.";
 
-        // 1.5 (I): when History.jsonl could not be read, the last 14 days of the newest daily report stand in for it.
+        // 1.5 (I): when History.jsonl could not be read, the recent installs of the newest daily report stand in for it.
         public static void UseReportHistory(RemotePc pc)
         {
             if (pc.History.Count > 0 || pc.NewestReport == null || !pc.Notes.Contains(HistoryNote)) return;
