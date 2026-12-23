@@ -23,12 +23,13 @@ namespace PatchVice
         public const string Smart = "smart";
         public const string History = "history";
         public const string Fleet = "fleet";
+        public const string Remote = "remote";                   // 1.5 (C): another PC over the network
         public const string Packages = "packages";
         public const string Settings = "settings";
 
         public static readonly string[] All =
         {
-            Home, Updates, Smart, Compare, Drivers, BiosSettings, Software, History, Fleet, Packages, Settings
+            Home, Updates, Smart, Compare, Drivers, BiosSettings, Software, History, Fleet, Remote, Packages, Settings   // 1.5 (C): Remote
         };
     }
 
