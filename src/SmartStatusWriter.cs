@@ -65,6 +65,8 @@ namespace PatchVice
             d["BiosDiffering"] = bios.HasValue ? bios.Value : -1;
             d["SecureBootCert"] = SecureBootStatus.Code(s) ?? ""; // 1.4 (A): the code for sbc=, empty when not known
             FleetHoldStatus.Fill(d, st, now);
+            int? apw = ApprovalMerge.StatusCount(s); // 1.5 (A): apw=, -1 when approval is not required
+            d["AwaitingApproval"] = apw.HasValue ? apw.Value : -1;
             d["ForceHeld"] = Cut(s.ForceHeldBecause ?? "", 300);
             d["BlockedVendorRestarts"] = s.BlockedVendorRestarts;
             d["LastError"] = Cut(s.LastError ?? "", 500);

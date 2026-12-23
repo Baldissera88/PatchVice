@@ -29,6 +29,8 @@ namespace PatchVice
         // 1.4 (B, fleet hold): the updates that failed (hf=) and that were installed (hi=) in the last 14 days, vendor:id, newest first,
         // at most 8 each. Null: not in the line (an older agent).
         public List<string> FailedKeys, InstalledKeys;
+        // 1.5 (A): updates that wait for approval (apw=). Null: approval is not required, or an older agent.
+        public int? AwaitingApproval;
     }
 
     // The PV1 line of the status remediation: the mirror of the script (Line) and the strict reader (Parse).
@@ -68,6 +70,7 @@ namespace PatchVice
             if (s.Bios.HasValue) head += "|bios=" + Num(s.Bios);
             string sbc = SecureBootCertRules.CleanCode(s.Sbc); // 1.4 (A)
             if (sbc != null) head += "|sbc=" + sbc;
+            if (s.AwaitingApproval.HasValue) head += "|apw=" + Num(s.AwaitingApproval); // 1.5 (A)
             // 1.4 (B, fleet hold): hf= and hi=, whole entries that fit; 60 characters stay free for the other fields and the summary.
             if (s.FailedKeys != null || s.InstalledKeys != null)
             {
@@ -168,6 +171,7 @@ namespace PatchVice
                     case "cves": s.Cves = Int(v); break;
                     case "bios": s.Bios = Int(v); break;
                     case "sbc": s.Sbc = SecureBootCertRules.CleanCode(v); break; // 1.4 (A)
+                    case "apw": s.AwaitingApproval = Int(v); break; // 1.5 (A)
                     case "hf": s.FailedKeys = FleetHoldKeys.ParseList(v); break;
                     case "hi": s.InstalledKeys = FleetHoldKeys.ParseList(v); break;
                     case "sum": s.Summary = Clean(v, SmartRollout.MaxLine); break;

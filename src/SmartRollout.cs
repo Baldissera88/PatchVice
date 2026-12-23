@@ -126,6 +126,7 @@ exit $code
 # |cves=<open high advisories> and |bios=<BIOS settings that differ from the policy> (1.3) follow |conflicts= and are left out when not known.
 # |hf=<failed updates> and |hi=<installed updates> (1.4, vendor:id keys of the last 14 days) follow the other fields and are left out when not known.
 # |sbc=upd, prog, bios, none, task, off, legacy, err or unk (1.4, the 2023 Secure Boot certificates) follows |bios= and is left out when not known.
+# |apw=<updates that wait for approval> (1.5, approve first) follows |sbc= and is left out when approval is not required.
 # |mode=Off, ReportOnly or On follows |on= (1.2 and later; ReportOnly installs nothing and never restarts the PC).
 # sched is the restart schedule: Daily, Weekly or Monthly (the Schedule value, else the policy RestartSchedule, else Weekly).
 # Exit 0: no restart pending and no health problem. Exit 1: a restart is pending or a device has a problem.
@@ -245,6 +246,9 @@ if ($null -ne $bios) { $head += '|bios=' + $bios }
 # 1.4 (A): the state of the 2023 Secure Boot certificates, as the agent saw it (one of nine codes).
 $sbc = Get-Text $key 'SecureBootCert' 8
 if ($sbc -in @('upd', 'prog', 'bios', 'none', 'task', 'off', 'legacy', 'err', 'unk')) { $head += '|sbc=' + $sbc }
+# 1.5 (A): updates that wait for approval.
+$apw = Get-Known $key 'AwaitingApproval'
+if ($null -ne $apw) { $head += '|apw=' + $apw }
 # 1.4 (B, fleet hold): the updates that failed (hf) and that were installed (hi) in the last 14 days, as vendor:id, newest first.
 # Whole entries only, at most 8 each, and they leave room (60 characters) for the other fields and the summary.
 function Get-KeyList($Key, [string]$Name, [int]$Room) {

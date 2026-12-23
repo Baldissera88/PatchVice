@@ -229,6 +229,8 @@ namespace PatchVice
             };
             // 1.4 (B, fleet hold): the hold feed of the policy HoldFeed; this PC reports what it installed and what failed (hf=, hi=).
             d.HoldFeed = delegate { return HoldFeedClient.ForThisPc(log).Read(Policy.HoldFeed, Policy.HoldFeedMaxAgeDays); };
+            // 1.5 (A): the approval list of the policy ApprovalFeed.
+            d.ApprovalFeed = delegate { return ApprovalFeedClient.ForThisPc(log).Read(Policy.ApprovalFeed, Policy.ApprovalFeedMaxAgeDays); };
             FleetHoldStatus.History = delegate { return Wiring.NewHistory().Read(1000); };
             d.Log = log;
             return d;

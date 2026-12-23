@@ -118,7 +118,9 @@ namespace PatchVice
         Metered,
         RestartAlreadyPending,
         NotSure,
-        Failed
+        Failed,
+        // 1.5 (A): approve first. New values go at the end.
+        NeedsApproval
     }
 
     public enum SmartAction { InstallNow, Wait }

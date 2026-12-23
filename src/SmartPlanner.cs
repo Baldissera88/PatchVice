@@ -91,6 +91,18 @@ namespace PatchVice
                 p.Text = why;
                 return p;
             }
+            // 1.5 (A) approve first, after the holds. It only makes an update wait. Kinds and optional updates that Smart updates never
+            // installs keep their own reason below, so nobody is asked to approve them.
+            if (s.Kinds.Contains(u.Kind) && (u.Kind != UpdateKind.Bios || s.AllowBios) && (u.Severity != Severity.Optional || s.IncludeOptional))
+            {
+                string approval = ApprovalMerge.TextFor(s, u, key);
+                if (approval != null)
+                {
+                    p.Reason = WaitReason.NeedsApproval;
+                    p.Text = approval;
+                    return p;
+                }
+            }
             // 2. kinds
             if (u.Kind == UpdateKind.Bios && !s.AllowBios)
             {
@@ -418,7 +430,7 @@ namespace PatchVice
 
         static string Summary(SmartPlan plan, DateTime now)
         {
-            int install = 0, window = 0, ring = 0, held = 0, failed = 0, busy = 0;
+            int install = 0, window = 0, ring = 0, held = 0, failed = 0, busy = 0, approval = 0; // 1.5 (A)
             foreach (PlannedUpdate p in plan.Items)
             {
                 if (p.Action == SmartAction.InstallNow) { install++; continue; }
@@ -428,6 +440,7 @@ namespace PatchVice
                     case WaitReason.RingWait: ring++; break;
                     case WaitReason.RestartWindow: case WaitReason.RestartAlreadyPending: window++; break;
                     case WaitReason.Failed: failed++; break;
+                    case WaitReason.NeedsApproval: approval++; break; // 1.5 (A)
                     case WaitReason.Disruptive: case WaitReason.UserBusy: case WaitReason.Power: case WaitReason.Metered: busy++; break;
                 }
             }
@@ -441,6 +454,7 @@ namespace PatchVice
             if (busy > 0) parts.Add(busy.ToString() + SmartText.Plural(busy, " waits", " wait") + " for a better moment.");
             if (ring > 0) parts.Add(ring.ToString() + SmartText.Plural(ring, " waits", " wait") + " for its ring.");
             if (failed > 0) parts.Add(failed.ToString() + SmartText.Plural(failed, " failed and waits", " failed and wait") + " to retry.");
+            if (approval > 0) parts.Add(approval.ToString() + SmartText.Plural(approval, " waits", " wait") + " for approval."); // 1.5 (A)
             if (held > 0) parts.Add(held.ToString() + SmartText.Plural(held, " is held", " are held") + FleetHoldMerge.SummaryPart(plan) + ".");
             if (parts.Count == 0) return "Nothing to install.";
             return string.Join(" ", parts.ToArray());

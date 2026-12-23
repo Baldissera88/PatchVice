@@ -109,6 +109,9 @@ namespace PatchVice
         public Func<string, bool> BiosMayAskRestart;
         // 1.4 (B, fleet hold): the hold feed, read once per run (HoldFeedClient). Null: not used. The feed only adds holds.
         public Func<HoldFeedResult> HoldFeed;
+        // 1.5 (A): the approval list, read once per run when approve first applies to this PC (ApprovalFeedClient). Null while approval
+        // is required: nothing that needs approval installs.
+        public Func<ApprovalFeedResult> ApprovalFeed;
     }
 
     public static class SmartAgent
@@ -174,6 +177,8 @@ namespace PatchVice
 
             // 1.4 (B, fleet hold): holds from the hold feed, added to the holds of the policy for this run.
             HoldFeedResult feedResult = FleetHoldMerge.ApplyFeed(settings, d.HoldFeed, now, delegate (string t) { Log(d, t); });
+            // 1.5 (A): approve first (policies RequireApproval and ApprovalRings).
+            ApprovalMerge.ApplyFeed(settings, d.ApprovalFeed, Policy.RequireApproval, Policy.ApprovalRings, delegate (string t) { Log(d, t); });
             SmartSignals signals = d.Signals.Read();
             signals.Now = now;
             // Report only: scan, plan and write the status, but install nothing and never restart or start a countdown.
