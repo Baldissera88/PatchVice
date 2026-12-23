@@ -426,6 +426,7 @@ namespace PatchVice
             next.By = name.Length == 0 ? null : name.Length > CentralSettings.MaxByLength ? name.Substring(0, CentralSettings.MaxByLength).Trim() : name;
             string text = next.ToJson();
             CentralNames.CheckTag(Exists, ETag);   // 1.5 review
+            CentralActions.RefuseWhenReadOnly(); // 1.5 review
             store.Write(CentralPart.Config, CentralNames.Settings, text, Exists ? ETag : null);
             Base = CentralSettingsEdit.Clone(next);
             Work = next;

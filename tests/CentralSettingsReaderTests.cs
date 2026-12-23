@@ -110,7 +110,7 @@ namespace PatchVice.Tests
                         });
                     With(p, l, new CentralSettingsResult(), delegate
                     {
-                        T.Equal(before, Dump(SmartSettingsReader.Read()), "central reader: an unreadable feed changes nothing");
+                        T.Equal(before, Dump(SmartSettingsReader.Read()), "central reader: a result without a feed changes nothing");
                     });
                     combos++;
                 }
@@ -133,7 +133,7 @@ namespace PatchVice.Tests
                 T.Equal(Ring.Broad, s.Ring, "central reader: ring");
                 T.Equal(30, s.WaitDays[UpdateKind.Bios], "central reader: the ring's waits, not the own ones");
                 T.Equal(1, s.RestartEveryDays, "central reader: daily is daily");
-                T.Equal("theirs", string.Join(",", s.Holds.ToArray()), "central reader: holds");
+                T.Equal("mine,theirs", string.Join(",", s.Holds.ToArray()), "central reader: holds add up");
                 T.Equal(24, s.RestartDeadlineHours, "central reader: group value");
                 T.Check(s.IncludeOptional, "central reader: local gives the rest");
                 T.Equal(70, s.MinBatteryPercent, "central reader: local value without a central name");

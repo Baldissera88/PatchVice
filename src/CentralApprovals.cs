@@ -404,6 +404,7 @@ namespace PatchVice
             string error;
             if (ApprovalFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
             CentralNames.CheckTag(Exists, ETag);   // 1.5 review
+            CentralActions.RefuseWhenReadOnly(); // 1.5 review
             store.Write(CentralPart.Control, CentralNames.Approvals, text, Exists ? ETag : null);
             Changes.Clear();
             try { Load(store); }

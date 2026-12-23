@@ -15,7 +15,60 @@ namespace PatchVice
         public const int DefaultApprovalFeedMaxAgeDays = 14;
 
         // Updates of the rings in ApprovalRings install only when the approval list names them.
-        public static bool RequireApproval { get { return Clamp(SmartValue(RequireApprovalName), 0, 1, 0) == 1; } }
+        // 1.5 review: a value that is there and is not a plain "no" (0, "0", false, no, off) means required, so a typing mistake
+        // never switches approve first off.
+        public static bool RequireApproval { get { bool clean; return ApprovalRequired(SmartValue(RequireApprovalName), out clean); } }
+
+        // One sentence for the log when RequireApproval is set to something else than 0 or 1; null when it is clean or not set.
+        public static string RequireApprovalNote
+        {
+            get
+            {
+                bool clean;
+                bool on = ApprovalRequired(SmartValue(RequireApprovalName), out clean);
+                if (clean) return null;
+                return "The policy RequireApproval is not 0 or 1. It is read as " + (on ? "1: updates need approval." : "0: updates need no approval.");
+            }
+        }
+
+        public static bool ApprovalRequired(object v, out bool clean)
+        {
+            clean = true;
+            if (v == null) return false;
+            long n;
+            if (v is int) n = (int)v;
+            else if (v is uint) n = (uint)v;
+            else if (v is long) n = (long)v;
+            else
+            {
+                string s = v as string;
+                if (s == null) { clean = false; return true; }
+                s = s.Trim();
+                if (s == "0") return false;
+                if (s == "1") return true;
+                clean = false;
+                return !(string.Equals(s, "false", StringComparison.OrdinalIgnoreCase) || string.Equals(s, "no", StringComparison.OrdinalIgnoreCase) || string.Equals(s, "off", StringComparison.OrdinalIgnoreCase));
+            }
+            if (n == 0) return false;
+            if (n == 1) return true;
+            clean = false;
+            return true;
+        }
+
+        // 1.5 review: a number outside the range goes to the nearest limit; only a value that is no number gives the default.
+        static int Nearest(object v, int min, int max, int fallback)
+        {
+            long n;
+            if (v is int) n = (int)v;
+            else if (v is uint) n = (uint)v;
+            else if (v is long) n = (long)v;
+            else
+            {
+                string s = v as string;
+                if (s == null || !long.TryParse(s.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out n)) return fallback;
+            }
+            return n < min ? min : n > max ? max : (int)n;
+        }
 
         // Where the approval list is: an https address, or a UNC or local path of the file (or of a folder with PatchVice-approvals.json).
         public static string ApprovalFeed
@@ -30,7 +83,7 @@ namespace PatchVice
         }
 
         // How long the last good copy of the list is used when the list cannot be read.
-        public static int ApprovalFeedMaxAgeDays { get { return Clamp(SmartValue(ApprovalFeedMaxAgeDaysName), 1, 365, DefaultApprovalFeedMaxAgeDays); } }
+        public static int ApprovalFeedMaxAgeDays { get { return Nearest(SmartValue(ApprovalFeedMaxAgeDaysName), 1, 365, DefaultApprovalFeedMaxAgeDays); } }
 
         // The rings that need approval. A word that is not a ring is a typing mistake: Early and Broad are then kept as well, so a
         // mistake never lets a ring install without approval.

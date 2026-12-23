@@ -32,8 +32,14 @@ namespace PatchVice
 
         public static bool HasControl(string s)
         {
-            foreach (char c in s) if (c < ' ' || c == '\u007F' || (c >= '\u0080' && c <= '\u009F')) return true;
+            foreach (char c in s) if (c < ' ' || c == '\u007F' || (c >= '\u0080' && c <= '\u009F') || IsHiddenMark(c)) return true;
             return false;
+        }
+
+        // 1.5 review: line and paragraph separators and the marks that turn the reading direction; they change how a text is shown.
+        public static bool IsHiddenMark(char c)
+        {
+            return c == '\u2028' || c == '\u2029' || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069') || c == '\u200E' || c == '\u200F';
         }
 
         // A reason for the feed: one line, no control characters, at most 200 characters.

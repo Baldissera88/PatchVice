@@ -13,8 +13,11 @@ namespace PatchVice
 
         readonly string path;
         DateTime? last, complained;
+        int failedInARow;
         public Func<string, bool> Exists = File.Exists;
         public Action<string> Delete = File.Delete;
+        // 1.5 review: takes a read-only mark off the file, so it can be removed. Tests replace it.
+        public Action<string> Unprotect = delegate (string p) { File.SetAttributes(p, FileAttributes.Normal); };
 
         public SvcRunNow(string path)
         {
@@ -32,12 +35,27 @@ namespace PatchVice
         {
             try { if (!Exists(path)) return false; }
             catch (Exception) { return false; }
-            try { Delete(path); }
+            try
+            {
+                try { Delete(path); }
+                catch (UnauthorizedAccessException)
+                {
+                    // 1.5 review: a file marked read-only cannot be removed as it is.
+                    if (Unprotect != null) Unprotect(path);
+                    Delete(path);
+                }
+                failedInARow = 0;
+            }
             catch (Exception ex)
             {
                 // A file that stays would ask again every 2 seconds: nothing starts, and the log says it once in a while.
-                if (!Within(complained, now)) log("A request to check now could not be removed, so it is not followed: " + ex.Message);
-                complained = now;
+                // 1.5 review: not at the first try, which only means that the other PC is still writing the file.
+                failedInARow++;
+                if (failedInARow >= 2 && !Within(complained, now))
+                {
+                    log("A request to check now could not be removed, so it is not followed: " + ex.Message);
+                    complained = now;
+                }
                 return false;
             }
             if (!smartEnabled) { log("Asked to check now from another PC, but Smart updates are off."); return false; }

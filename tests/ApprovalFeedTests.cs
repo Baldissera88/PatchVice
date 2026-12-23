@@ -162,9 +162,13 @@ namespace PatchVice.Tests
                 T.Equal("\\\\srv\\pv\\control", Policy.ApprovalFeed, "trimmed");
                 T.Equal(365, Policy.ApprovalFeedMaxAgeDays, "365");
                 v["ApprovalFeedMaxAgeDays"] = 366;
-                T.Equal(14, Policy.ApprovalFeedMaxAgeDays, "out of range");
+                T.Equal(365, Policy.ApprovalFeedMaxAgeDays, "1.5 review: out of range goes to the nearest limit");
+                v["ApprovalFeedMaxAgeDays"] = 0;
+                T.Equal(1, Policy.ApprovalFeedMaxAgeDays, "1.5 review: 0 is 1");
+                v["ApprovalFeedMaxAgeDays"] = "soon";
+                T.Equal(14, Policy.ApprovalFeedMaxAgeDays, "no number: the default");
                 v["RequireApproval"] = 2;
-                T.Check(!Policy.RequireApproval, "only 0 and 1");
+                T.Check(Policy.RequireApproval, "1.5 review: a value that is not a plain no keeps approve first on");
                 v["ApprovalRings"] = "broad";
                 T.Equal("Broad", Rings(), "one ring");
                 v["ApprovalRings"] = "Pilot; Early ;Broad";

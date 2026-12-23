@@ -12,6 +12,36 @@ namespace PatchVice
         public bool RemoveReports;
 
         // assumed: only reading is known to work (no role could be looked up), so changes are offered and may be refused.
+        public const string ReadOnlySentence = "This PC is read only by policy, so nothing is changed in the central store from here.";
+
+        // 1.5 review: the policy ReadOnly. Tests replace it.
+        public static Func<bool> ReadOnlyPolicy = delegate { return Policy.ReadOnly; };
+
+        public static bool ReadOnlyNow()
+        {
+            try { return ReadOnlyPolicy != null && ReadOnlyPolicy(); }
+            catch (Exception) { return true; }
+        }
+
+        // 1.5 review: called right before every write to the store, whatever the page offered.
+        public static void RefuseWhenReadOnly()
+        {
+            if (ReadOnlyNow()) throw new CentralDeniedException(ReadOnlySentence);
+        }
+
+        // 1.5 review: under the policy ReadOnly no action that writes is offered, whatever the role.
+        public static CentralActions For(CentralRole role, bool assumed, bool readOnly)
+        {
+            return readOnly ? new CentralActions() : For(role, assumed);
+        }
+
+        public static string Sentence(CentralRole role, bool assumed, bool readOnly)
+        {
+            if (!readOnly) return Sentence(role, assumed);
+            if (!assumed && role == CentralRole.None) return Sentence(role, assumed);
+            return ReadOnlySentence + " You can read everything your role lets you read.";
+        }
+
         public static CentralActions For(CentralRole role, bool assumed)
         {
             CentralActions a = new CentralActions();

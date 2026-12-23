@@ -146,6 +146,7 @@ namespace PatchVice
             string error;
             if (HoldFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
             CentralNames.CheckTag(Exists, ETag);   // 1.5 review
+            CentralActions.RefuseWhenReadOnly(); // 1.5 review
             store.Write(CentralPart.Control, CentralNames.Holds, text, Exists ? ETag : null);
             if (local != null)
                 foreach (KeyValuePair<string, FleetHoldOverride> c in Changes)

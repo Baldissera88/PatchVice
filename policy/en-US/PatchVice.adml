@@ -476,7 +476,7 @@ If you do not configure this policy, no report is sent. A copy of the last repor
 
 Settings by policy win. Central settings apply only when no policy in the category Smart updates is configured. As soon as one of those is set, also to Disabled, the whole central file is not used. When central settings apply, a value in the file wins over the setting made on the PC, and the PC keeps its own setting for everything the file does not name. The global policies Do not offer BIOS updates and Kinds of updates that are allowed still apply.
 
-Give an https address of the file (default port, a host name, no user name), a share path such as \\server\share\PatchVice-settings.json, or a folder that holds that file. The file must be at most 64 KB. A SAS in the address is a secret. Give it read rights only, because anyone who can sign in to the PC can read a policy value.
+Give an https address of the file (default port, a host name, no user name), a share path such as \\server\share\PatchVice-settings.json, or a folder that holds that file. The file must be at most 1 MB. A SAS in the address is a secret. Give it read rights only, because anyone who can sign in to the PC can read a policy value.
 
 If the file cannot be read or is not valid, the last good copy is used for the number of days of the policy Days to use the last good central settings. After that, the PC keeps its local settings.
 

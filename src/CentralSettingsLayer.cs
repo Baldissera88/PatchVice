@@ -53,6 +53,22 @@ namespace PatchVice
 
         public bool AnyCentral { get { return !fromPolicy && central.Count > 0; } }
 
+        // 1.5 review: the holds the central settings add on this PC (never null).
+        public string[] CentralHolds
+        {
+            get
+            {
+                object v;
+                string[] h = !fromPolicy && central.TryGetValue("Holds", out v) ? v as string[] : null;
+                return h ?? new string[0];
+            }
+        }
+
+        // 1.5 review: set when a SettingsFeed is there but neither the file nor a copy young enough: the PC only reports.
+        public const string ReportOnlyText = "The central settings could not be read and there is no copy young enough, so this PC only reports: nothing is installed and nothing restarts.";
+        public bool ReportOnlyForNow { get; private set; }
+        public string ReportOnlyBecause { get { return ReportOnlyForNow ? ReportOnlyText : null; } }
+
         // "Set centrally (group Office)".
         public string Words { get { return Group == null ? "Set centrally" : "Set centrally (group " + Group + ")"; } }
 
@@ -62,8 +78,13 @@ namespace PatchVice
             CentralSettingsResult f = Feed;
             if (f == null) return null;
             string from = "Central settings from " + f.FeedName;
+            // 1.5 review: without the file and without a copy the PC does not fall back to its local settings; it only reports.
             if (f.Settings == null || !f.FetchedUtc.HasValue)
-                return from + (f.Failed ? " could not be read, so the local settings of this PC are used." : " have not been read yet, so the local settings of this PC are used.");
+            {
+                if (!f.Missing) return from + (f.Failed ? " could not be read, so the local settings of this PC are used." : " have not been read yet, so the local settings of this PC are used.");
+                string why = f.Stale != null ? " could not be read and the copy on this PC is too old, " : f.Failed ? " could not be read and there is no copy on this PC, " : " have not been read yet, ";
+                return from + why + CentralSettingsClient.ReportOnlyWhy;
+            }
             DateTime read = f.FetchedUtc.Value.ToLocalTime();
             int days = (int)(now.Date - read.Date).TotalDays;
             string when = days <= 0 ? "today at " + SmartText.Clock(read) : days == 1 ? "yesterday" : days.ToString(CultureInfo.InvariantCulture) + " days ago";
@@ -77,6 +98,7 @@ namespace PatchVice
             o.fromPolicy = s.FromPolicy;
             o.Feed = feed;
             o.Group = group;
+            o.ReportOnlyForNow = !s.FromPolicy && feed != null && feed.Settings == null && feed.Missing;
             if (values != null)
                 foreach (KeyValuePair<string, object> kv in values) o.central[kv.Key] = kv.Value;
             table.Remove(s);
@@ -91,7 +113,10 @@ namespace PatchVice
             if (values != null)
             {
                 object v;
-                if (values.TryGetValue(policyName == "Hold" ? "Holds" : policyName, out v)) return v;
+                // 1.5 review: holds are not layered here. The local ones are read as before and the central ones are added
+                // to them (SmartSettingsReader.Read), so a central file never takes a local hold away.
+                if (policyName == "Hold") return local(policyName);
+                if (values.TryGetValue(policyName, out v)) return v;
                 if (policyName == "SmartUpdates" && values.ContainsKey("SmartMode")) return null;
                 if (policyName == "RestartEveryDays" && values.ContainsKey("RestartSchedule")) return null;
                 if (policyName.StartsWith("Wait", StringComparison.Ordinal) && values.ContainsKey("Ring")) return null;

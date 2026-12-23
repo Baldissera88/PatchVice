@@ -24,7 +24,7 @@ namespace PatchVice
         public const string UnregisterName = "Unregister-PatchViceSmartUpdates.ps1";
         public const string StatusName = "Report-PatchViceSmartStatus.ps1";
         // The version of the status script text; raised when the text or the fields it writes change (1.4: hf, hi, sbc). Upload the new script to Intune when it is higher than the one there.
-        public const string StatusVersion = "1.4";
+        public const string StatusVersion = "1.5"; // 1.5 review: the script writes apw=
         public const string RemediationDisplayName = "PatchVice Smart updates status";
         public const string RegKey = @"SOFTWARE\PatchVice\Smart";
         public const string PolicyKey = @"SOFTWARE\Policies\PatchVice\Smart";

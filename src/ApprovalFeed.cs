@@ -92,6 +92,8 @@ namespace PatchVice
             object root = Json.Parse(t, 0, true, out end, out complete);
             Dictionary<string, object> d = root as Dictionary<string, object>;
             if (d == null || !complete || t.Substring(end).Trim().Length > 0) { error = "The approval list is not valid JSON."; return null; }
+            // 1.5 review: the JSON reader keeps the last of two equal names, so a second one could hide what a person reads in the first.
+            if (CentralSettings.HasSameNameTwice(t)) { error = "The approval list has the same name twice."; return null; }
             long? schema = Json.Get(d, "schema") is string ? null : Json.Long(Json.Get(d, "schema"));
             if (!schema.HasValue || schema.Value != Schema) { error = "The approval list has an unknown schema (only schema 1 is read)."; return null; }
             if (!Known(d, RootNames)) { error = "The approval list has a field that is not known."; return null; }

@@ -66,7 +66,7 @@ namespace PatchVice.Tests
                 string copy = System.IO.File.ReadAllText(r.Cache);
                 T.Check(!copy.Contains("TOPSECRET") && !copy.Contains("feeds.contoso"), "central client: no address in the copy");
                 T.Check(copy.Contains("PC-0123") && !copy.Contains("PC-0456"), "central client: only this PC in the copy");
-                T.Equal(1, r.Protected.Count, "central client: copy made readable");
+                T.Equal(0, r.Protected.Count, "central client: the first copy is not opened to users");
                 T.Check(!System.IO.File.Exists(Path.Combine(r.Dir, "Smart", "settings.download.tmp")), "central client: download removed");
 
                 int calls = r.Http.Calls;
@@ -74,7 +74,7 @@ namespace PatchVice.Tests
                 T.Equal(calls, r.Http.Calls, "central client: Cached never asks the network");
                 T.Equal("cache", y.Source, "central client: from the copy");
                 T.Equal("Office", y.Settings.GroupOf("PC-0123", null), "central client: group kept");
-                T.Equal("none", r.Client().Cached(Url + "2", 30).Source, "central client: copy of another source is not used");
+                T.Equal("none", r.Client().Cached(Url.Replace("pv-config", "other"), 30).Source, "central client: copy of another source is not used");
                 r.Trust = false;
                 T.Equal("none", r.Client().Cached(Url, 30).Source, "central client: a copy of another owner is not used");
             }
@@ -96,7 +96,7 @@ namespace PatchVice.Tests
                 r.Now = r.Now.AddDays(21);
                 x = r.Client().Read(Url, 30);
                 T.Check(x.Source == "none" && x.Settings == null && x.Failed, "central client: too old");
-                T.Check(x.Note.Contains("local settings"), "central client: says local settings: " + x.Note);
+                T.Check(x.Note.Contains("only reports") && x.Missing && x.Stale != null, "central client: says that the PC only reports: " + x.Note);
                 T.Check(r.Client().Cached(Url, 30).Failed, "central client: still says it failed");
             }
         }
