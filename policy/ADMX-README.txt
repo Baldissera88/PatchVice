@@ -46,6 +46,10 @@ New in 1.5
   Central settings apply only when no policy under PatchVice > Smart updates is configured.
   An address with a SAS is a secret: give the SAS as few rights as the policy text says.
 
+New in 1.6
+  No new policies. The templates of 1.5 still fit. Only the help text of Hold feed of the fleet
+  (HoldFeed) now also describes the pause of all updates.
+
 Which policies are new?
   The section Policies of the version in CHANGELOG.md lists the policies that are new. When it
   lists any, import the new template. When it lists none, the template of the earlier version

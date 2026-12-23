@@ -148,8 +148,12 @@ The other pictures use the same command with these values. The screen must be la
 | `patchvice-central-settings.png` | dell | central | settings | 1300x1900 |
 | `patchvice-central-setup.png` | dell | central | setup | 1300x1380 |
 | `patchvice-remote.png` | lenovo | remote | | 1300x1500 |
+| `patchvice-central-rollout.png` | dell | central | rollout | 1420x1400 |
+| `patchvice-central-alerts.png` | dell | central | alerts | 1300x1265 |
+| `patchvice-central-paused.png` | dell | central | paused | 1420x1000 |
+| `patchvice-central-guide.png` | dell | central | guide | 1280x800, then cut to the guide |
 
-`--page` is `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings`. `--select` picks a state a page has more than one of: Updates has `details`, `all`, `install`, `done` and `cantcheck`; Smart updates has `policy` and `notice-restart`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.
+`--page` is `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings`. `--select` picks a state a page has more than one of: Central has `devices`, `rollout`, `approvals`, `holds`, `settings`, `alerts`, `setup`, `paused` and `guide` (`guide2` to `guide6` for the later steps); Updates has `details`, `all`, `install`, `done` and `cantcheck`; Smart updates has `policy` and `notice-restart`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.
 
 Look at every picture before you keep it, and make sure no real name, tenant, user or computer is in it. Remove pictures that no page links to, and check the rest with `release-check.sh`: a picture with a Linux path in its text must be taken again.
 

@@ -1,6 +1,6 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.5.1.
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.6.0.
 
 ## Try it with the demo
 
@@ -37,7 +37,7 @@ PatchVice.exe --demo dell --page updates --theme vice --size 1400x900 --shot upd
 | `--theme <name>` | `light`, `dark`, `vice`, `terminal`, `amber`, `synthwave` or `system` |
 | `--size WxH` | The size of the window, such as `1400x900` |
 | `--scale <percent>` | The display scale, such as `150`, to check that nothing is cut off |
-| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details`, `all` or `cantcheck`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers`, `scripts` or `smart-rollout`; Central `devices`, `approvals`, `holds`, `settings`, `setup` or `nostore`; Smart updates `policy` or `notice-restart`; Home `scanning` |
+| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details`, `all` or `cantcheck`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers`, `scripts` or `smart-rollout`; Central `devices`, `rollout`, `approvals`, `holds`, `settings`, `alerts`, `setup`, `paused`, `guide` (`guide2` to `guide6`) or `nostore`; Smart updates `policy` or `notice-restart`; Home `scanning` |
 | `--fold` | Start with the sidebar folded |
 
 On Linux with Mono, the demo and the pictures run under a virtual screen:
@@ -66,7 +66,7 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 
 ### 1. First start and the window
 
-- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.5.1`
+- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.6.0`
 - [ ] The sidebar, themes, Ctrl+K, Back and Forward work
 - [ ] **Settings > Privacy** says usage data is off until you turn it on
 
@@ -256,6 +256,25 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 - [ ] After a restart and after an update, **PatchVice on this PC** says **Starting** or **Updating**, and then the version
 - [ ] On a PC with a Smart updates policy, the bar names the settings, and **Copy the policy values** copies no key from an address
 - [ ] The lists fit their width when you open their page or tab
+
+### 14. PatchVice 1.6.0 on real systems
+
+Not yet checked: everything in part 12, and the points below. Use lab PCs, a test store and a test Teams channel.
+
+- [ ] A pause from the **Central** page: a PC with `HoldFeed` installs nothing at its next run, says why, and the bar counts it as confirmed. A PC without `HoldFeed` is counted as not reached.
+- [ ] A pause of one ring only: the other rings install as before.
+- [ ] A pause set during a run, before the first install: nothing installs. Set during an install: the run finishes and no restart starts.
+- [ ] A restart countdown that runs stops when the pause arrives. A person can still restart. After **Resume...** a deadline that passed has its full time again.
+- [ ] A pause with an end: it ends at that time, also with the PC offline.
+- [ ] An operator can pause and resume; a reader cannot. With `ReadOnly` nothing is saved.
+- [ ] Save holds from **Central**, from **Fleet** and with `/fleetholds` while paused: the pause stays.
+- [ ] `/central /pause` and `/central /resume`, and their exit codes.
+- [ ] Rollout against what you know from a few lab PCs: counts, what waits and why, states, the CSV.
+- [ ] A customer report: the figures, the note on how complete it is, printed on A4, and `/nopcs`.
+- [ ] Alerts: a test and a real message to a Teams Workflows webhook and to your mail relay, with and without TLS. Each thing is sent once.
+- [ ] `Register-PatchViceAlerts.ps1` with `-WhatIf`, then for real, for an Azure store and for a share with another account. The task sends without a window.
+- [ ] The guide: from no store to the first report, in Azure and on a share. Close it halfway and open it again.
+- [ ] A PC with PatchVice 1.5 beside PCs with 1.6: its report is read, and the pause says it does not know it.
 
 ### Reporting what you find
 

@@ -6,7 +6,7 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.6.0** (latest) | | | |
+| **1.6.0** (latest) | Pause all updates from the **Central** page, a **Rollout** view of how each update goes out, a report for a customer, alerts to Teams or e-mail, and a guide that sets up the central store. No new policy | |
 | 1.5.1 | Clearer pages: why an update cannot be ticked, which settings a policy sets, what each date in **What waits and why** means, **Starting** and **Updating** instead of a warning, how long an update of PatchVice took, and two Intune scripts for other update tools | |
 | 1.5.0 | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | |
 | 1.4.7 | **Starts at** takes a time you type (12:15), not only half hours from the list | |
@@ -41,7 +41,29 @@ All versions of PatchVice, newest first.
 |---|---|
 | Product code | `{FCC342AF-C9B4-47C1-8969-B4FA37B27381}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
-| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.6.0.zip`, `SHA256SUMS.txt` |
+
+Stop all updates at once, see how each update goes out, and be told when something is wrong. The guide is [docs/CENTRAL.md](docs/CENTRAL.md).
+
+**Not yet checked on real systems.** Version 1.6.0 was built and tested against stand-ins. Everything listed for 1.5.0 still waits for a round on real systems, and so do alerts to a real Teams channel and mail server, the script of the alert task, and the pause on real PCs. Do a test round on lab PCs and a test tenant before you use these parts in production. The checklist is in [docs/TESTING.md](docs/TESTING.md).
+
+**Update all administrator PCs to 1.6 before you use the pause.** An administrator with PatchVice 1.5 who saves the holds removes the pause.
+
+No policy is new in this version: the templates of 1.5.0 still fit, and the Intune template can stay as it is. Only the help text of **Hold feed of the fleet** (`HoldFeed`) now also describes the pause.
+
+### Added
+
+- **Pause all updates.** A button on the **Central** page (admins and operators) pauses all rings or some, with a reason and an optional end. A PC that is paused installs nothing with Smart updates and is not restarted by PatchVice. It reaches only PCs with the policy `HoldFeed` and PatchVice 1.6 or later, and the page says how many confirmed it. Manual installs are not blocked. Also `/central /pause` and `/central /resume`. See [Pause](docs/CENTRAL.md#pause-all-updates).
+- **Rollout.** A tab on **Central** with one row for each update: installed of the PCs that have or need it in each ring, failures, what waits and why, and a state such as Stuck or Done, with the PCs of the chosen update and a CSV export.
+- **Customer report.** **Customer report...** on the Rollout tab, or `/central /report`, writes one HTML file for a period: what was installed, what failed, the advisories of the installed updates, what waits and how complete the data is.
+- **Alerts.** A tab on **Central** sets up messages to a Teams channel or by e-mail: failed updates, new holds, a pause, silent PCs and approvals that wait. PatchVice has no server: a scheduled task on one administrator PC or server runs `/central /alerts`. PatchVice makes the script for the task and never runs it.
+- **A guide for the set-up.** **Set up a central store...** takes you through it in six steps, checks the store and looks for the first report.
+
+### Changed
+
+- The status report now covers installs and failures of the last 45 days (14 before), says when it left entries out, lists the advisory numbers (CVE) of installs by Smart updates, and says whether the PC has the policy `HoldFeed` and is paused.
+- Saving holds, on **Central** or in **Fleet**, and `/fleetholds` keep the pause of the file.
+- The set-up scripts that PatchVice writes from the command line are saved as UTF-8 with a byte order mark.
 
 ## PatchVice 1.5.1
 
