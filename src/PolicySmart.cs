@@ -29,6 +29,12 @@ namespace PatchVice
             catch (Exception) { return null; }
         }
 
+        // 1.5.1: true when the value in effect comes from the user's hive, so the page can name the right place. Tests replace it.
+        public static Func<string, bool> SmartIsUserPolicy = delegate(string name)
+        {
+            return ReadSmartFrom(Registry.LocalMachine, name) == null && ReadSmartFrom(Registry.CurrentUser, name) != null;
+        };
+
         // The raw value of a Smart policy, or null when it is not set.
         public static object SmartValue(string name)
         {

@@ -24,6 +24,22 @@ namespace PatchVice
             return s;
         }
 
+        // 1.5.1: made-up policy values for the picture of the read only settings. The address holds a made-up secret, which is never shown.
+        public static Dictionary<string, object> PolicyValues()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["SmartMode"] = "On";
+            d["Ring"] = "Early";
+            d["RestartSchedule"] = "Weekly";
+            d["RestartDay"] = "Wednesday";
+            d["RestartWindowStart"] = "17:00";
+            d["RestartDeadlineHours"] = 48;
+            d["AllowBios"] = 1;
+            d["IncludeOptional"] = 0;
+            d["StatusDrop"] = "https://contoso.example/reports?sv=1&sig=made-up";
+            return d;
+        }
+
         // The next day (today or later) that is the given weekday, at the time.
         public static DateTime NextWeekday(DateTime now, DayOfWeek day, int minutes)
         {
@@ -42,7 +58,9 @@ namespace PatchVice
             u.Title = title;
             u.Kind = kind;
             u.Version = "1.0";
-            u.ReleaseDate = now.Date.AddDays(-5);
+            // 1.5.1: each update has its own release date, as in a real catalog.
+            int n = int.Parse(id.Substring(2), System.Globalization.CultureInfo.InvariantCulture);
+            u.ReleaseDate = now.Date.AddDays(n == 1 ? -1 : -5 - n * 3);
             p.Finding = new UpdateFinding();
             p.Finding.Update = u;
             p.Finding.State = UpdateState.Available;
@@ -69,7 +87,7 @@ namespace PatchVice
             st.Notice = NoticeLevel.RestartNeeded;
             st.NoticeText = "2 updates are installed and finish with a restart. Please restart when it suits you.";
             string win = " on " + SmartText.Day(window, now);
-            st.Items.Add(Item("sp1", "Intel Graphics driver 31.0.101.5186", UpdateKind.Driver, WaitReason.RingWait, now.Date.AddDays(2), "Waits until " + SmartText.Day(now.Date.AddDays(2), now) + " (Early ring: 3 days after 11 Dec).", false, true, now));
+            st.Items.Add(Item("sp1", "Intel Graphics driver 31.0.101.5186", UpdateKind.Driver, WaitReason.RingWait, now.Date.AddDays(2), "Waits until " + SmartText.Day(now.Date.AddDays(2), now) + " (Early ring: 3 days after the release on " + now.Date.AddDays(-1).ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture) + ").", false, true, now));
             st.Items.Add(Item("sp2", "System BIOS 1.21.0", UpdateKind.Bios, WaitReason.RestartWindow, window, "Waits for the restart window" + win + " at " + SmartText.Clock(window) + ".", true, false, now));
             st.Items.Add(Item("sp3", "Thunderbolt dock firmware 1.0.32", UpdateKind.Dock, WaitReason.Disruptive, window, "Can interrupt your work, so it waits until the PC is locked, signed out or idle for 15 minutes, or until the restart window" + win + ".", false, true, now));
             st.Items.Add(Item("sp4", "Intel Wi-Fi 6E AX211 driver 23.60", UpdateKind.Driver, WaitReason.UserBusy, null, "Waits because you are busy (in a call). Tries again later.", false, true, now));

@@ -32,6 +32,8 @@ namespace PatchVice
         public DiskInfo Drive;
         // The firmware the package brings, when known.
         public string TargetFirmware;
+        // 1.5.1: set when the package names no drive and the drive of this PC is a shop model of another maker than the PC's.
+        public string MakerTool;
     }
 
     // Lenovo SSD firmware packages (Storage, "Solid State Drive Firmware ..."): PatchVice reads the disks itself and decides without
@@ -71,6 +73,7 @@ namespace PatchVice
             StorageVerdict sv = Check(u);
             if (sv == null) return null;
             u.Extra["YourDrive"] = sv.YourDrive ?? "";
+            Remember(u, sv); // 1.5.1
             UpdateFinding f = new UpdateFinding();
             f.Update = u;
             f.Reason = sv.Reason;
@@ -83,6 +86,45 @@ namespace PatchVice
                 return f;
             }
             return null;
+        }
+
+        // 1.5.1: kept on the update until the normal check has run, which may still find the answer.
+        public static void Remember(CatalogUpdate u, StorageVerdict sv)
+        {
+            if (sv != null && sv.MakerTool != null) u.Extra["MakerTool"] = sv.MakerTool;
+            else u.Extra.Remove("MakerTool");
+        }
+
+        public const string MakerToolStart = "This is the PC maker's package, and the drive in this PC is ";
+
+        // 1.5.1: when the normal check could not tell either, the reason says whose tool updates this drive.
+        public static UpdateFinding ApplyMakerTool(UpdateFinding f)
+        {
+            string why;
+            if (f == null || f.State != UpdateState.Unknown || !f.Update.Extra.TryGetValue("MakerTool", out why)) return f;
+            string yd;
+            f.Reason = f.Update.Extra.TryGetValue("YourDrive", out yd) && yd.Length > 0 ? why + " " + yd : why;
+            f.Selected = false;
+            return f;
+        }
+
+        // 1.5.1: the sentence for drives bought by themselves, or null. A drive that reports an ordering code or a product name of the
+        // kind PC makers buy ("MZVL2512HDJD", "PM9A1") is left alone: its maker's shop tool does not update it.
+        public static string MakerToolText(List<DiskInfo> disks)
+        {
+            if (disks == null || disks.Count == 0) return null;
+            List<string> names = new List<string>();
+            foreach (DiskInfo d in disks)
+            {
+                string model = (d == null ? "" : d.Model ?? "").Replace('_', ' ').Trim();
+                List<string> brands = StorageModels.Brands(model);
+                if (brands.Count != 1 || StorageModels.Extract(model).Count > 0) return null;
+                model = Regex.Replace(model, @"\s+\d+(?:[.,]\d+)?\s*[GT]B$", "", RegexOptions.IgnoreCase);
+                if (model.Length > 60) model = model.Substring(0, 60);
+                if (!model.StartsWith(brands[0], StringComparison.OrdinalIgnoreCase)) model = brands[0] + " " + model;
+                if (!names.Contains(Article(model))) names.Add(Article(model));
+            }
+            return MakerToolStart + string.Join(" and ", names.ToArray()) + ". Use the drive maker's own tool for its firmware.";
         }
 
         // The verdict for the package on this PC, or null when it is not a storage package or the disks are not known.
@@ -124,6 +166,7 @@ namespace PatchVice
             if (refs.Count == 0 && brands.Count == 0)
             {
                 v.Reason = MakerName(u) + "'s package does not say which drive it is for.";
+                v.MakerTool = MakerToolText(disks); // 1.5.1
                 return v;
             }
 

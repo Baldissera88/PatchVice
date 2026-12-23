@@ -346,6 +346,17 @@ namespace PatchVice
             }
         }
 
+        // 1.5.1: a shop drive in the demo PC, so the package of the PC maker cannot be checked.
+        static string DemoDrive()
+        {
+            DiskInfo d = new DiskInfo();
+            d.Model = "Samsung SSD 990 PRO 2TB";
+            d.FirmwareRevision = "3B2QJXD7";
+            List<DiskInfo> l = new List<DiskInfo>();
+            l.Add(d);
+            return StorageFirmware.MakerToolText(l) + " " + StorageFirmware.YourDriveText(l);
+        }
+
         // The findings of the made-up catalog for the device.
         public static List<UpdateFinding> Findings(DeviceInfo d)
         {
@@ -366,6 +377,7 @@ namespace PatchVice
                     m.Current("Intel Bluetooth Driver", UpdateKind.Driver, "Network", "23.60.0.2", "23.60.0.2", "2026-05-14", Severity.Recommended, 29.7, "", "Intel(R) Wireless Bluetooth");
                     m.Current("Intel Volume Management Device Driver", UpdateKind.Driver, "Storage", "19.5.2.1049", "19.5.2.1049", "2023-09-21", Severity.Recommended, 14.5, "", "Intel(R) Volume Management Device");
                     m.Current("Realtek Card Reader Driver", UpdateKind.Driver, "Input", "10.0.26100.21374", "10.0.26100.21374", "2024-08-27", Severity.Recommended, 7.2, "", "Realtek PCIE CardReader");
+                    m.NotSure("Dell NVMe Solid State Drive Firmware", UpdateKind.Firmware, "Serial ATA", "4B2QJXD7", "2026-10-21", Severity.Recommended, 4.1, "", DemoDrive()); // 1.5.1
                     m.Elsewhere("Dell Latitude 7450 System BIOS", UpdateKind.Bios, "BIOS", "1.8.2", "2026-10-30", 15.1, "Not for this PC: it is for the Latitude 7450.");
                     m.Elsewhere("NVIDIA GeForce RTX 2050 Graphics Driver", UpdateKind.Driver, "Video", "32.0.15.6094", "2026-05-02", 780, "Not for this PC: it has no device with the hardware id PCI\\VEN_10DE&DEV_25AD.");
                     break;
@@ -394,6 +406,7 @@ namespace PatchVice
                     m.Current("Intel Bluetooth Driver", UpdateKind.Driver, "Networking: Bluetooth", "23.60.0.2", "23.60.0.2", "2026-05-14", Severity.Recommended, 29.7, "", "Intel(R) Wireless Bluetooth");
                     m.Current("Realtek Card Reader Driver", UpdateKind.Driver, "Card Reader", "10.0.26100.21374", "10.0.26100.21374", "2024-08-27", Severity.Recommended, 7.2, "", "Realtek PCIE CardReader");
                     m.Current("Lenovo System Interface Foundation", UpdateKind.Software, "Applications and Software", "1.1.24.1", "1.1.24.1", "2024-06-04", Severity.Recommended, 18.1, "", null);
+                    m.NotSure("Lenovo Solid State Drive Firmware Update", UpdateKind.Firmware, "Storage", "4B2QJXD7", "2026-10-21", Severity.Recommended, 4.1, "", DemoDrive()); // 1.5.1
                     m.Elsewhere("ThinkPad T14 Gen 4 (AMD) BIOS Update", UpdateKind.Bios, "BIOS", "1.19", "2026-09-04", 13.5, "Not for this PC: it is for machine type 21HG, and this PC is 21HD.");
                     break;
             }

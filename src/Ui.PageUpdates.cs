@@ -219,6 +219,7 @@ namespace PatchVice
         {
             switch (action)
             {
+                case "vendor": OpenUrl(VendorPage.Of(f.Update)); break; // 1.5.1
                 case "notes": OpenUrl(f.Update.ReleaseNotesUrl); break;
                 case "copy-url": Copy(f.Update.DownloadUrl, "Copied the download link."); break;
                 case "copy-hash": Copy(!string.IsNullOrEmpty(f.Update.Sha256) ? f.Update.Sha256 : f.Update.Md5, "Copied the hash."); break;
@@ -238,7 +239,8 @@ namespace PatchVice
             ContextMenuStrip m = new ContextMenuStrip();
             m.Items.Add("Copy details", null, delegate { Copy(UpdateList.DetailsText(f), "Copied the details."); });
             if (!string.IsNullOrEmpty(f.Update.DownloadUrl)) m.Items.Add("Copy download link", null, delegate { Copy(f.Update.DownloadUrl, "Copied the download link."); });
-            if (!string.IsNullOrEmpty(f.Update.ReleaseNotesUrl)) m.Items.Add("Open release notes", null, delegate { OpenUrl(f.Update.ReleaseNotesUrl); });
+            if (f.State == UpdateState.Unknown && VendorPage.Of(f.Update) != null) m.Items.Add(VendorPage.LinkText, null, delegate { OpenUrl(VendorPage.Of(f.Update)); }); // 1.5.1
+            else if (!string.IsNullOrEmpty(f.Update.ReleaseNotesUrl)) m.Items.Add("Open release notes", null, delegate { OpenUrl(f.Update.ReleaseNotesUrl); });
             m.Closed += delegate { m.Dispose(); };
             UiStyle.Apply(m, Dlg.Cur);
             m.Show(list, p);
@@ -479,6 +481,10 @@ namespace PatchVice
                 foreach (UpdateFinding f in r.Findings) if (f.Update.Kind == UpdateKind.Bios && f.State == UpdateState.Available) { list.Expand(f); break; }
             }
             else if (sel == "all") bar.ShowAll.Checked = true;
+            else if (sel == "cantcheck") // 1.5.1
+            {
+                foreach (UpdateFinding f in r.Findings) if (f.State == UpdateState.Unknown) { list.Expand(f); break; }
+            }
             else if (sel == "install" || sel == "done")
             {
                 List<UpdateFinding> items = InstallerRules.Order(PcText.Ticked(r.Findings));

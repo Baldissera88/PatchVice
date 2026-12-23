@@ -86,6 +86,7 @@ namespace PatchVice
                 lv.SmallImageList = rows;
             }
             lv.ClientSizeChanged += delegate { Fit(lv); };
+            lv.VisibleChanged += delegate { if (lv.Visible) Fit(lv); }; // 1.5.1: a list filled on a hidden tab fits when it is shown
             lv.HandleCreated += delegate { HookHeader(lv); Fit(lv); };
             lv.HandleDestroyed += delegate { ReleaseHeader(lv); };
             lv.ColumnWidthChanged += delegate (object s, ColumnWidthChangedEventArgs e)
@@ -154,7 +155,8 @@ namespace PatchVice
             ListState st;
             if (!states.TryGetValue(lv, out st) || st.Fitting) return;
             int n = lv.Columns.Count;
-            if (n == 0 || lv.View != View.Details || lv.ClientSize.Width <= Dpi.S(40)) return;
+            int client = ClientWidth(lv); // 1.5.1
+            if (n == 0 || lv.View != View.Details || client <= Dpi.S(40)) return;
             st.Fitting = true;
             try
             {
@@ -164,7 +166,7 @@ namespace PatchVice
                     for (int i = 0; i < n; i++) st.Weights.Add(Math.Max(1, lv.Columns[i].Width));
                 }
                 // The columns add up to the client width exactly.
-                int width = lv.ClientSize.Width - DrawnScrollBar(lv);
+                int width = client - DrawnScrollBar(lv);
                 int min = Dpi.S(40);
                 int fill = st.Fill >= 0 && st.Fill < n ? st.Fill : -1;
                 int[] w = new int[n];
@@ -201,6 +203,22 @@ namespace PatchVice
                 lv.Invalidate();
             }
             finally { st.Fitting = false; }
+        }
+
+        // 1.5.1: on Windows the native list is asked. The size that WinForms remembers can be the one from before the scroll bar came
+        // or went, which leaves an empty strip after the last column.
+        static int ClientWidth(ListView lv)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT && lv.IsHandleCreated)
+            {
+                try
+                {
+                    ListNative.RECT rc;
+                    if (ListNative.GetClientRect(lv.Handle, out rc)) return rc.Right - rc.Left;
+                }
+                catch (Exception) { }
+            }
+            return lv.ClientSize.Width;
         }
 
         // Windows takes its scroll bar out of the client width of a list. Mono draws it on top, so there the columns leave room.
