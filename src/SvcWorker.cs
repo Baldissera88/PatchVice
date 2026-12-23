@@ -221,6 +221,8 @@ namespace PatchVice
         public Action<string> Log = delegate (string s) { };
         public string Version = "";
         public Random Random;
+        // 1.5 (C): "Check now" from another PC (Smart\run-now.request). Null: not looked for.
+        public SvcRunNow RunNow;
     }
 
     // The service's work: the schedule, the tray starter and the watchdog. OnStart only starts the thread; Stop returns at once.
@@ -325,6 +327,8 @@ namespace PatchVice
             int n = tray.Tick(now);
             if (n > 0) lock (gate) traysStarted += n;
             bool running = d.Agent.IsRunning();
+            // 1.5 (C): an administrator asked from another PC.
+            if (d.RunNow != null && d.RunNow.Check(now, Enabled(), running, d.Log)) lock (gate) SvcSchedule.AskRunNow(state);
             SvcTrigger t;
             lock (gate) t = SvcSchedule.Due(state, now, Enabled(), running);
             if (t == SvcTrigger.None) return;

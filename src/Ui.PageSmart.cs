@@ -266,9 +266,9 @@ namespace PatchVice
                 wl.Add(new SmartLine("At most one restart by PatchVice every " + SmartText.Count(settings.RestartEveryDays, "day") + ".", SmartLineStyle.Muted));
                 window.SetLines(wl.ToArray());
 
-                waits.SetRows(WaitRows(now));
+                waits.SetRows(WaitRows(smart, now));
                 recent.SetRows(RecentRows());
-                health.SetRows(HealthRows());
+                health.SetRows(HealthRows(smart));
                 List<SmartRow> toolRows = ToolRows();
                 tools.SetRows(toolRows);
                 tools.Visible = toolRows.Count > 0;
@@ -305,7 +305,7 @@ namespace PatchVice
             col.Place();
         }
 
-        List<SmartRow> WaitRows(DateTime now)
+        internal static List<SmartRow> WaitRows(SmartStatus smart, DateTime now)   // 1.5 (C): also for Remote PC
         {
             List<SmartRow> rows = new List<SmartRow>();
             foreach (KeyValuePair<WaitReason, List<PlannedUpdate>> g in SmartPageText.Groups(smart))
@@ -390,7 +390,7 @@ namespace PatchVice
             return rows;
         }
 
-        List<SmartRow> HealthRows()
+        internal static List<SmartRow> HealthRows(SmartStatus smart)   // 1.5 (C): also for Remote PC
         {
             List<SmartRow> rows = new List<SmartRow>();
             if (smart == null) return rows;

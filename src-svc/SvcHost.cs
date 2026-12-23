@@ -57,6 +57,7 @@ namespace PatchVice
                 d.MultiSession = SvcOs.IsMultiSessionHost();
                 d.Log = log.Write;
                 d.Version = AppInfo.Version;
+                d.RunNow = new SvcRunNow(Path.Combine(SmartPaths.Root, SvcRunNow.FileName));   // 1.5 (C)
                 worker = new SvcWorker(d);
                 string err = SvcConfigNative.Apply();
                 if (err != null) log.Write("Service options: " + err);
