@@ -109,6 +109,10 @@ namespace PatchVice
         public Func<string, bool> BiosMayAskRestart;
         // 1.4 (B, fleet hold): the hold feed, read once per run (HoldFeedClient). Null: not used. The feed only adds holds.
         public Func<HoldFeedResult> HoldFeed;
+        // 1.5 (B1): takes the fleet report at the end of every run, also in Report only (StatusDropWriter). Null: no report is made.
+        public Action<FleetReport> StatusDrop;
+        // 1.5 (B1): the history of this PC, for the installs and failures in the report.
+        public Func<List<HistoryEntry>> RecentHistory;
     }
 
     public static class SmartAgent
@@ -130,7 +134,8 @@ namespace PatchVice
                 Log(d, "Another Smart updates run is going on this PC. Nothing to do.");
                 return ExitOk;
             }
-            try { return Cycle(d); }
+            RunNote seen = new RunNote(); // 1.5 (B1)
+            try { return Cycle(d, seen); }
             catch (Exception ex)
             {
                 Log(d, "Smart updates stopped: " + ex.Message);
@@ -140,22 +145,54 @@ namespace PatchVice
                     s.WrittenAt = d.System.Now;
                     s.LastError = ex.Message;
                     s.Summary = "Smart updates stopped with an error.";
+                    // 1.5 (B1)
+                    if (seen.Settings != null) { s.Enabled = true; s.Mode = seen.Settings.Mode; s.Ring = seen.Settings.Ring; }
+                    seen.Status = s;
                     d.Store.SaveStatus(s);
                 }
                 catch (Exception) { }
                 return ExitError;
             }
-            finally { d.Lock.Release(); }
+            finally
+            {
+                Report(d, seen); // 1.5 (B1)
+                d.Lock.Release();
+            }
+        }
+
+        // 1.5 (B1): what the run saw, for the fleet report.
+        sealed class RunNote
+        {
+            public SmartSettings Settings;
+            public SmartState State;
+            public SmartStatus Status;
+            public DeviceInfo Device;
+        }
+
+        // 1.5 (B1): best effort. A failure is one line in the log and never changes the result of the run.
+        static void Report(SmartAgentDeps d, RunNote seen)
+        {
+            if (d.StatusDrop == null || seen.Status == null) return;
+            try
+            {
+                List<HistoryEntry> history = null;
+                try { if (d.RecentHistory != null) history = d.RecentHistory(); }
+                catch (Exception) { history = null; }
+                RestartSchedule? schedule = seen.Settings != null ? (RestartSchedule?)seen.Settings.Schedule : null;
+                d.StatusDrop(FleetReport.From(seen.Status, seen.State, seen.Device, history, d.System.Now, schedule));
+            }
+            catch (Exception ex) { Log(d, "The status report could not be made: " + ReportScrub.Line(ReportScrub.Addresses(ex.Message), 200)); }
         }
 
         static string Key(UpdateFinding f) { return SmartKeys.Of(f.Update); }
 
-        static int Cycle(SmartAgentDeps d)
+        static int Cycle(SmartAgentDeps d, RunNote seen)
         {
             DateTime now = d.System.Now;
             SmartSettings settings = d.Settings();
             SmartState state = d.Store.Load() ?? new SmartState();
             SmartStatus previous = d.Store.LoadStatus();
+            seen.Settings = settings; seen.State = state; // 1.5 (B1)
 
             if (!settings.Enabled || settings.Mode == SmartMode.Off)
             {
@@ -167,6 +204,7 @@ namespace PatchVice
                 off.Ring = settings.Ring;
                 off.Summary = "Smart updates are off on this PC.";
                 d.Store.SaveStatus(off);
+                seen.Status = off; // 1.5 (B1)
                 d.Registry.Write(SmartStatusWriter.Values(off, state, now, settings.Schedule));
                 Log(d, off.Summary);
                 return ExitOk;
@@ -208,6 +246,7 @@ namespace PatchVice
                 bad.Summary = "Smart updates could not read the update list. Nothing was installed.";
                 // LastRun stays: a run that could not scan had no chance to use a restart window, so a window missed this way still
                 // counts as missed on the next run (SmartPlanner.InWindow).
+                seen.Status = bad; // 1.5 (B1)
                 Finish(d, settings, state, bad, now, false);
                 Log(d, bad.LastError);
                 return ExitError;
@@ -216,12 +255,14 @@ namespace PatchVice
             {
                 SmartStatus un = Basic(settings, now, state, others);
                 un.Summary = scan.UnsupportedReason ?? "This PC has no vendor update catalog.";
+                seen.Status = un; seen.Device = scan.Device; // 1.5 (B1)
                 Finish(d, settings, state, un, now);
                 Log(d, un.Summary);
                 return state.RestartPendingSince.HasValue ? ExitRestartPending : ExitOk;
             }
 
             DeviceInfo device = scan.Device;
+            seen.Device = device; // 1.5 (B1)
             List<UpdateFinding> findings = new List<UpdateFinding>();
             foreach (UpdateFinding f in scan.Findings)
                 if (f.Update != null && f.State == UpdateState.Available) findings.Add(f);
@@ -557,6 +598,7 @@ namespace PatchVice
             status.Summary = Summary(installed, status, plan, state);
             if (rolledBack.Count > 0) status.Summary = Cut(status.Summary + " " + string.Join(" ", rolledBack.ToArray()), 500);
             if (feedResult != null && !string.IsNullOrEmpty(feedResult.Note)) status.Summary = Cut(status.Summary + " " + feedResult.Note, 500); // 1.4: the hold feed could not be read, say so
+            seen.Status = status; // 1.5 (B1)
             Finish(d, settings, state, status, now);
             Log(d, status.Summary);
             return state.RestartPendingSince.HasValue ? ExitRestartPending : ExitOk;

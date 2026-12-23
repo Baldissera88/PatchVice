@@ -10,6 +10,9 @@ namespace PatchVice
         public readonly FluentTextBox Search = new FluentTextBox(Glyph.Search, "Filter updates (Ctrl+F)");
         public readonly CheckBox ShowAll = new CheckBox();
         public readonly FlatButton Recommended, None, Install;
+        // 1.5 (B1): saves the list as CSV; also there when the PC is read only.
+        public readonly FlatButton Export;
+        public Action OnExport;
         readonly Label summary = new Label();
         bool placing;
         // False: read only, no buttons.
@@ -25,6 +28,8 @@ namespace PatchVice
             Recommended = LocalUi.Head("Select recommended", Glyph.Check, false, delegate { recommended(); });
             None = LocalUi.Head("Select none", Glyph.Close, false, delegate { none(); });
             Install = LocalUi.Head("Install selected", Glyph.Download, true, delegate { install(); });
+            Export = LocalUi.Head("Export CSV", Glyph.Save, false, delegate { if (OnExport != null) OnExport(); }); // 1.5 (B1)
+            Export.AccessibleName = "Export the updates to a CSV file";
             summary.AutoSize = false;
             summary.Tag = "muted";
             summary.AccessibleName = "Selection";
@@ -32,6 +37,7 @@ namespace PatchVice
             Controls.Add(ShowAll);
             Controls.Add(Recommended);
             Controls.Add(None);
+            Controls.Add(Export);
             Controls.Add(Install);
             Controls.Add(summary);
         }
@@ -54,11 +60,14 @@ namespace PatchVice
             if (place) ShowAll.Location = new Point(x, y + (Search.Height - cs.Height) / 2);
             y += rowH + gap;
             x = 0;
-            FlatButton[] bs = Editable ? new FlatButton[] { Recommended, None } : new FlatButton[0];
+            FlatButton[] bs = Editable ? new FlatButton[] { Recommended, None, Export } : new FlatButton[0]; // 1.5 (B1)
             int bh = Recommended.Height;
             if (!Editable)
             {
                 int lh0 = Fonts.Ui.Height + Dpi.S(4);
+                // 1.5 (B1): the export is offered without the install buttons.
+                if (place) Export.Location = new Point(0, y);
+                y += Export.Height + gap;
                 if (place) summary.SetBounds(0, y, width, lh0);
                 return y + lh0;
             }
@@ -107,6 +116,7 @@ namespace PatchVice
             Recommended.ApplyTheme(t);
             None.ApplyTheme(t);
             Install.ApplyTheme(t);
+            Export.ApplyTheme(t);
         }
     }
 }

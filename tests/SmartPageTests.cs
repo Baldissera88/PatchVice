@@ -116,6 +116,7 @@ namespace PatchVice.Tests
                 T.Check(p.HealthCard.Rows.Count == 1 && p.HealthCard.Rows[0].Chip == "Held on this PC", "smart page: health finding is held on this PC");
                 T.Check(p.WindowCard.Lines[0].Text.StartsWith("Every Wednesday at 17:00"), "smart page: window line");
                 T.Check(p.HeaderCard.Line.Headline == "Smart updates are on. Ring: Early.", "smart page: header");
+                T.Check(p.ExportPlanButton.Enabled, "smart page: the plan can be exported"); // 1.5 (B1)
                 p.Dispose();
             }
             finally { DemoMode.Force = null; }

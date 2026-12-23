@@ -35,6 +35,7 @@ namespace PatchVice
             notScanned = new NoticeBar("This PC has not been scanned yet.", Chips.Accent, Glyph.Info, "Scan now", delegate { ScanNow(false, null); });
             bar = new UpdatesBar(delegate { SelectRecommended(); }, delegate { SelectNone(); }, delegate { StartInstall(); });
             bar.Install.AccessibleName = "Install the ticked updates";
+            bar.OnExport = delegate { ExportUpdates(); }; // 1.5 (B1)
             bar.Search.Box.TextChanged += delegate { Rebuild(); };
             bar.ShowAll.CheckedChanged += delegate { Rebuild(); };
             list.TicksChanged += delegate { UpdateBar(); };
@@ -126,6 +127,8 @@ namespace PatchVice
             list.ChecksShown = CanInstall;
             list.EmptyText = EmptyText(r, scanning, visible.Count);
             list.SetData(visible);
+            shownRows = visible; // 1.5 (B1)
+            bar.Export.Enabled = visible.Count > 0;
             DeviceInfo d = ScanState.Device;
             bool pending = d != null && d.RebootPending == true || ScanState.RestartNeeded;
             restart.Visible = pending && !showingInstall;
@@ -136,6 +139,15 @@ namespace PatchVice
             list.Visible = listShown;
             UpdateBar();
             col.Place();
+        }
+
+        // 1.5 (B1): the updates in the list, as they are filtered, like the export of Drivers and History.
+        List<UpdateFinding> shownRows = new List<UpdateFinding>();
+
+        void ExportUpdates()
+        {
+            if (shownRows.Count == 0) return;
+            ExportCsv("PatchVice-updates", delegate (string sep) { return PcReport.UpdatesCsv(shownRows, sep); });
         }
 
         string EmptyText(ScanResult r, bool scanning, int shown)
@@ -443,6 +455,7 @@ namespace PatchVice
             l.Add(new PageCommand("Scan this PC", "Look for updates", delegate { ScanNow(false, null); }));
             l.Add(new PageCommand("Filter the updates", "Ctrl+F", delegate { FocusSearch(); }));
             l.Add(new PageCommand("Show up to date and not for this PC", "Toggle", delegate { bar.ShowAll.Checked = !bar.ShowAll.Checked; }));
+            l.Add(new PageCommand("Export the updates to CSV", "A file for Excel", delegate { ExportUpdates(); })); // 1.5 (B1)
             if (CanInstall)
             {
                 l.Add(new PageCommand("Select the recommended updates", "Ticks the critical and recommended ones", delegate { SelectRecommended(); }));

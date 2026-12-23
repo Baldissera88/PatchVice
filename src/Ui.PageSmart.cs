@@ -25,6 +25,7 @@ namespace PatchVice
         readonly SmartNoticePreview preview = new SmartNoticePreview();
         readonly ActionCard actions = new ActionCard("Actions");
         readonly FlatButton turnOn, runNow, logFolder, ticket, restartNow, releaseHolds;
+        readonly FlatButton reportsFolder, exportPlan; // 1.5 (B1)
 
         readonly Segmented modeSeg = new Segmented("Off", "Report only", "On");
         readonly Segmented enforceSeg = new Segmented("Restart at the deadline", "Only remind");
@@ -83,6 +84,12 @@ namespace PatchVice
             ticket = LocalUi.Head("Copy status for ticket", Glyph.Copy, false, delegate { CopyStatus(); });
             actions.Add(logFolder);
             actions.Add(ticket);
+            // 1.5 (B1)
+            reportsFolder = LocalUi.Head("Open the reports folder", Glyph.Folder, false, delegate { OpenReportsFolder(); });
+            exportPlan = LocalUi.Head("Export the plan", Glyph.Save, false, delegate { ExportPlan(); });
+            exportPlan.AccessibleName = "Export what waits and why to a CSV file";
+            actions.Add(reportsFolder);
+            actions.Add(exportPlan);
 
             waits.Empty = "Nothing waits. Everything that fits this PC is installed.";
             recent.Empty = "Nothing was installed in the last 7 days.";
@@ -300,6 +307,7 @@ namespace PatchVice
                 foreach (Control c in new Control[] { modeSeg, enforceSeg, activeHoursToggle, blockToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
                 foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock }) r.Dim = !edit;
                 ticket.Enabled = true;
+                exportPlan.Enabled = smart != null && smart.Items.Count > 0; // 1.5 (B1)
             }
             finally { loading = false; }
             col.Place();
@@ -591,6 +599,26 @@ namespace PatchVice
             if (Menus.Copy(text)) { Log("Copied the Smart updates status for a ticket."); if (Host != null) Host.Note("Copied for the ticket."); }
         }
 
+        // ---------- 1.5 (B1): reports ----------
+
+        public FlatButton ExportPlanButton { get { return exportPlan; } }
+
+        void OpenReportsFolder()
+        {
+            string folder = ReportHistory.Folder;
+            if (Demo) { Log("Demo: would open " + folder); if (Host != null) Host.Note("Demo: no folder is opened."); return; }
+            if (!System.IO.Directory.Exists(folder)) { ShowResult(ResultKind.Info, "There is no report yet.", "Smart updates writes one after each run."); return; }
+            string err = ResultActions.Reveal(folder);
+            if (err != null) ShowResult(ResultKind.Failed, "The reports folder could not be opened.", err);
+        }
+
+        void ExportPlan()
+        {
+            SmartStatus st = smart;
+            if (st == null || st.Items.Count == 0) return;
+            ExportCsv("PatchVice-plan", delegate (string sep) { return PlanCsv.Make(st, sep); });
+        }
+
         void AskRestart()
         {
             if (Dlg.Choose(FindForm(), "Restart this PC?", "Windows will restart in 30 seconds. Save your work first.", "Restart now", "Not now") != 0) return;
@@ -610,6 +638,8 @@ namespace PatchVice
             l.Add(new PageCommand("Run Smart updates now", "Starts the background run", delegate { RunNow(); }));
             l.Add(new PageCommand("Copy the Smart updates status", "A short text for a ticket", delegate { CopyStatus(); }));
             l.Add(new PageCommand("Open the log folder", "The logs of the installs", delegate { OpenLogFolder(); }));
+            l.Add(new PageCommand("Open the reports folder", "The report of each day", delegate { OpenReportsFolder(); })); // 1.5 (B1)
+            l.Add(new PageCommand("Export the plan", "What waits and why, as a CSV file", delegate { ExportPlan(); }));
             return l;
         }
 
