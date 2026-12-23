@@ -1,4 +1,4 @@
-# Smart updates (PatchVice 1.3)
+# Smart updates (PatchVice 1.5)
 
 Smart updates keep Dell, HP and Lenovo PCs current on their own, without the restart-every-day problem of automatic driver approval. PatchVice installs what needs no restart whenever the user is not disturbed, and collects everything that needs a restart into one restart a week. It paces the rollout with rings, checks the PC after the restart, and holds an update that broke something.
 
@@ -91,6 +91,27 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 - **Packages that restart by themselves** (Lenovo reboot type 1 and 4) run only when nobody is signed in, also right before they run. `BlockVendorRestarts` = 0 does not change this: it only stops the switch removal, the script check and the watch.
 - **The restart watch is an extra layer.** While an installer runs, and for 10 seconds after, a restart that Windows reports, that was not there before and that nobody asked for is stopped with `shutdown /a`, written to History and counted in the status. A restart that PatchVice or the user asked for is left alone. Removing the switches is the real protection; the watch is for what slips through.
 
+## Approve first (1.5)
+
+With the policy `RequireApproval` = 1, an update installs on the rings in `ApprovalRings` (`Early,Broad` by default) only after it was approved in the list that `ApprovalFeed` names. Pilot is not gated unless you list it. Holds win, and an approval never makes anything install that would not install without approve first. If the list cannot be read, the last copy is used for `ApprovalFeedMaxAgeDays` (14); after that nothing that needs approval installs. An update that Smart updates never installs anyway (a kind left out, BIOS off, optional) keeps its own reason and asks for no approval. Manual installs are not gated. Report only shows what would wait. See [Approve first](CENTRAL.md#approve-first).
+
+## Central settings (1.5)
+
+With the policy `SettingsFeed`, a PC can take its Smart updates settings from one file that the Central page writes, for all PCs or for groups. **They apply only when no Smart updates settings policy is set on the PC.** Any single such policy, even one set to Disabled, means that the file is ignored. Order: built-in values, local settings, central settings. See [Central settings](CENTRAL.md#central-settings) and [Which one should I use?](CENTRAL.md#which-one-should-i-use-policy-or-central-settings)
+
+## Where the status of a PC can be read
+
+| Where | What |
+|---|---|
+| The Smart updates page on the PC | What waits and why. **Open the reports folder** and **Export the plan** |
+| `%ProgramData%\PatchVice\Smart\status.json` and `HKLM\SOFTWARE\PatchVice\Smart` | The status of the last run |
+| `%ProgramData%\PatchVice\Smart\Reports\report-YYYY-MM-DD.json` (1.5) | The last report of each day, kept 30 days, readable by users of the PC |
+| **Remote PC** page (1.5) | The same for another PC, over its administrative share, see [Remote PC](GUIDE.md#remote-pc) |
+| **Central** page, Devices (1.5) | All PCs that have `StatusDrop`, see [The status report](CENTRAL.md#the-status-report) |
+| **Fleet > Smart updates** | Through the Intune remediation, or from the central store |
+
+The report holds no user name, serial number or IP address. See [The status report](CENTRAL.md#the-status-report).
+
 ## Parts
 
 | Part | Runs as | What it does |
@@ -110,12 +131,14 @@ The tray menu (Windows+B, then the menu key or Shift+F10, so it works with the k
 
 ## Settings
 
-- **Policy:** `HKLM\SOFTWARE\Policies\PatchVice\Smart`, from the ADMX category Smart updates (32 settings, 9 of them new in 1.2). When any value is set there, the policy is used and the page is read only.
+- **Policy:** `HKLM\SOFTWARE\Policies\PatchVice\Smart`, from the ADMX category Smart updates (32 settings, 9 of them new in 1.2; the new settings of 1.5 are in the categories Approve first and Central store). When any Smart updates setting is set there, the policy is used and the page is read only (the values that only point to a list or a store, and the approve first values, do not count).
 - **Local, without Intune:** `HKLM\SOFTWARE\PatchVice\SmartSettings`, written by the Smart updates page (administrator). It holds the same value names as the policy. A policy always wins.
 - Defaults: ring Broad, weekly on Wednesday from 17:00, `RestartEveryDays` 7, deadline 48 h, grace 72 h, tonight 22:00, battery 50 %, metered 200 MB, idle 15 minutes, health check on, BIOS allowed. Restart safety (1.2): mode On, Deadline, forced restart outside active hours only, after 2 notices over 24 hours, not within 2 minutes of typing, vendor restarts blocked, other update tools warned about.
 
 ## Files
 
+- Daily reports (1.5): `%ProgramData%\PatchVice\Smart\Reports\report-YYYY-MM-DD.json`, 30 days.
+- Saved copies of the lists (1.5): `%ProgramData%\PatchVice\Smart\approvals.cache.json` and `settings.cache.json`, like `holdfeed.json`. They hold a hash of the address, not the address.
 - State: `%ProgramData%\PatchVice\Smart\state.json` (SYSTEM and Administrators only). Fields: `FirstSeen` (when an update was first seen), `LastRun`, `LastRestartRequested`, `RestartPendingSince`, `RestartDeadline`, `BootAtInstall`, `LastCountdownAt`, `BaselineMissing`, `AwaitingCheck` (installed, not yet checked), `ProblemsBefore`, `LocalHolds`, `Health` (the last 20 findings), `Failures` and `LastFailure` (retry after 1, 2, 4 days, at most 3 tries).
 - The one postpone of each pending restart: `%ProgramData%\PatchVice\Smart\postpone.json` (`pendingSince`, `until`), written by the agent only. A file that cannot be read counts as "already postponed", so a damaged file never gives a second postpone.
 - Status for users and reports: `%ProgramData%\PatchVice\Smart\status.json` (read for users; it also carries `Mode`, `ForceHeldBecause`, `RestartPendingSince`, `BlockedVendorRestarts` and `OtherUsersSignedIn`) and `HKLM\SOFTWARE\PatchVice\Smart` values (for ConfigMgr hardware inventory and Intune remediation output).
@@ -163,6 +186,8 @@ Smart updates take drivers, firmware, BIOS and vendor software from the vendors'
 ## The PV1 line
 
 The status remediation writes one line, `PV1|ring=...|sched=...|on=...|mode=...|...`. From 1.2 it has `mode=` (Off, ReportOnly or On) after `on=`, and `conflicts=` (the names of the other update tools found, comma separated) before `sum=`. A PC in Report only shows "(report only)" next to its ring in Fleet. A line from 1.1 has neither and still reads as before.
+
+From 1.5 it has `apw=<n>` (updates that wait for approval), after `sbc=`, left out when approval is not required. Upload the status script again to get it.
 
 From 1.3 it also has `cves=<n>` (the open advisories with a score of 7 or more, or known exploited, on the updates that are available) and `bios=<n>` (the BIOS settings that differ from the policy, only when the PC has a BIOS settings policy), both before `sum=`. A PC that does not know a value leaves the key out. A reader that does not know them ignores them, and the line stays under 2048 characters. Fleet shows `cves` on the Security tab and `bios` in the column BIOS settings.
 

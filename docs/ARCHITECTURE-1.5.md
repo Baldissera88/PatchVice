@@ -71,7 +71,7 @@ Files: `src/FleetReport.cs` (model and JSON), `src/StatusDrop.cs`, `src/ReportHi
 
 Files: `src/CentralSettings.cs`, `src/CentralSettingsClient.cs`, `src/Policy15Central.cs`, a small change in `SmartSettingsReader.Read`, the Smart page, tests.
 
-- `PatchVice-settings.json`, schema 1, at most 64 KB:
+- `PatchVice-settings.json`, schema 1, at most 1 MB:
   `{"schema":1,"generated":"...","by":"...","default":{...},"groups":{"Pilot":{...},"Office":{...}},"devices":{"PC-0123":"Pilot"}}`
   A settings object may hold only these names, with the same value rules as the policies of the same name (`SmartSettingsReader` validators): `SmartMode`, `Ring`, `RestartSchedule`, `RestartDay`, `MonthlyWeek`, `RestartWindowStart`, `RestartDeadlineHours`, `RestartEnforcement`, `IncludeOptional`, `AllowBios`, `ForceOutsideActiveHoursOnly`, `BlockVendorRestarts`, `Kinds`, `Holds`. An unknown name, a wrong value or any other shape makes the whole file invalid. At most 200 groups and 20000 devices; group names at most 64 characters, letters, digits, space, `-` and `_`.
 - Which group a PC is in: policy `CentralGroup` (REG_SZ), else the `devices` map (computer name, case ignored), else none. The settings of a PC are `default` with the values of its group on top.

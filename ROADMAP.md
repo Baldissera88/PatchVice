@@ -2,6 +2,8 @@
 
 What is planned for the next versions of PatchVice.
 
+Released in 1.5.0: a central store (file share or Azure storage) with three roles that the store enforces, the Central page (Devices, Approvals, Holds, Settings, Setup), approve first, central settings for groups of PCs, a status report from every PC, the Remote PC page with Check now, ring settings as Intune policy, CSV export on Updates and 11 new policies. See CHANGELOG.md and docs/CENTRAL.md.
+
 Released in 1.2.0: no unintended restarts. A mode (Off, Report only, On) and a restart rule (Remind or Deadline), a forced restart only outside active hours, after proof that the user was told, not while typing and not in a call (grace 72 hours), one postpone of an hour, a stop for a countdown that is no longer allowed, no Restart now when another user is signed in, vendor restart switches taken out of install commands with script wrappers read first and a restart watch, a check for other update tools (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) shown on the PC, Home, status, the PV1 line and Fleet, and nine new policies. See CHANGELOG.md and docs/SMART-UPDATES.md.
 
 Released in 1.1.0: Smart updates, with rings, one restart window (daily, weekly or monthly), notices and a deadline for the user, a health check after the restart, its own scheduled tasks and local settings, the Fleet view of the status, the rollout files in Packages and 23 policies. See CHANGELOG.md.
@@ -66,11 +68,15 @@ For PCs that cannot reach the vendors, even through a mirror.
 
 ## 10. Intune remediation reporting
 
+The Central page (1.5.0) shows what each PC installed, what failed and what waits. What is left is the same for remediations:
+
 - A view in Fleet of how remediations ran: how many devices found updates, how many installed them, and which ones failed or are waiting for a restart.
 
 ## 11. Rings by model and BIOS in Fleet
 
-- Set the ring per model, or per BIOS version, in Fleet, and see which ring each PC is in and what it waits for.
+Groups in the central settings (1.5.0) can set a ring for chosen PCs. What is left:
+
+- Set the ring per model, or per BIOS version, and see which ring each PC is in and what it waits for.
 - Show which model has not got a Pilot PC yet.
 
 ## 12. Teams presence
@@ -83,4 +89,18 @@ For PCs that cannot reach the vendors, even through a mirror.
 
 ## 14. Report to TrackVice
 
+PCs can write a status report to a store of your own (1.5.0). What is left:
+
 - Send the Smart updates status of a PC to TrackVice, so a new PC shows what was installed and what waits.
+
+## 15. A round on real systems for 1.5
+
+- Run the list in [docs/TESTING.md](docs/TESTING.md#12-patchvice-150-on-real-systems) against a real storage account, Entra sign-in, Intune tenant and file share, and fix what it finds.
+
+## 16. Other Azure clouds
+
+- The central store works in the public Azure cloud only. Add the government and national clouds.
+
+## 17. Firmware of parts the PC maker does not cover
+
+- Firmware for retail SSDs, docks and monitors that are not in the catalog of the PC maker, with the same checks as other updates.

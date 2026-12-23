@@ -128,7 +128,26 @@ xvfb-run -a -s "-screen 0 1600x1000x24" mono /tmp/pvs/PatchVice.exe --demo dell 
 xvfb-run -a -s "-screen 0 1600x1000x24" mono /tmp/pvs/PatchVice.exe --demo dell --page fleet --select approvals --theme vice --size 1272x973 --shot docs/images/patchvice-approvals.png
 ```
 
-`--page` is `home`, `updates`, `drivers`, `software`, `history`, `fleet`, `packages` or `settings`. `--select` picks a state a page has more than one of: Updates has `details`, `all`, `install` and `done`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.
+The other pictures use the same command with these values. The screen must be larger than the picture, for example `-screen 0 1920x1800x24`, or the picture is blank. The picture comes out a little smaller than `--size`.
+
+| Picture | `--demo` | `--page` | `--select` | `--size` |
+|---|---|---|---|---|
+| `patchvice-smart.png` | dell | smart | | 1280x1500 |
+| `patchvice-notice.png` | dell | smart | notice-restart | 1280x800, then cut to the notice |
+| `patchvice-compare.png` | dell | compare | | 1272x1380 |
+| `patchvice-bios-settings.png` | dell | biossettings | | 1272x773 |
+| `patchvice-fleet-smart.png` | dell | fleet | smart | 1272x973 |
+| `patchvice-fleet-holds.png` | dell | fleet | holds | 1272x973 |
+| `patchvice-fleet-security.png` | dell | fleet | security | 1272x773 |
+| `patchvice-smart-rollout.png` | dell | packages | smart-rollout | 1400x900 |
+| `patchvice-central-devices.png` | dell | central | devices | 1680x1450 |
+| `patchvice-central-approvals.png` | dell | central | approvals | 1420x1150 |
+| `patchvice-central-holds.png` | dell | central | holds | 1420x1130 |
+| `patchvice-central-settings.png` | dell | central | settings | 1300x1800 |
+| `patchvice-central-setup.png` | dell | central | setup | 1300x1320 |
+| `patchvice-remote.png` | lenovo | remote | | 1300x1500 |
+
+`--page` is `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings`. `--select` picks a state a page has more than one of: Updates has `details`, `all`, `install` and `done`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.
 
 Look at every picture before you keep it, and make sure no real name, tenant, user or computer is in it. Remove pictures that no page links to, and check the rest with `release-check.sh`: a picture with a Linux path in its text must be taken again.
 
@@ -142,6 +161,7 @@ The full test steps for a Windows PC are in [TESTING.md](TESTING.md). This list 
 - [ ] The command line: `/scan`, `/detect`, `/install`, `/dryrun`, `/kind bios`, the JSON report and the exit codes 0, 1, 2, 3010 and 4.
 - [ ] The policies `ReadOnly`, `DisableBiosUpdates`, `AllowedKinds`, `RequireAcPower`, the three catalog mirrors, `DisableGraphSignIn`, `DisableUpdateCheck` and `DisableUsageData`.
 - [ ] Fleet, Driver approvals and a published BIOS app in a test tenant, and the driver pack and remediation scripts.
+- [ ] The central store, approve first, central settings, Remote PC and the Intune ring profiles, when the release changes them (see [TESTING.md](TESTING.md)).
 - [ ] The MSI: a clean install, an upgrade over the previous release, and an uninstall.
 - [ ] The update from the previous release, once published: Settings > Updates, then Install.
 - [ ] Usage data: the question on a fresh profile, **What is sent**, and turning it off.

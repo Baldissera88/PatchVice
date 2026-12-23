@@ -6,7 +6,7 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.5.0** (latest) | | | |
+| **1.5.0** (latest) | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | Import the new template |
 | 1.4.7 | **Starts at** takes a time you type (12:15), not only half hours from the list | |
 | 1.4.6 | Updates PatchVice cannot check now say "Can't check" with "Install manually if you need it." first, instead of "Not sure" | |
 | 1.4.5 | SSD firmware packages that do not name a drive: PatchVice now reads the package readme to tell "Not for this PC" from "Not sure" | |
@@ -39,7 +39,47 @@ All versions of PatchVice, newest first.
 |---|---|
 | Product code | `{B6CE69AC-F701-41DC-8C30-FA7C1F8D805A}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
-| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.5.0.zip`, `SHA256SUMS.txt` |
+
+PatchVice can now be managed from one place. The guide for this is [docs/CENTRAL.md](docs/CENTRAL.md). Everything here is off until you set it up.
+
+### Added
+
+- **Central store.** A file share in your network, or an Azure storage account (public Azure cloud), holds the reports of the PCs, the approval list, the holds and the settings. PatchVice has no server of its own. PatchVice makes the set-up script for you (**Central**, **Setup**, or `/central /setup`) and never runs it.
+- **Roles that the store enforces.** Three groups, **PatchVice Admins**, **PatchVice Operators** and **PatchVice Readers**: Entra groups for Azure storage, Active Directory groups for a file share. The page offers only what your role allows, and the store refuses the rest.
+- **Central page** with the tabs Devices, Approvals, Holds, Settings and Setup, and `/central /status`.
+- **Approve first.** With the policy `RequireApproval`, Smart updates installs an update on the Early and Broad rings only after a person approved it. Holds still win. When the list cannot be read and there is no copy young enough, nothing that needs approval is installed. Manual installs are not affected. `/approvals` reads and changes the list from the command line.
+- **Central settings.** Set Smart updates for all PCs or for groups, without Group Policy or Intune. They apply only on a PC that has no Smart updates settings policy.
+- **Status report.** With the policy `StatusDrop`, each PC writes a report at the end of every run: what waits and why, and what was installed or failed. It holds no user name, serial number or IP address. The PC also keeps one report a day for 30 days.
+- **Remote PC page.** See what waits on another PC and why, its history and log, export them, and ask PatchVice Service there to **Check now**.
+- **Ring settings as Intune policy.** **Packages**, **Smart updates rollout** can make one configuration profile per ring in Intune, after a preview, and assign it to a group.
+- **Fleet, Smart updates** can take its data from the central store (**Source**).
+- **Export CSV** on the Updates page. **Open the reports folder** and **Export the plan** on the Smart updates page.
+
+### Changed
+
+- The PV1 line has `apw=` (updates that wait for approval), left out when approval is not required. Upload the status script to Intune again to get it.
+- With `SettingsFeed` set and no Smart updates settings policy, PatchVice Service runs the agent daily even when Smart updates is off, so that a central "On" can arrive.
+- The saved copy of the hold feed no longer holds the address of the feed, only a hash of it, because the address can contain a key.
+
+### Policies
+
+Eleven new policies, 89 in all. **The templates of 1.4.0 do not cover this version.** Use `PatchVice-ADMX-1.5.0.zip`: for Group Policy replace the files in the Central Store, for Intune import `PatchVice-1.5.admx` next to the old one (see the README in the zip). No existing policy changed its name, key or value.
+
+- Approve first: `RequireApproval`, `ApprovalFeed`, `ApprovalFeedMaxAgeDays`, `ApprovalRings`.
+- Central store: `StatusDrop`, `SettingsFeed`, `SettingsFeedMaxAgeDays`, `CentralGroup`, `CentralStore`, `CentralClientId`, `CentralTenant`.
+
+### Not yet checked on real systems
+
+Version 1.5.0 was built and tested against stand-ins, not against real services. It has not yet been run against:
+
+- a real Azure storage account and Entra sign-in,
+- a real Intune tenant (publishing and assigning the ring profiles),
+- a real file share and a real administrative share,
+- **Check now** with a real PatchVice Service on another PC,
+- the set-up scripts.
+
+Do a test round on lab PCs and a test tenant before you use these parts in production. The list is in [docs/TESTING.md](docs/TESTING.md).
 
 ## PatchVice 1.4.7
 
