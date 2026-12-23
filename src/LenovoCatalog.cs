@@ -588,6 +588,7 @@ namespace PatchVice
             if (sv != null)
             {
                 u.Extra["YourDrive"] = sv.YourDrive ?? "";
+                StorageFirmware.Remember(u, sv); // 1.5.1
                 if (sv.Result == StorageResult.NotApplicable)
                 {
                     f.State = UpdateState.NotApplicable;
@@ -713,6 +714,7 @@ namespace PatchVice
             if (f.State == UpdateState.Available && !hasHash) f.Reason += " Lenovo gives no checksum, so it is not selected.";
             else if (f.State == UpdateState.Available && !canInstall) f.Reason += " It has no install step PatchVice can run, so it is not selected.";
             else if (f.State == UpdateState.Available && note != null) f.Reason += " It is not selected.";
+            if (sv != null) StorageFirmware.ApplyMakerTool(f); // 1.5.1
             return f;
         }
 

@@ -57,7 +57,7 @@ namespace PatchVice
 
         public SmartPage()
         {
-            policyBar = new NoticeBar("Set by your administrator. The values below are read only.", Chips.Accent, Glyph.Shield, null, null);
+            policyBar = new NoticeBar(SmartPolicyText.ReadOnlyText, Chips.Accent, Glyph.Shield, SmartPolicyText.CopyAction, delegate { CopyPolicyValues(); }); // 1.5.1
             adminBar = new NoticeBar("Changing Smart updates needs administrator rights. You can read everything here as you are.", Chips.Warn, Glyph.Shield, "Restart as administrator", delegate
             {
                 string err = PcService.RestartAsAdmin();
@@ -213,6 +213,7 @@ namespace PatchVice
             if (Demo)
             {
                 settings = DemoSmart.Settings();
+                settings.FromPolicy = demoPolicy; // 1.5.1
                 smart = DemoSmart.Status(now);
                 history = DemoSmart.History(now);
             }
@@ -266,6 +267,7 @@ namespace PatchVice
                 runNow.Visible = on;
                 runNow.Enabled = on;
                 policyBar.Visible = settings.FromPolicy;
+                if (settings.FromPolicy) policyBar.Message = SmartPolicyText.BarText(PolicyValue, PolicyFromUser); // 1.5.1
                 adminBar.Visible = !settings.FromPolicy && !Wiring.IsAdmin;
 
                 bool restart = smart != null && smart.Enabled && (smart.Notice == NoticeLevel.RestartNeeded || smart.Notice == NoticeLevel.DeadlineSoon || smart.Notice == NoticeLevel.Countdown);
@@ -387,8 +389,8 @@ namespace PatchVice
                     SmartRow r = new SmartRow();
                     r.Primary = p.Finding.Update.Title;
                     r.Chip = SmartPageText.KindLabel(p.Finding.Update.Kind);
-                    r.Secondary = p.Text;
-                    if (p.NotBefore.HasValue) r.Right = "from " + p.NotBefore.Value.ToString("ddd d MMM", System.Globalization.CultureInfo.InvariantCulture);
+                    r.Secondary = SmartPageText.WaitLine(p, now); // 1.5.1
+                    r.Right = SmartPageText.WhenText(p); // 1.5.1
                     rows.Add(r);
                 }
                 if (g.Value.Count > 6)
@@ -699,11 +701,37 @@ namespace PatchVice
             return l;
         }
 
-        // --select notice-restart, notice-deadline, notice-countdown, notice-info, notice-confirm: the card of a notice on a made-up desktop.
+        // 1.5.1: the policy values behind the read only settings; a demo shows made-up ones.
+        bool demoPolicy;
+
+        object PolicyValue(string name)
+        {
+            if (!Demo) return Policy.SmartValue(name);
+            object v;
+            return DemoSmart.PolicyValues().TryGetValue(name, out v) ? v : null;
+        }
+
+        bool PolicyFromUser(string name)
+        {
+            return !Demo && Policy.SmartIsUserPolicy(name);
+        }
+
+        void CopyPolicyValues()
+        {
+            string text = SmartPolicyText.CopyText(PolicyValue, PolicyFromUser);
+            if (!Menus.Copy(text)) return;
+            Log("Copied the policy values.");
+            if (Host != null) Host.Note("Copied the policy values.");
+        }
+
+        public NoticeBar PolicyBar { get { return policyBar; } }
+
+        // --select policy: settings that a policy sets. --select notice-restart, notice-deadline, notice-countdown, notice-info, notice-confirm: the card of a notice on a made-up desktop.
         public override void Shot(ShotRequest r)
         {
-            Reload();
             string sel = r != null ? r.Select : null;
+            demoPolicy = sel == "policy"; // 1.5.1
+            Reload();
             if (sel == null || !sel.StartsWith("notice", StringComparison.Ordinal)) return;
             string kind = sel.Length > 7 ? sel.Substring(7) : "restart";
             bool confirm = kind == "confirm";

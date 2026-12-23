@@ -22,6 +22,9 @@ namespace PatchVice
         public string Agent;
         public DateTime? AgentAt;
         public List<RunningVersion> Notifiers = new List<RunningVersion>();
+        // 1.5.1: for "Starting": whether PatchVice Service runs, and when it, the PC and this session started (null: not known).
+        public bool ServiceRunning;
+        public DateTime? ServiceStarted, Booted, SessionStarted;
     }
 
     public sealed class SmartVersionRow
@@ -30,6 +33,8 @@ namespace PatchVice
         public string Version;
         public string Detail;
         public bool Warn;
+        // 1.5.1: the version before is still running shortly after an update. Not a warning.
+        public bool Updating;
     }
 
     public static class SmartVersionRules
@@ -49,6 +54,48 @@ namespace PatchVice
         {
             if (string.IsNullOrEmpty(installed) || string.IsNullOrEmpty(running) || Same(installed, running)) return false;
             return installedSince.HasValue && now - installedSince.Value > Grace;
+        }
+
+        // 1.5.1: the tray is started by the service or at sign-in, and needs a moment.
+        public static readonly TimeSpan StartingFor = TimeSpan.FromMinutes(2);
+
+        public static bool IsStarting(bool serviceRunning, DateTime? serviceStarted, DateTime? booted, DateTime? sessionStarted, DateTime now)
+        {
+            return serviceRunning && (Recent(serviceStarted, now) || Recent(booted, now) || Recent(sessionStarted, now));
+        }
+
+        static bool Recent(DateTime? at, DateTime now)
+        {
+            return at.HasValue && now - at.Value < StartingFor && at.Value <= now.AddMinutes(1);
+        }
+
+        // 1.5.1: true when the part still runs an older version, at most 10 minutes after the install.
+        public static bool IsUpdating(string installed, string running, DateTime? installedSince, DateTime now)
+        {
+            if (string.IsNullOrEmpty(installed) || string.IsNullOrEmpty(running) || Same(installed, running)) return false;
+            return installedSince.HasValue && now - installedSince.Value <= Grace && Updates.IsNewer(installed, running);
+        }
+
+        public static string UpdatingText(string running)
+        {
+            return "Updating: " + running + " is still running and is replaced at its next start.";
+        }
+
+        // 1.5.1: when the installed version was put there. Windows Installer gives an installed file the dates of the file in the
+        // package (the time it was built), so the install folder counts too: it changes when files in it are replaced. The folder
+        // counts only under Program Files, where nothing else writes to it. Times that lie ahead are left out.
+        public static DateTime? InstallTime(DateTime? fileCreated, DateTime? fileWritten, DateTime? folderWritten, string exe, string[] programFiles, DateTime now)
+        {
+            bool installed = false;
+            if (exe != null && programFiles != null)
+                foreach (string pf in programFiles)
+                    if (!string.IsNullOrEmpty(pf) && exe.StartsWith(pf.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+                        && exe.Length > pf.TrimEnd('\\', '/').Length && (exe[pf.TrimEnd('\\', '/').Length] == '\\' || exe[pf.TrimEnd('\\', '/').Length] == '/'))
+                        installed = true;
+            DateTime? best = null;
+            foreach (DateTime? t in new DateTime?[] { fileCreated, fileWritten, installed ? folderWritten : null })
+                if (t.HasValue && t.Value <= now.AddMinutes(5) && (!best.HasValue || t.Value > best.Value)) best = t;
+            return best;
         }
 
         public static bool IsAlive(RunningVersion r, DateTime now)
@@ -78,6 +125,8 @@ namespace PatchVice
                 a.Detail = v.AgentAt.HasValue ? "Last run " + v.AgentAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "." : null;
                 a.Warn = Differs(v.Installed, v.Agent, v.InstalledSince, now);
                 if (a.Warn) a.Detail = "Last ran as " + v.Agent + ". It uses the installed version at its next run.";
+                a.Updating = IsUpdating(v.Installed, v.Agent, v.InstalledSince, now); // 1.5.1
+                if (a.Updating) a.Detail = UpdatingText(v.Agent);
             }
             rows.Add(a);
 
@@ -91,6 +140,8 @@ namespace PatchVice
                 r.Version = n.Version;
                 r.Warn = Differs(v.Installed, n.Version, v.InstalledSince, now);
                 r.Detail = r.Warn ? "It switches to the installed version by itself. If it does not, sign out and in again." : null;
+                r.Updating = IsUpdating(v.Installed, n.Version, v.InstalledSince, now); // 1.5.1
+                if (r.Updating) r.Detail = UpdatingText(n.Version);
                 rows.Add(r);
             }
             if (!any)
@@ -98,6 +149,11 @@ namespace PatchVice
                 SmartVersionRow r = new SmartVersionRow();
                 r.Name = "Tray notifier";
                 r.Version = "not seen running";
+                if (IsStarting(v.ServiceRunning, v.ServiceStarted, v.Booted, v.SessionStarted, now)) // 1.5.1
+                {
+                    r.Version = "Starting";
+                    r.Detail = "The tray program is starting. It can take a minute or two.";
+                }
                 rows.Add(r);
             }
             return rows;
@@ -177,7 +233,8 @@ namespace PatchVice
             try
             {
                 string exe = AppInfo.Location;
-                if (!string.IsNullOrEmpty(exe) && File.Exists(exe)) v.InstalledSince = File.GetCreationTime(exe);
+                if (!string.IsNullOrEmpty(exe) && File.Exists(exe)) // 1.5.1
+                    v.InstalledSince = InstallTime(File.GetCreationTime(exe), File.GetLastWriteTime(exe), Directory.GetLastWriteTime(Path.GetDirectoryName(exe)), exe, AppShadow.ProgramFilesFolders(), DateTime.Now);
             }
             catch (Exception) { }
             if (status != null)
@@ -206,6 +263,10 @@ namespace PatchVice
                 }
                 catch (Exception) { }
             }
+            // 1.5.1: only needed when no notifier is seen.
+            alive = false;
+            foreach (RunningVersion r in v.Notifiers) if (IsAlive(r, DateTime.Now)) alive = true;
+            if (!alive) SmartStartFacts.Fill(v, DateTime.Now);
             return v;
         }
 

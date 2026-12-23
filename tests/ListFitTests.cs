@@ -39,6 +39,33 @@ namespace PatchVice.Tests
             }
         }
 
+        // 1.5.1: a list on a tab that was hidden while the window grew fills its width when it is shown.
+        public static void TestListShownAgainFillsItsWidth()
+        {
+            if (Type.GetType("Mono.Runtime") != null && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) { T.Skip("ListFitTests: no display"); return; }
+            using (Form f = new Form())
+            {
+                ListView lv = PcLists.Make("Test", 2, "A|100", "B|100", "Error|100");
+                Panel tab = new Panel();
+                tab.Dock = DockStyle.Fill;
+                lv.Dock = DockStyle.Fill;
+                tab.Controls.Add(lv);
+                f.Controls.Add(tab);
+                f.Width = 600; f.Height = 500;
+                f.Show();
+                tab.Visible = false;
+                f.Width = 1300;
+                Application.DoEvents();
+                tab.Visible = true;
+                Application.DoEvents();
+                int sum = 0;
+                for (int i = 0; i < lv.Columns.Count; i++) sum += lv.Columns[i].Width;
+                T.Check(Math.Abs(sum - lv.ClientSize.Width) <= 2, "no empty strip after the last column (" + sum + " of " + lv.ClientSize.Width + ")");
+                T.Check(lv.Columns[2].Width > lv.Columns[0].Width * 3, "the last column takes the rest");
+                f.Close();
+            }
+        }
+
         // A dense list with many columns does not squeeze them: it scrolls sideways.
         public static void TestCompactListKeepsItsWidths()
         {

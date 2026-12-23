@@ -251,6 +251,7 @@ namespace PatchVice
                 w.Str("Kind", u.Kind.ToString());
                 w.Str("Version", u.Version);
                 w.Num("Size", u.Size);
+                NDate(w, "Released", u.ReleaseDate); // 1.5.1: the pages show each update's own date
             }
             w.Str("Action", p.Action.ToString());
             w.Str("Reason", p.Reason.ToString());
@@ -272,6 +273,7 @@ namespace PatchVice
             u.Title = Str(d, "Title");
             u.Kind = Enum<UpdateKind>(d, "Kind", UpdateKind.Other);
             u.Version = Str(d, "Version");
+            u.ReleaseDate = Date(d, "Released"); // 1.5.1
             long? size = Json.Long(Json.Get(d, "Size"));
             u.Size = size.HasValue && size.Value > 0 ? size.Value : 0;
             UpdateFinding f = new UpdateFinding();

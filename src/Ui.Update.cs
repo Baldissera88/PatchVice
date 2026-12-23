@@ -311,7 +311,7 @@ namespace PatchVice
             {
                 Settings.Remove(Updates.ExpectedPref);
                 string still = Updates.NotInstalled(expected, AppInfo.Version);
-                if (still == null) Telemetry.Count("update_installed");
+                if (still == null) { Telemetry.Count("update_installed"); NoteUpdateTiming(); } // 1.5.1
                 else
                 {
                     System.Windows.Forms.Timer once = new System.Windows.Forms.Timer();

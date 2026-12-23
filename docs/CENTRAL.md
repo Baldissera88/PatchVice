@@ -96,7 +96,7 @@ Add people to the three groups. A new membership counts from their next sign-in 
 
 ## Set the policy values
 
-The values file lists what to set. Use `PatchVice-ADMX-1.5.0.zip` from the release. **The templates of 1.4.0 do not have these settings.**
+The values file lists what to set. Use `PatchVice-ADMX-1.5.1.zip` from the release. **The templates of 1.4.0 do not have these settings.**
 
 - **Group Policy:** copy `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` to the Central Store, and make a GPO.
 - **Intune:** **Devices**, **Configuration**, **Import ADMX**, upload `Intune\PatchVice-1.5.admx` and `Intune\en-US\PatchVice-1.5.adml`, wait for **Available**, then make an Imported Administrative templates profile.

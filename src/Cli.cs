@@ -12,7 +12,7 @@ namespace PatchVice
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool AttachConsole(int processId);
 
-        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback", "compare", "switch", "secureboot", "fleetholds", "approvals", "central" }; // 1.5 (A)
+        static readonly string[] Words = { "notify", "scan", "install", "detect", "help", "?", "h", "agent", "register", "unregister", "smartstatus", "smartreset", "restartnotices", "version", "provision", "serviceconfig", "biossettings", "rollback", "compare", "switch", "secureboot", "fleetholds", "approvals", "central", "updatetiming" }; // 1.5 (A) // 1.5.1
 
         // True when the first argument is one of the command line modes: /scan /install /detect /help /? (also - and -- forms).
         public static bool Handles(string[] args)
@@ -56,6 +56,7 @@ namespace PatchVice
             deps.Rollback = delegate (CliArgs ra) { return RollbackCli.Run(ra, Say, RollbackCli.NewService(), Wiring.NewHistory()); };
             if (FleetHoldCli.Handles(args)) { int holdCode = FleetHoldCli.Run(args, Say); Flush(); return holdCode; }
             if (ApprovalCli.Handles(args)) { int approvalCode = ApprovalCli.Run(args, Say); Flush(); return approvalCode; } // 1.5 (A)
+            if (UpdateTimingCli.Handles(args)) { int timingCode = UpdateTimingCli.Run(args, Say); Flush(); return timingCode; } // 1.5.1
             // 1.5 (D1): the central store
             if (CentralCli.Handles(args)) { int centralCode = CentralCli.Run(args, Say); Flush(); return centralCode; }
             // 1.4 (C): /compare and /switch
