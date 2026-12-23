@@ -135,14 +135,28 @@ namespace PatchVice
     {
         // Null when the reports could not be read at all.
         public List<FleetReport> Reports;
-        // False when some reports are missing from the list: the rules about missing things then do not run.
+        // False when the list of reports was cut: the rules about missing things then do not run.
         public bool ReportsComplete;
+        // 1.6 review: PCs whose report file is there but cannot be read. Only they are unknown; the rules run for all others.
+        public readonly List<string> Unread = new List<string>();
         // Null when the file could not be read.
         public HoldFeed Holds;
         public ApprovalFeed Approvals;
         // Only meaningful when Holds is not null.
         public AlertPause Pause;
         public readonly List<string> Problems = new List<string>();
+        // 1.6 review: problems that stay until somebody repairs something, by what they are about. Told once until they change;
+        // Problems (the network, a right) are told once a day.
+        public readonly Dictionary<string, string> Lasting = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public List<string> AllProblems()
+        {
+            List<string> l = new List<string>(Problems);
+            l.AddRange(Lasting.Values);
+            return l;
+        }
+
+        public const string InReports = "reports", InHolds = "holds", InApprovals = "approvals";
 
         // Reads and lists; nothing is written.
         public static AlertInput Read(ICentralStore store, CancellationToken cancel)
@@ -152,9 +166,10 @@ namespace PatchVice
             {
                 CentralReportSet set = CentralReports.Load(store, null, CentralReports.MaxReports, null, cancel);
                 i.Reports = set.Reports;
-                i.ReportsComplete = !set.Capped && set.Skipped == 0;
-                if (!i.ReportsComplete)
-                    i.Problems.Add("Not all reports of the PCs could be read" + (set.Skipped > 0 ? " (" + N(set.Skipped) + (set.Skipped == 1 ? " file" : " files") + ")" : "") + ", so PCs that stopped reporting were not looked for.");
+                i.ReportsComplete = !set.Capped;
+                i.Unread.AddRange(set.Unread);
+                if (set.Capped)
+                    i.Lasting[AlertInput.InReports] = "There are more than " + N(CentralReports.MaxReports) + " reports, so not all were read and PCs that stopped reporting were not looked for.";
             }
             catch (CentralException ex) { i.Problems.Add("The reports of the PCs could not be read. " + ex.Message); }
             try
@@ -162,7 +177,7 @@ namespace PatchVice
                 CentralFile f = store.Read(CentralPart.Control, CentralNames.Holds);
                 string error = null;
                 i.Holds = f == null ? new HoldFeed() : HoldFeed.Parse(f.Text, out error);
-                if (i.Holds == null) i.Problems.Add("The holds could not be read. " + error);
+                if (i.Holds == null) i.Lasting[InHolds] = "The hold list is not valid, so PCs do not read it. " + error;
                 else if (f != null) i.Pause = AlertHooks.PauseFromHoldText(f.Text);
             }
             catch (CentralException ex) { i.Problems.Add("The holds could not be read. " + ex.Message); }
@@ -171,7 +186,7 @@ namespace PatchVice
                 CentralFile f = store.Read(CentralPart.Control, CentralNames.Approvals);
                 string error = null;
                 i.Approvals = f == null ? new ApprovalFeed() : ApprovalFeed.Parse(f.Text, out error);
-                if (i.Approvals == null) i.Problems.Add("The approvals could not be read. " + error);
+                if (i.Approvals == null) i.Lasting[InApprovals] = "The approval list is not valid, so PCs do not read it. " + error;
             }
             catch (CentralException ex) { i.Problems.Add("The approvals could not be read. " + ex.Message); }
             return i;
@@ -303,7 +318,8 @@ namespace PatchVice
     // One thing that is so right now. Id stays the same while it lasts.
     public sealed class AlertEvent
     {
-        public const string Unreadable = "unreadable", Paused = "pause", PauseEnded = "pauseend", Failed = "failed", Held = "held", Approval = "approval", Silent = "silent";
+        // Unreadable: Id ends in the day. Broken: in what it is about and the sentence. Unread: in the PC (1.6 review).
+        public const string Unreadable = "unreadable", Broken = "broken", Unread = "unread", Paused = "pause", PauseEnded = "pauseend", Failed = "failed", Held = "held", Approval = "approval", Silent = "silent";
 
         public string Id, Kind, Text;
 
@@ -339,6 +355,9 @@ namespace PatchVice
         public static List<AlertEvent> Evaluate(AlertInput input, AlertOptions o, AlertState state, DateTime nowUtc)
         {
             List<AlertEvent> l = new List<AlertEvent>();
+            foreach (KeyValuePair<string, string> p in input.Lasting) // 1.6 review
+                l.Add(new AlertEvent(AlertEvent.Broken, p.Key + "|" + AlertText.Plain(p.Value, AlertText.MaxLine), AlertText.Plain(p.Value, AlertText.MaxLine)));
+            foreach (string pc in input.Unread) l.Add(new AlertEvent(AlertEvent.Unread, pc.ToUpperInvariant(), pc)); // 1.6 review
             if (input.Problems.Count > 0)
                 l.Add(new AlertEvent(AlertEvent.Unreadable, nowUtc.ToString("yyyy-MM-dd", Inv), AlertText.Plain(string.Join(" ", input.Problems.ToArray()), AlertText.MaxLine)));
             if (o.PauseRule && input.Holds != null) Pauses(input.Pause, state, nowUtc, l);
@@ -346,10 +365,19 @@ namespace PatchVice
             if (o.HeldRule && input.Holds != null) Holds(input.Holds, nowUtc, l);
             bool approvalsKnown = input.Reports != null && input.Holds != null && input.Approvals != null;
             if (o.ApprovalRule && approvalsKnown) Approvals(input, o.ApprovalDays, state, nowUtc, l);
-            // A PC that could not be read is not a PC that stopped reporting.
+            // A PC that could not be read is not a PC that stopped reporting: it is not among the reports.
             if (o.SilentRule && input.Reports != null && input.ReportsComplete) Silent(input.Reports, o.SilentDays, nowUtc, l);
             Forget(input, o, state, l, nowUtc);
             return l;
+        }
+
+        // 1.6 review: true when what is not in the reports is really gone. A file that has just become unreadable can hide a PC for
+        // one run, so nothing is forgotten then; once it was told, the others count as complete, so one bad file does not stop the
+        // rules for ever.
+        static bool Settled(AlertInput input, AlertState state)
+        {
+            return input.Reports != null && input.ReportsComplete &&
+                input.Unread.TrueForAll(delegate (string pc) { return state.Sent.ContainsKey(AlertEvent.Unread + "|" + pc.ToUpperInvariant()); });
         }
 
         static void Pauses(AlertPause p, AlertState state, DateTime nowUtc, List<AlertEvent> l)
@@ -481,7 +509,7 @@ namespace PatchVice
                 l.Add(new AlertEvent(AlertEvent.Approval, id, "Waits for approval since " + Day(since) + " or longer: " + AlertText.Plain(row.Title, 100) +
                     (row.Version == null ? "" : " " + AlertText.Plain(row.Version, 40)) + " (" + N(row.ForApproval) + (row.ForApproval == 1 ? " PC)" : " PCs)")));
             }
-            if (!input.ReportsComplete) return;
+            if (!Settled(input, state)) return;
             foreach (string id in new List<string>(state.Waiting.Keys))
                 if (!now.ContainsKey(id)) state.Waiting.Remove(id);
         }
@@ -502,7 +530,9 @@ namespace PatchVice
         {
             Dictionary<string, bool> current = new Dictionary<string, bool>(StringComparer.Ordinal);
             foreach (AlertEvent e in now) current[e.Id] = true;
-            bool reports = input.Reports != null && input.ReportsComplete;
+            bool reports = Settled(input, state);
+            Dictionary<string, bool> unread = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (string pc in input.Unread) unread[pc.ToUpperInvariant()] = true;
             bool holds = input.Holds != null;
             string today = AlertEvent.Unreadable + "|" + nowUtc.ToString("yyyy-MM-dd", Inv);
             foreach (string id in new List<string>(state.Sent.Keys))
@@ -514,9 +544,16 @@ namespace PatchVice
                 {
                     case AlertEvent.Failed: drop = !o.FailedRule || (reports && !current.ContainsKey(id)); break;
                     case AlertEvent.Held: drop = !o.HeldRule || (holds && !current.ContainsKey(id)); break;
-                    case AlertEvent.Silent: drop = !o.SilentRule || (reports && !current.ContainsKey(id)); break;
+                    case AlertEvent.Silent: drop = !o.SilentRule || (input.Reports != null && input.ReportsComplete && !unread.ContainsKey(id.Substring(bar + 1)) && !current.ContainsKey(id)); break;
                     case AlertEvent.Approval: drop = !o.ApprovalRule || (reports && holds && input.Approvals != null && !current.ContainsKey(id)); break;
                     case AlertEvent.Unreadable: drop = id != today; break;
+                    // 1.6 review: over when the thing was read and is no longer so.
+                    case AlertEvent.Unread: drop = input.Reports != null && !current.ContainsKey(id); break;
+                    case AlertEvent.Broken:
+                        string about = id.Substring(bar + 1);
+                        drop = !current.ContainsKey(id) && (about.StartsWith(AlertInput.InHolds + "|", StringComparison.Ordinal) ? input.Holds != null || input.Lasting.ContainsKey(AlertInput.InHolds) :
+                            about.StartsWith(AlertInput.InApprovals + "|", StringComparison.Ordinal) ? input.Approvals != null || input.Lasting.ContainsKey(AlertInput.InApprovals) : input.Reports != null);
+                        break;
                     // The start of a pause stays until its end has been sent.
                     case AlertEvent.Paused: drop = !o.PauseRule; break;
                     case AlertEvent.PauseEnded: drop = !o.PauseRule || !state.Sent.ContainsKey(AlertEvent.Paused + id.Substring(bar)); break;
@@ -549,8 +586,8 @@ namespace PatchVice
                 return m;
             }
             List<Line> lines = new List<Line>();
-            Line silent = null;
-            List<string> silentNames = new List<string>();
+            Line silent = null, unread = null;
+            List<string> silentNames = new List<string>(), unreadNames = new List<string>();
             foreach (AlertEvent e in events)
             {
                 if (state.Has(e.Id, channel)) continue;
@@ -563,6 +600,13 @@ namespace PatchVice
                     silentNames.Add(e.Text);
                     continue;
                 }
+                if (e.Kind == AlertEvent.Unread) // 1.6 review
+                {
+                    if (unread == null) lines.Add(unread = new Line());
+                    unread.Ids.Add(e.Id);
+                    unreadNames.Add(e.Text);
+                    continue;
+                }
                 Line one = new Line();
                 one.Text = e.Text;
                 one.Ids.Add(e.Id);
@@ -570,6 +614,7 @@ namespace PatchVice
             }
             if (silent != null)
                 silent.Text = (silentNames.Count == 1 ? "1 PC has" : N(silentNames.Count) + " PCs have") + " not reported for " + N(o.SilentDays) + " days or more: " + Names(silentNames);
+            if (unread != null) unread.Text = UnreadText(unreadNames);
             if (lines.Count == 0) return null;
             m.Title = "PatchVice alerts";
             int shown = lines.Count > MaxLines ? MaxLines - 1 : lines.Count;
@@ -580,6 +625,12 @@ namespace PatchVice
             }
             if (lines.Count > shown) m.Lines.Add(N(lines.Count - shown) + " more follow with the next run.");
             return m;
+        }
+
+        // 1.6 review
+        public static string UnreadText(List<string> pcs)
+        {
+            return "The report " + (pcs.Count == 1 ? "file of 1 PC" : "files of " + N(pcs.Count) + " PCs") + " cannot be read, so nothing is known about " + (pcs.Count == 1 ? "it: " : "them: ") + Names(pcs);
         }
 
         // The first message of a channel: what is there, in numbers with a few examples.
@@ -595,6 +646,8 @@ namespace PatchVice
             }
             List<AlertEvent> found;
             if (by.TryGetValue(AlertEvent.Unreadable, out found)) m.Lines.Add(found[0].Text);
+            if (by.TryGetValue(AlertEvent.Broken, out found)) foreach (AlertEvent e in found) m.Lines.Add(e.Text); // 1.6 review
+            if (by.TryGetValue(AlertEvent.Unread, out found)) m.Lines.Add(UnreadText(found.ConvertAll(delegate (AlertEvent e) { return e.Text; })));
             if (by.TryGetValue(AlertEvent.Paused, out found)) m.Lines.Add(found[0].Text);
             if (o.FailedRule) Count(m, by, AlertEvent.Failed, "Updates that failed on " + N(o.FailedOn) + " or more PCs: ");
             if (o.HeldRule) Count(m, by, AlertEvent.Held, "Updates on hold: ");
@@ -751,9 +804,12 @@ namespace PatchVice
             state.LastRunUtc = now;
             // Saved before anything is sent: when this fails, nothing is sent that would be sent again and again.
             state.Save(path);
-            foreach (string p in input.Problems) say(p);
+            List<string> problems = input.AllProblems(); // 1.6 review
+            foreach (string p in problems) say(p);
+            // One bad report file is said, but it does not make every run of the task a failed one.
+            if (input.Unread.Count > 0) say(AlertRules.UnreadText(new List<string>(input.Unread)) + ".");
 
-            bool failed = someUnusable || input.Problems.Count > 0;
+            bool failed = someUnusable || problems.Count > 0;
             foreach (IAlertChannel c in channels)
             {
                 List<string> ids;
@@ -854,11 +910,13 @@ if (-not (Test-Path -LiteralPath $ProgramPath -PathType Leaf)) {
 # The quotes keep a path with spaces in one piece.
 $action = New-ScheduledTaskAction -Execute ('""{0}""' -f $ProgramPath) -Argument '/central /alerts'
 $at = [DateTime]::ParseExact($Time, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+$trigger = New-ScheduledTaskTrigger -Daily -At $at
 if ($EveryHours -gt 0) {
-    $trigger = New-ScheduledTaskTrigger -Once -At $at -RepetitionInterval (New-TimeSpan -Hours $EveryHours)
-}
-else {
-    $trigger = New-ScheduledTaskTrigger -Daily -At $at
+    # -Daily takes no repetition, so it comes from a second trigger that is only used for that. The duration is given: what
+    # -Once does without one is not documented and has differed between versions of Windows, and [TimeSpan]::MaxValue is refused
+    # by Windows Server 2016. A daily trigger that repeats for 1 day is what Task Scheduler itself offers, and it starts afresh
+    # every day at the time above.
+    $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At $at -RepetitionInterval (New-TimeSpan -Hours $EveryHours) -RepetitionDuration (New-TimeSpan -Days 1)).Repetition
 }
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 

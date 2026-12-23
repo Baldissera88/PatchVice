@@ -67,7 +67,10 @@ namespace PatchVice
         public const string PauseTextKey = "PauseText";
         public const string PauseUntilKey = "PauseUntil";
 
-        sealed class PauseBox { public bool Paused; public string Text; public DateTime? UntilUtc; public bool? HoldFeed; }
+        // 1.6 review: which pause it is, so that Central counts only the PCs that have the pause of the store.
+        public const string PauseSinceKey = "PauseSince";
+
+        sealed class PauseBox { public bool Paused; public string Text; public DateTime? UntilUtc, SinceUtc; public bool? HoldFeed; }
         static readonly ConditionalWeakTable<SmartStatus, PauseBox> pauses = new ConditionalWeakTable<SmartStatus, PauseBox>();
 
         static PauseBox PauseOf(SmartStatus s, bool make)
@@ -81,16 +84,18 @@ namespace PatchVice
         public static bool Paused(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused; }
         public static string PauseText(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused ? b.Text : null; }
         public static DateTime? PauseUntil(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused ? b.UntilUtc : null; }
+        public static DateTime? PauseSince(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused ? b.SinceUtc : null; }
         // Whether the policy HoldFeed is set; null when not known. Only for the report of the run, not written to status.json.
         public static bool? HoldFeed(SmartStatus s) { PauseBox b = PauseOf(s, false); return b == null ? null : b.HoldFeed; }
 
-        public static void SetPause(SmartStatus s, bool paused, string text, DateTime? untilUtc)
+        public static void SetPause(SmartStatus s, bool paused, string text, DateTime? untilUtc, DateTime? sinceUtc = null)
         {
             PauseBox b = PauseOf(s, true);
             if (b == null) return;
             b.Paused = paused;
             b.Text = paused ? text : null;
             b.UntilUtc = paused ? untilUtc : null;
+            b.SinceUtc = paused ? sinceUtc : null;
         }
 
         public static void SetHoldFeed(SmartStatus s, bool set)
@@ -105,11 +110,14 @@ namespace PatchVice
             if (!(v is bool) || !(bool)v) return;
             string text = Json.Get(status, PauseTextKey) as string;
             if (text != null && (text.Length > 300 || global::PatchVice.HoldFeed.HasControl(text))) text = null;
-            DateTime until;
-            DateTime? u = null;
-            if (DateTime.TryParseExact(Json.Get(status, PauseUntilKey) as string ?? "", "yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out until)) u = until;
-            SetPause(s, true, text, u);
+            SetPause(s, true, text, ReadUtc(status, PauseUntilKey), ReadUtc(status, PauseSinceKey));
+        }
+
+        static DateTime? ReadUtc(Dictionary<string, object> status, string key)
+        {
+            DateTime t;
+            return DateTime.TryParseExact(Json.Get(status, key) as string ?? "", "yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out t) ? (DateTime?)t : null;
         }
 
         static readonly ConditionalWeakTable<SmartStatus, Box> table = new ConditionalWeakTable<SmartStatus, Box>();

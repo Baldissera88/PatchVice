@@ -98,7 +98,9 @@ namespace PatchVice
                 }
             }
             // {{DATE()}} and {{TIME()}} are functions of Adaptive Cards.
-            return b.ToString().Replace("{{", "{ {");
+            string r = b.ToString();
+            while (r.Contains("{{")) r = r.Replace("{{", "{ {"); // 1.6 review: three in a row left two
+            return r;
         }
     }
 
@@ -305,7 +307,10 @@ namespace PatchVice
     {
         public void Send(AlertMailSettings server, MailMessage message)
         {
-            using (SmtpClient c = new SmtpClient(server.Host, server.Port))
+            // 1.6 review: .NET Framework 4.5 does not offer TLS 1.2 by default, and a run that only sends mail sets it nowhere else.
+            try { System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072; } catch (Exception) { }
+            SmtpClient c = new SmtpClient(server.Host, server.Port);
+            try
             {
                 c.DeliveryMethod = SmtpDeliveryMethod.Network;
                 c.EnableSsl = server.Tls;
@@ -314,6 +319,9 @@ namespace PatchVice
                 c.Timeout = 20000;
                 c.Send(message);
             }
+            // 1.6 review: the goodbye to the server comes after the message was taken. When it fails, the message must not count as
+            // not sent, or it would be sent again.
+            finally { try { c.Dispose(); } catch (Exception) { } }
         }
     }
 

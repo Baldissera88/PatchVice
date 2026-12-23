@@ -18,7 +18,8 @@ namespace PatchVice
             using (FolderCentralStore.TakeLock(path))
             {
                 feed.Pause = PauseOf(path);
-                SafeIo.WriteAtomic(path, new UTF8Encoding(false).GetBytes(feed.ToJson()));
+                // 1.6 review: the room a pause takes never costs a hold.
+                SafeIo.WriteAtomic(path, new UTF8Encoding(false).GetBytes(feed.Pause == null ? feed.ToJson() : feed.ToJsonWhole()));
             }
         }
 

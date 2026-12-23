@@ -365,7 +365,7 @@ namespace PatchVice
                 CentralRoleResult r = CentralRoles.Detect(store, azure && graph != null ? graph() : null, rights, cancel);
                 if (store is MemoryCentralStore) { r.Role = CentralRole.Admin; r.Assumed = false; r.HowFound = "Demo: nothing is sent or saved."; }
                 if (r.Role == CentralRole.None) Add(l, "Your role", GuideResult.Failed, r.HowFound, access);
-                else Add(l, "Your role", GuideResult.Ok, (r.Assumed ? "Could not be checked. " : CentralRoleResult.Name(r.Role) + ". ") + r.HowFound, null);
+                else Add(l, "Your role", r.Assumed ? GuideResult.NotRun : GuideResult.Ok, (r.Assumed ? "Could not be checked. " : CentralRoleResult.Name(r.Role) + ". ") + r.HowFound, null);
             }
             catch (CentralException ex) { Add(l, "Your role", GuideResult.Failed, ex.Message, access); }
             catch (GraphException ex) { Add(l, "Your role", GuideResult.Failed, ex.Message, "Sign in again and check again."); }
@@ -391,8 +391,13 @@ namespace PatchVice
                 if (l.Count == 0) return "No report yet. A PC sends one after its next Smart updates run. Look again later.";
                 CentralEntry newest = l[0];
                 foreach (CentralEntry e in l) if (e.ModifiedUtc > newest.ModifiedUtc) newest = e;
+                // 1.6 review: a file is not yet a report.
+                string pc = newest.Name.Substring(0, newest.Name.Length - ".json".Length), error = null;
+                CentralFile f = store.Read(CentralPart.Status, newest.Name);
+                if (f == null || FleetReport.Parse(f.Text, out error) == null)
+                    return "The newest file in the store, " + pc + ", is not a report that PatchVice can read. " + (error ?? "") + " Look again after the next Smart updates run of that PC.";
                 return (l.Count == 1 ? "1 report has" : l.Count.ToString(CultureInfo.InvariantCulture) + " reports have") + " arrived. The newest is from " +
-                    newest.Name.Substring(0, newest.Name.Length - ".json".Length) + ". The set-up works.";
+                    pc + ". The set-up works.";
             }
             catch (CentralException ex) { return ex.Message; }
         }

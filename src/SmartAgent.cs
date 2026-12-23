@@ -110,7 +110,7 @@ namespace PatchVice
         // 1.6 (P): whether the policy HoldFeed is set, for the report. Null: not set.
         public Func<bool> HoldFeedSet;
         // 1.4 (B, fleet hold): the hold feed, read at the start of a run (HoldFeedClient). Null: not used. The feed only adds holds.
-        // 1.6 (P): read once more before the first install, so nothing starts under a pause that could have been read.
+        // 1.6 (P): read once more before the first install, and before a later one when the last read is old, so nothing starts under a pause that could have been read.
         public Func<HoldFeedResult> HoldFeed;
         // 1.5 (A): the approval list, read once per run when approve first applies to this PC (ApprovalFeedClient). Null while approval
         // is required: nothing that needs approval installs.
@@ -155,7 +155,7 @@ namespace PatchVice
                     if (seen.Settings != null) { s.Enabled = seen.Settings.Enabled && seen.Settings.Mode != SmartMode.Off; s.Mode = seen.Settings.Mode; s.Ring = seen.Settings.Ring; } // 1.5 review: as the settings say
                     MarkPause(s, seen.Pause); SmartStatusExtra.SetHoldFeed(s, seen.HoldFeedSet); // 1.6 (P)
                     // 1.6 (P): a run that broke must not forget that the one before was paused.
-                    if (seen.Pause == null && SmartStatusExtra.Paused(seen.Previous)) SmartStatusExtra.SetPause(s, true, SmartStatusExtra.PauseText(seen.Previous), SmartStatusExtra.PauseUntil(seen.Previous));
+                    if (seen.Pause == null && SmartStatusExtra.Paused(seen.Previous)) SmartStatusExtra.SetPause(s, true, SmartStatusExtra.PauseText(seen.Previous), SmartStatusExtra.PauseUntil(seen.Previous), SmartStatusExtra.PauseSince(seen.Previous));
                     seen.Status = s;
                     d.Store.SaveStatus(s);
                 }
@@ -185,7 +185,7 @@ namespace PatchVice
         // 1.6 (P)
         static void MarkPause(SmartStatus s, HoldPause pause)
         {
-            SmartStatusExtra.SetPause(s, pause != null, pause == null ? null : PauseMerge.Text(pause), pause == null ? null : pause.Until);
+            SmartStatusExtra.SetPause(s, pause != null, pause == null ? null : PauseMerge.Text(pause), pause == null ? null : pause.Until, pause == null ? null : (DateTime?)pause.Since);
         }
 
         // While paused there is no deadline, and one that passed during a pause does not restart the PC at once: the deadline is
@@ -207,16 +207,56 @@ namespace PatchVice
         }
 
         // Reads the feed again in the middle of a run. It can only add a pause; a read that fails changes nothing.
-        static HoldPause PauseNow(SmartAgentDeps d, SmartSettings settings)
+        // 1.6 review: it also knows how old the last read is, so a long run looks again before each install and before a restart.
+        sealed class PauseWatch
         {
-            if (d.HoldFeed == null) return null;
-            try
+            public const int AgainMinutes = 2;
+            // A read that timed out took up to a minute: it is not repeated before every install.
+            public const int AfterFailureMinutes = 10;
+
+            readonly SmartAgentDeps d;
+            readonly SmartSettings settings;
+            DateTime last;
+            bool failed;
+
+            public PauseWatch(SmartAgentDeps d, SmartSettings settings, HoldFeedResult first)
             {
-                HoldFeedResult r = d.HoldFeed();
-                if (r != null && r.Pause != null && r.Pause.Covers(settings.Ring)) PauseMerge.Apply(settings, r.Pause);
+                this.d = d;
+                this.settings = settings;
+                Note(first);
             }
-            catch (Exception ex) { Log(d, "The hold feed was not read again: " + ex.Message); }
-            return PauseMerge.For(settings, d.System.Now);
+
+            void Note(HoldFeedResult r)
+            {
+                last = d.System.Now;
+                failed = r == null || r.Source == "cache" || (r.Source != "fresh" && !string.IsNullOrEmpty(r.Note));
+            }
+
+            // A clock that was set back counts as old.
+            bool Older(int minutes)
+            {
+                TimeSpan age = d.System.Now - last;
+                return age < TimeSpan.Zero || age >= TimeSpan.FromMinutes(minutes);
+            }
+
+            public bool Due { get { return d.HoldFeed != null && Older(failed ? AfterFailureMinutes : AgainMinutes); } }
+            // For the moments that always look again: not when the last read has just failed.
+            public bool MayRead { get { return d.HoldFeed != null && (!failed || Due); } }
+            public HoldPause Current { get { return PauseMerge.For(settings, d.System.Now); } }
+
+            public HoldPause Read()
+            {
+                if (d.HoldFeed == null) return Current;
+                HoldFeedResult r = null;
+                try
+                {
+                    r = d.HoldFeed();
+                    if (r != null && r.Pause != null && r.Pause.Covers(settings.Ring)) PauseMerge.Apply(settings, r.Pause);
+                }
+                catch (Exception ex) { Log(d, "The hold feed was not read again: " + ex.Message); }
+                Note(r);
+                return Current;
+            }
         }
 
         // 1.5 (B1): best effort. A failure is one line in the log and never changes the result of the run.
@@ -274,6 +314,7 @@ namespace PatchVice
             ApprovalMerge.ApplyFeed(settings, d.ApprovalFeed, Policy.RequireApproval, Policy.ApprovalRings, delegate (string t) { Log(d, t); });
             // 1.6 (P): "Pause everything" from the hold feed.
             PauseMerge.Apply(settings, feedResult == null ? null : feedResult.Pause);
+            PauseWatch watch = new PauseWatch(d, settings, feedResult); // 1.6 review
             HoldPause pause = PauseMerge.For(settings, now);
             seen.Pause = pause;
             bool pauseEnded = pause == null && SmartStatusExtra.Paused(previous);
@@ -387,7 +428,7 @@ namespace PatchVice
             if (toInstall.Count > 0)
             {
                 bool found = pause == null;
-                if (found) pause = PauseNow(d, settings);
+                if (found) pause = watch.Read();
                 if (pause != null)
                 {
                     toInstall.Clear();
@@ -400,6 +441,7 @@ namespace PatchVice
                 }
             }
 
+            List<UpdateFinding> remaining = findings; // 1.6 review
             bool rideAlong = signals.WindowsRestartPending && !state.RestartPendingSince.HasValue;
             bool restartAdded = false;
             // A BIOS or firmware update suspends BitLocker until the restart: that restart is not put off to a later window.
@@ -418,6 +460,12 @@ namespace PatchVice
                 InstallOptions o = d.Options(device) ?? new InstallOptions();
                 o.Device = device;
                 if (advisories != null) o.Cves = delegate (CatalogUpdate u) { return FleetReport.CvesOf(advisories, u); }; // 1.6 (R)
+                // 1.6 review: a pause stops a run that works through its list.
+                o.StopBefore = delegate
+                {
+                    HoldPause p = watch.Due ? watch.Read() : watch.Current;
+                    return p == null ? null : "Not run: " + PauseMerge.Text(p);
+                };
                 o.NoReboot = true;
                 o.AllowBiosOnBattery = false;
                 // Smart updates decide when to install, also on top of a restart that is waiting (ours or Windows').
@@ -525,10 +573,26 @@ namespace PatchVice
                 // 1.6 (P): installs take time. A pause set meanwhile holds back the restart.
                 if (pause == null)
                 {
-                    pause = PauseNow(d, settings);
+                    pause = watch.Current ?? (watch.MayRead ? watch.Read() : null); // 1.6 review
                     if (pause != null) { seen.Pause = pause; Log(d, PauseMerge.Text(pause)); StopForPause(d, state, previous, settings, now); }
                 }
+                remaining = left;
                 plan = PlanWith(d, left, settings, state, signals, device, sec);
+                if (pause != null) foreach (PlannedUpdate p in plan.Items) if (p.Action == SmartAction.InstallNow) PauseMerge.Gate(p, pause); // 1.6 review
+            }
+            // 1.6 review: the scan can take long. Before PatchVice may ask for a restart by itself, an old read is made again.
+            bool restartPossible = state.RestartPendingSince.HasValue || (bios != null && bios.Enforce && bios.Changes > 0);
+            if (pause == null && !reportOnly && restartPossible && watch.Due)
+            {
+                pause = watch.Read();
+                if (pause != null)
+                {
+                    seen.Pause = pause;
+                    Log(d, PauseMerge.Text(pause));
+                    StopForPause(d, state, previous, settings, now);
+                    plan = PlanWith(d, remaining, settings, state, signals, device, sec);
+                    foreach (PlannedUpdate p in plan.Items) if (p.Action == SmartAction.InstallNow) PauseMerge.Gate(p, pause);
+                }
             }
 
             // BIOS settings that the policy enforces ride the restart window like a BIOS update: when the window is open and nothing else
@@ -955,6 +1019,8 @@ namespace PatchVice
 
         // Policy AutoRollback: for each new finding the driver goes back to the one before the install. The hold is added to the state in
         // memory (the agent saves it later). A failure is logged and never stops the run.
+        // 1.6 review: this also runs while updates are paused. It installs no update: it takes back a driver that failed its health
+        // check, and a restart it needs is only noted, never started.
         static void AutoRollback(SmartAgentDeps d, SmartState state, List<HealthFinding> found, List<string> said)
         {
             if (d.AutoRollback == null) return;

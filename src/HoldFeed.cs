@@ -227,20 +227,85 @@ namespace PatchVice
             w.End();
         }
 
-        // The JSON of the feed; the last holds are left out when the text would pass 64 KB, so the clients can read it.
+        // 1.6 review: when the text would pass 64 KB, the reasons are cut to these lengths, one after the other, before any hold is
+        // left out.
+        static readonly int[] ReasonLengths = { MaxReasonLength, 100, 50, 20, 0 };
+
+        // The JSON of the feed. When the text would pass 64 KB, the reasons are shortened; when that is not enough, the last holds
+        // are left out, so the clients can read it.
         public string ToJson()
         {
+            string text = null;
+            foreach (int length in ReasonLengths)
+            {
+                text = Render(Holds.Count, length);
+                if (Encoding.UTF8.GetByteCount(text) <= MaxBytes) return text;
+            }
             int max = Holds.Count;
-            string text = Render(max);
             while (max > 0 && Encoding.UTF8.GetByteCount(text) > MaxBytes)
             {
                 max = Math.Max(0, max - Math.Max(1, max / 10));
-                text = Render(max);
+                text = Render(max, 0);
             }
             return text;
         }
 
-        string Render(int limit)
+        public const string FullText = "The hold list is full: with this change it would be larger than PCs read (64 KB or 1000 holds). Nothing was saved. Release holds that are no longer needed, then try again.";
+
+        // 1.6 review: the JSON with every hold in it. Throws InvalidOperationException when they do not all fit: an administrator
+        // is told, and no hold is lost without a word.
+        public string ToJsonWhole()
+        {
+            string text = ToJson(), error;
+            int wanted = 0;
+            foreach (HoldFeedEntry e in Holds) if (Writable(e)) wanted++;
+            HoldFeed back = Parse(text, out error);
+            if (back == null) throw new InvalidOperationException(error);
+            if (back.Holds.Count < wanted) throw new InvalidOperationException(FullText);
+            return text;
+        }
+
+        // 1.6 review: for a writer that finds a file it cannot read: the holds in it, read as far as possible, so a save does not
+        // release them. lost: some or all could not be read. An end that cannot be read becomes no end: holding longer is the safe side.
+        public static List<HoldFeedEntry> SalvageHolds(string text, out bool lost)
+        {
+            List<HoldFeedEntry> l = new List<HoldFeedEntry>();
+            lost = true;
+            if (string.IsNullOrEmpty(text)) return l;
+            int end;
+            bool complete;
+            Dictionary<string, object> d = Json.Parse(text.TrimStart('\uFEFF'), 0, true, out end, out complete) as Dictionary<string, object>;
+            List<object> list = d == null || !complete ? null : Json.Get(d, "holds") as List<object>;
+            if (list == null) return l;
+            lost = false;
+            foreach (object o in list)
+            {
+                Dictionary<string, object> m = o as Dictionary<string, object>;
+                HoldFeedEntry e = new HoldFeedEntry();
+                e.Key = m == null ? null : ((Json.Get(m, "key") as string) ?? "").Trim();
+                if (!Writable(e)) { lost = true; continue; }
+                e.Reason = CleanReason(Json.Get(m, "reason") as string);
+                DateTime until;
+                if (ParseDate(Json.Get(m, "until") as string, out until)) e.Until = until;
+                l.Add(e);
+            }
+            return l;
+        }
+
+        static bool Writable(HoldFeedEntry e)
+        {
+            return e != null && !string.IsNullOrEmpty(e.Key) && e.Key.Length <= MaxKeyLength && !HasControl(e.Key);
+        }
+
+        static string Cut(string reason, int max)
+        {
+            string r = CleanReason(reason);
+            if (r.Length <= max) return r;
+            if (max > 0 && char.IsHighSurrogate(r[max - 1])) max--;
+            return r.Substring(0, max).Trim();
+        }
+
+        string Render(int limit, int reasonLength)
         {
             JsonWriter w = new JsonWriter();
             w.Begin(null).Num("schema", Schema).Str("generated", Stamp(Generated));
@@ -249,8 +314,8 @@ namespace PatchVice
             int count = 0;
             foreach (HoldFeedEntry e in Holds)
             {
-                if (count >= MaxHolds || count >= limit || e == null || string.IsNullOrEmpty(e.Key) || e.Key.Length > MaxKeyLength || HasControl(e.Key)) continue;
-                w.Begin(null).Str("key", e.Key).Str("reason", CleanReason(e.Reason));
+                if (count >= MaxHolds || count >= limit || !Writable(e)) continue;
+                w.Begin(null).Str("key", e.Key).Str("reason", Cut(e.Reason, reasonLength));
                 if (e.Until.HasValue) w.Str("until", e.Until.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
                 w.End();
                 count++;

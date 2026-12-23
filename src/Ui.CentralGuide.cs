@@ -451,7 +451,12 @@ namespace PatchVice
                 string error;
                 string text = CentralGuide.ReadValuesFile(path, out error);
                 if (text == null) { lblProblem.Text = error; lblProblem.Visible = true; }
-                else Copy(text, "Copied. The clipboard now holds the keys of the PCs.");
+                else
+                {
+                    // 1.6 review: not into the clipboard history.
+                    lblProblem.Text = Menus.CopySecret(text) ? "Copied. The clipboard now holds the keys of the PCs." : "The clipboard is busy. Try again.";
+                    lblProblem.Visible = true;
+                }
             }), "Copy the policy values from the file the script wrote")));
         }
 

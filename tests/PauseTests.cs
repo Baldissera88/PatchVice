@@ -7,7 +7,7 @@ namespace PatchVice.Tests
     using System.Threading;
 
     // "Pause everything" (1.6, part P).
-    public static class PauseTests
+    public static partial class PauseTests
     {
         // Wednesday 16 December 2026, 17:30: inside the restart window of the defaults used here.
         static readonly DateTime Now = new DateTime(2026, 12, 16, 17, 30, 0);
@@ -74,7 +74,7 @@ namespace PatchVice.Tests
             T.Check(Encoding.UTF8.GetByteCount(text) <= HoldFeed.MaxBytes, "fits");
             T.Check(text.IndexOf("\"pause\"", StringComparison.Ordinal) < text.IndexOf("\"holds\"", StringComparison.Ordinal), "pause first");
             HoldFeed back = Ok(text);
-            T.Check(back.Holds.Count < HoldFeed.MaxHolds, "holds were left out");
+            T.Equal(HoldFeed.MaxHolds, back.Holds.Count, "no hold is left out: their reasons are cut");
             T.Check(HoldPause.Same(f.Pause, back.Pause), "the pause is whole");
         }
 
@@ -397,16 +397,17 @@ namespace PatchVice.Tests
 
         sealed class Health : ISmartHealth
         {
-            public List<HealthFinding> Compare(List<ProblemDevice> before, List<ProblemDevice> after, List<TouchedUpdate> touched, DateTime now) { return new List<HealthFinding>(); }
+            public List<HealthFinding> Found = new List<HealthFinding>();
+            public List<HealthFinding> Compare(List<ProblemDevice> before, List<ProblemDevice> after, List<TouchedUpdate> touched, DateTime now) { return Found; }
             public List<string> HoldKeysFor(List<HealthFinding> f) { return new List<string>(); }
             public bool NeedsRestart(CatalogUpdate u) { return u.RebootRequired; }
         }
 
         sealed class Signals : ISmartSignalsSource
         {
-            public bool SignedIn = true;
+            public bool SignedIn = true, Break;
             public List<UserChoice> C = new List<UserChoice>();
-            public SmartSignals Read() { SmartSignals s = new SmartSignals(); s.UserSignedIn = SignedIn; s.LastBoot = Now.AddDays(-30); return s; }
+            public SmartSignals Read() { if (Break) throw new InvalidOperationException("broken"); SmartSignals s = new SmartSignals(); s.UserSignedIn = SignedIn; s.LastBoot = Now.AddDays(-30); return s; }
             public List<UserChoice> Choices { get { return C; } }
         }
 
@@ -418,11 +419,21 @@ namespace PatchVice.Tests
         sealed class Installer : IInstallRunner
         {
             public int Runs;
+            // What the real installer does: asks before each update.
+            public Action<UpdateFinding> OnInstall;
+            public List<string> Installed = new List<string>();
             public List<InstallOutcome> Run(List<UpdateFinding> items, InstallOptions o, Action<InstallProgress> progress, CancellationToken cancel)
             {
                 Runs++;
                 List<InstallOutcome> l = new List<InstallOutcome>();
-                foreach (UpdateFinding f in items) l.Add(new InstallOutcome { Finding = f, Result = InstallResult.Success, Message = "ok" });
+                foreach (UpdateFinding f in items)
+                {
+                    string stop = o.StopBefore == null ? null : o.StopBefore();
+                    if (stop != null) { l.Add(new InstallOutcome { Finding = f, Result = InstallResult.Skipped, Message = stop }); continue; }
+                    if (OnInstall != null) OnInstall(f);
+                    Installed.Add(f.Update.Id);
+                    l.Add(new InstallOutcome { Finding = f, Result = InstallResult.Success, Message = "ok" });
+                }
                 return l;
             }
         }
@@ -443,7 +454,8 @@ namespace PatchVice.Tests
         {
             public List<int> Restarts = new List<int>();
             public int Cancels, TonightRemoved;
-            public DateTime Now { get { return PauseTests.Now; } }
+            public TimeSpan Later;
+            public DateTime Now { get { return PauseTests.Now + Later; } }
             public string StartRestart(int seconds, string comment) { Restarts.Add(seconds); return null; }
             public void ClearRebootMarker() { }
             public void AddHistory(string title, string message) { }
@@ -479,6 +491,10 @@ namespace PatchVice.Tests
             // What each read of the feed gives, by the number of the read (1 is the start of the run).
             public Func<int, HoldPause> Pause = delegate { return null; };
             public bool BiosEnforced;
+            public Func<int, string> Source = delegate { return "fresh"; };
+            public Health Health = new Health();
+            public Func<HealthFinding, SmartState, RollbackOutcome> AutoRollback;
+            public Action OnScan;
 
             public Rig()
             {
@@ -497,8 +513,8 @@ namespace PatchVice.Tests
             {
                 SmartAgentDeps d = new SmartAgentDeps();
                 d.Settings = delegate { return Settings; };
-                d.Store = Store; d.Planner = Planner; d.Health = new Health(); d.Signals = Signals; d.Devices = new Devices();
-                d.Scan = delegate { return Scan; };
+                d.Store = Store; d.Planner = Planner; d.Health = Health; d.AutoRollback = AutoRollback; d.Signals = Signals; d.Devices = new Devices();
+                d.Scan = delegate { if (OnScan != null) OnScan(); return Scan; };
                 d.Installer = Installer;
                 d.Options = delegate (DeviceInfo dev) { return new InstallOptions(); };
                 d.System = System; d.Registry = Registry; d.Lock = new Lock();
@@ -506,8 +522,8 @@ namespace PatchVice.Tests
                 d.HoldFeed = delegate
                 {
                     HoldFeedResult r = new HoldFeedResult();
-                    r.Source = "fresh";
                     r.Pause = Pause(++Reads);
+                    r.Source = Source(Reads);
                     return r;
                 };
                 if (BiosEnforced) d.BiosInfo = delegate { return new SmartBiosInfo { HasPolicy = true, Enforce = true, Changes = 2, Signature = "a" }; };
@@ -685,6 +701,7 @@ namespace PatchVice.Tests
         static FleetReport Pc(string name, string ring, bool? holdFeed, bool? paused, DateTime written)
         {
             FleetReport r = new FleetReport { Device = name, Ring = ring, On = true, Mode = "On", HoldFeed = holdFeed, Paused = paused, Written = written };
+            if (paused == true) r.PausedSince = NowUtc.AddHours(-2);
             return r;
         }
 
@@ -701,7 +718,7 @@ namespace PatchVice.Tests
             HoldPause p = Pause("x", Ring.Early, Ring.Broad);
             PauseReach reach = CentralPause.Reach(new FleetReport[]
             {
-                Pc("A", "Broad", true, true, NowUtc), Pc("B", "Early", true, false, NowUtc), Pc("C", "Broad", true, true, p.Since.AddHours(-1)),
+                Pc("A", "Broad", true, true, NowUtc), Pc("B", "Early", true, false, NowUtc), new FleetReport { Device = "C", Ring = "Broad", On = true, Mode = "On", HoldFeed = true, Paused = true, Written = NowUtc, PausedSince = p.Since.AddHours(-1) },
                 Pc("D", "Broad", false, false, NowUtc), Pc("E", "Broad", null, null, NowUtc), Pc("F", "Pilot", true, false, NowUtc),
                 new FleetReport { Device = "G", Ring = "Broad", On = false, HoldFeed = false, Written = NowUtc }
             }, p);

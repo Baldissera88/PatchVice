@@ -326,6 +326,8 @@ namespace PatchVice
             {
                 w.Bool(SmartStatusExtra.PausedKey, true);
                 w.Str(SmartStatusExtra.PauseTextKey, SmartStatusExtra.PauseText(s));
+                DateTime? since = SmartStatusExtra.PauseSince(s); // 1.6 review
+                if (since.HasValue) w.Str(SmartStatusExtra.PauseSinceKey, since.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture));
                 DateTime? until = SmartStatusExtra.PauseUntil(s);
                 if (until.HasValue) w.Str(SmartStatusExtra.PauseUntilKey, until.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture));
             }

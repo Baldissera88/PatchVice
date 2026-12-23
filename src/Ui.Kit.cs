@@ -82,6 +82,28 @@ namespace PatchVice
             if (m.Items.Count > 0 && !(m.Items[m.Items.Count - 1] is ToolStripSeparator)) m.Items.Add(new ToolStripSeparator());
         }
 
+        // 1.6 review: for a text that holds keys. The clipboard has it as asked, but Windows is told not to keep it in the clipboard
+        // history and not to send it to other PCs.
+        public static bool CopySecret(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            try
+            {
+                DataObject d = new DataObject();
+                d.SetText(text);
+                foreach (string format in new string[] { "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" })
+                    d.SetData(format, new System.IO.MemoryStream(new byte[4]));
+                Clipboard.SetDataObject(d, true);
+                Safe.Say("Copied to the clipboard.");
+                return true;
+            }
+            catch (Exception)
+            {
+                Safe.Say("The clipboard is busy. Try again.");
+                return false;
+            }
+        }
+
         public static bool Copy(string text)
         {
             if (string.IsNullOrEmpty(text)) return false;
