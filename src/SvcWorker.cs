@@ -209,6 +209,9 @@ namespace PatchVice
     {
         public Func<DateTime> Now = delegate { return DateTime.Now; };
         public Func<bool> SmartEnabled;
+        // 1.5 (B2): true when the daily run is needed although Smart updates are off, to fetch the central settings that can
+        // turn them on. Null: never.
+        public Func<bool> AgentWanted;
         public Func<bool> TrayWanted;
         // LockTray: the watchdog brings back a tray that the user ended only when it is on. Null: always (as 1.3.0).
         public Func<bool> TrayLocked;
@@ -326,7 +329,7 @@ namespace PatchVice
             if (n > 0) lock (gate) traysStarted += n;
             bool running = d.Agent.IsRunning();
             SvcTrigger t;
-            lock (gate) t = SvcSchedule.Due(state, now, Enabled(), running);
+            lock (gate) t = SvcSchedule.Due(state, now, Enabled() || (d.AgentWanted != null && d.AgentWanted()), running); // 1.5 (B2)
             if (t == SvcTrigger.None) return;
             string error;
             if (d.Agent.Start(out error))
