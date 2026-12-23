@@ -8,7 +8,7 @@ namespace PatchVice
     using System.Windows.Forms;
 
     // Updates: what is new for this PC, grouped by kind. Tick, install, watch, then scan again.
-    public sealed class UpdatesPage : PcPage
+    public sealed partial class UpdatesPage : PcPage
     {
         readonly PcColumn col = new PcColumn();
         readonly NoticeBar readOnly, admin, restart, notScanned;
@@ -63,6 +63,7 @@ namespace PatchVice
             runActions.Visible = false;
             col.Add(readOnly);
             col.Add(admin);
+            col.Add(BuildPauseBar()); // 1.6 (P)
             col.Add(restart);
             col.Add(notScanned);
             col.Add(rows);
@@ -80,11 +81,12 @@ namespace PatchVice
             base.Activate(ctx, state);
             PreloadDemo();
             Rebuild();
+            CheckPause(); // 1.6 (P)
         }
 
         protected override void OnScanChanged() { Rebuild(); }
 
-        public override void RefreshPage() { Rebuild(); }
+        public override void RefreshPage() { Rebuild(); CheckPause(); } // 1.6 (P)
 
         public override void FocusFirst()
         {

@@ -120,7 +120,9 @@ namespace PatchVice
         NotSure,
         Failed,
         // 1.5 (A): approve first. New values go at the end.
-        NeedsApproval
+        NeedsApproval,
+        // 1.6 (P): "Pause everything".
+        Paused
     }
 
     public enum SmartAction { InstallNow, Wait }

@@ -62,6 +62,56 @@ namespace PatchVice
             return null;
         }
 
+        // 1.6 (P): a pause covers this PC: the sentence of the pause, and when it ends by itself (UTC).
+        public const string PausedKey = "Paused";
+        public const string PauseTextKey = "PauseText";
+        public const string PauseUntilKey = "PauseUntil";
+
+        sealed class PauseBox { public bool Paused; public string Text; public DateTime? UntilUtc; public bool? HoldFeed; }
+        static readonly ConditionalWeakTable<SmartStatus, PauseBox> pauses = new ConditionalWeakTable<SmartStatus, PauseBox>();
+
+        static PauseBox PauseOf(SmartStatus s, bool make)
+        {
+            PauseBox b;
+            if (s == null) return null;
+            if (!pauses.TryGetValue(s, out b) && make) pauses.Add(s, b = new PauseBox());
+            return b;
+        }
+
+        public static bool Paused(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused; }
+        public static string PauseText(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused ? b.Text : null; }
+        public static DateTime? PauseUntil(SmartStatus s) { PauseBox b = PauseOf(s, false); return b != null && b.Paused ? b.UntilUtc : null; }
+        // Whether the policy HoldFeed is set; null when not known. Only for the report of the run, not written to status.json.
+        public static bool? HoldFeed(SmartStatus s) { PauseBox b = PauseOf(s, false); return b == null ? null : b.HoldFeed; }
+
+        public static void SetPause(SmartStatus s, bool paused, string text, DateTime? untilUtc)
+        {
+            PauseBox b = PauseOf(s, true);
+            if (b == null) return;
+            b.Paused = paused;
+            b.Text = paused ? text : null;
+            b.UntilUtc = paused ? untilUtc : null;
+        }
+
+        public static void SetHoldFeed(SmartStatus s, bool set)
+        {
+            PauseBox b = PauseOf(s, true);
+            if (b != null) b.HoldFeed = set;
+        }
+
+        public static void ReadPause(SmartStatus s, Dictionary<string, object> status)
+        {
+            object v = Json.Get(status, PausedKey);
+            if (!(v is bool) || !(bool)v) return;
+            string text = Json.Get(status, PauseTextKey) as string;
+            if (text != null && (text.Length > 300 || global::PatchVice.HoldFeed.HasControl(text))) text = null;
+            DateTime until;
+            DateTime? u = null;
+            if (DateTime.TryParseExact(Json.Get(status, PauseUntilKey) as string ?? "", "yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out until)) u = until;
+            SetPause(s, true, text, u);
+        }
+
         static readonly ConditionalWeakTable<SmartStatus, Box> table = new ConditionalWeakTable<SmartStatus, Box>();
 
         // True when a user other than the one who chose is (or may be) signed in. False for a status without the fact.

@@ -58,6 +58,9 @@ namespace PatchVice
         {
             string note = null;
             PlannedUpdate p = PlanCore(f, s, st, sig, now, windowOpen, windowRuleOk, pending, nextWindow, sec, ref note);
+            // 1.6 (P): a pause only makes an update wait, and wins over approvals and every "skips the wait".
+            HoldPause pause = PauseMerge.For(s, now);
+            if (pause != null && PauseMerge.Gate(p, pause)) return p;
             if (note != null && !SmartSecurityRules.IsSecurityText(p.Text)) p.Text = note + " " + p.Text;
             return p;
         }
@@ -377,7 +380,13 @@ namespace PatchVice
             foreach (PlannedUpdate p in plan.Items)
                 if (p.Action == SmartAction.InstallNow && p.NeedsRestart) count++;
 
-            if (st.RestartPendingSince != null)
+            // 1.6 (P): while paused there is no deadline and no countdown; the person may still restart.
+            if (st.RestartPendingSince != null && PauseMerge.For(s, now) != null)
+            {
+                plan.Notice = NoticeLevel.RestartNeeded;
+                plan.NoticeText = PauseMerge.RestartText;
+            }
+            else if (st.RestartPendingSince != null)
             {
                 DateTime deadline = st.RestartDeadline.HasValue ? st.RestartDeadline.Value : st.RestartPendingSince.Value.AddHours(s.RestartDeadlineHours);
                 plan.RestartDeadline = deadline;
@@ -430,7 +439,7 @@ namespace PatchVice
 
         static string Summary(SmartPlan plan, DateTime now)
         {
-            int install = 0, window = 0, ring = 0, held = 0, failed = 0, busy = 0, approval = 0; // 1.5 (A)
+            int install = 0, window = 0, ring = 0, held = 0, failed = 0, busy = 0, approval = 0, paused = 0; // 1.5 (A), 1.6 (P)
             foreach (PlannedUpdate p in plan.Items)
             {
                 if (p.Action == SmartAction.InstallNow) { install++; continue; }
@@ -441,6 +450,7 @@ namespace PatchVice
                     case WaitReason.RestartWindow: case WaitReason.RestartAlreadyPending: window++; break;
                     case WaitReason.Failed: failed++; break;
                     case WaitReason.NeedsApproval: approval++; break; // 1.5 (A)
+                    case WaitReason.Paused: paused++; break; // 1.6 (P)
                     case WaitReason.Disruptive: case WaitReason.UserBusy: case WaitReason.Power: case WaitReason.Metered: busy++; break;
                 }
             }
@@ -455,6 +465,7 @@ namespace PatchVice
             if (ring > 0) parts.Add(ring.ToString() + SmartText.Plural(ring, " waits", " wait") + " for its ring.");
             if (failed > 0) parts.Add(failed.ToString() + SmartText.Plural(failed, " failed and waits", " failed and wait") + " to retry.");
             if (approval > 0) parts.Add(approval.ToString() + SmartText.Plural(approval, " waits", " wait") + " for approval."); // 1.5 (A)
+            if (paused > 0) parts.Add(paused.ToString() + SmartText.Plural(paused, " waits", " wait") + " for the pause to end."); // 1.6 (P)
             if (held > 0) parts.Add(held.ToString() + SmartText.Plural(held, " is held", " are held") + FleetHoldMerge.SummaryPart(plan) + ".");
             if (parts.Count == 0) return "Nothing to install.";
             return string.Join(" ", parts.ToArray());

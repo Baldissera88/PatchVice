@@ -16,6 +16,8 @@ namespace PatchVice
         // Plain words for the log and the status; null when all is well.
         public string Note;
         public DateTime? FetchedUtc;
+        // 1.6 (P): the pause of the feed (any ring) that has not ended; null when there is none.
+        public HoldPause Pause;
     }
 
     // Reads the hold feed of the policy HoldFeed (an https address, or a UNC or local path of the file or its folder) once per run.
@@ -32,6 +34,8 @@ namespace PatchVice
         readonly Action<string> log;
         // 1.5 review: false when the copy was not made by an administrator or SYSTEM, so it is not used. Null in tests.
         public Func<string, bool> Trusted;
+        // 1.6 (P): true for the pages: they only look, and never write, rewrite or remove the copy.
+        public bool LookOnly;
 
         public HoldFeedClient(string cachePath, Func<DateTime> nowUtc, Func<string, IFileFetcher> newHttp, Action<string> log)
         {
@@ -63,7 +67,7 @@ namespace PatchVice
             if (string.IsNullOrWhiteSpace(source))
             {
                 // 1.5 review: no feed any more, so no copy is kept (a copy of 1.4 holds the address in clear).
-                try { if (File.Exists(cachePath)) File.Delete(cachePath); } catch (Exception) { }
+                try { if (!LookOnly && File.Exists(cachePath)) File.Delete(cachePath); } catch (Exception) { }
                 return r;
             }
             DateTime now = nowUtc();
@@ -80,7 +84,8 @@ namespace PatchVice
                 r.Source = "fresh";
                 r.FetchedUtc = now;
                 r.Holds = feed.Active(now);
-                SaveCache(source.Trim(), now, text);
+                r.Pause = HoldPause.At(feed.Pause, now); // 1.6 (P)
+                if (!LookOnly) SaveCache(source.Trim(), now, text);
                 return r;
             }
             string why = error ?? "It could not be read.";
@@ -91,6 +96,7 @@ namespace PatchVice
                 r.Source = "cache";
                 r.FetchedUtc = fetched;
                 r.Holds = cached.Active(now);
+                r.Pause = HoldPause.At(cached.Pause, now); // 1.6 (P): "until" ends it even when the feed cannot be read
                 // 1.5 review: the holds of a copy never run out with the age of the copy. A hold only blocks.
                 bool old = now - fetched > TimeSpan.FromDays(Math.Max(1, maxAgeDays));
                 r.Note = "The hold feed could not be read: " + why + " The copy from " + fetched.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture) + " is used." +
@@ -125,9 +131,10 @@ namespace PatchVice
                 if (CatalogSourceRules.ParseHttps(source) == null) { error = "The address is not an https address on the normal port."; return null; }
                 if (newHttp == null) { error = "There is no way to reach the address."; return null; }
                 string tmp = Path.Combine(Path.GetDirectoryName(cachePath), "holdfeed.download.tmp");
+                if (LookOnly) tmp = Path.Combine(Path.GetTempPath(), "PatchVice-holds." + Guid.NewGuid().ToString("N") + ".tmp"); // 1.6 (P): no admin folder
                 try
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(cachePath));
+                    Directory.CreateDirectory(Path.GetDirectoryName(tmp));
                     newHttp(source).Fetch(source, tmp, HoldFeed.MaxBytes, null, CancellationToken.None);
                     return ReadFile(tmp, out error);
                 }
@@ -200,6 +207,7 @@ namespace PatchVice
                 // 1.5 (I): a copy of 1.4 holds the address in clear. It is rewritten with the hash at once, whatever becomes of it.
                 string stored = Json.Get(d, "source") as string;
                 if (stored == null) return null;
+                if (!IsHash(stored) && LookOnly) stored = Hash(stored); // 1.6 (P)
                 if (!IsHash(stored))
                 {
                     stored = Hash(stored);

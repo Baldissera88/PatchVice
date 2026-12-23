@@ -90,7 +90,7 @@ namespace PatchVice
             try
             {
                 if (Directory.Exists(target)) target = WinPath.Combine(target, HoldFeed.FileName);
-                SafeIo.WriteAtomic(target, new UTF8Encoding(false).GetBytes(feed.ToJson()));
+                HoldFeedFile.Write(target, feed); // 1.6 (P): keeps the pause of the file
             }
             catch (Exception ex)
             {

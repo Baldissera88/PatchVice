@@ -154,7 +154,7 @@ namespace PatchVice
             if (path == null) return;
             try
             {
-                SafeIo.WriteAtomic(path, new UTF8Encoding(false).GetBytes(feed.ToJson()));
+                HoldFeedFile.Write(path, feed); // 1.6 (P): keeps the pause of the file
                 ShowDone("Saved " + feed.Holds.Count + (feed.Holds.Count == 1 ? " hold" : " holds") + " to " + Path.GetFileName(path) + ". Point the policy HoldFeed at it.", OpenFolderAction(path, "Show in folder"));
             }
             catch (Exception ex) { ShowFailed("Saving the hold feed", ex); }
