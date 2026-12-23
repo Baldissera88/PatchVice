@@ -171,7 +171,18 @@ namespace PatchVice
         public static SmartAgentDeps Deps(Action<string> log)
         {
             SmartAgentDeps d = new SmartAgentDeps();
-            d.Settings = delegate { return SmartSettingsReader.Read(); };
+            // 1.5 (B2): the central settings are fetched here, once per run; everyone else reads the copy this leaves.
+            CentralSettingsResult central = null;
+            d.Settings = delegate
+            {
+                string feed = Policy.SettingsFeed;
+                if (central == null && feed != null && !SmartSettingsReader.AnyPolicy())
+                {
+                    SmartPaths.Ensure();
+                    central = CentralSettingsClient.ForThisPc(log).Read(feed, Policy.SettingsFeedMaxAgeDays);
+                }
+                return SmartSettingsReader.Read(central);
+            };
             d.Store = new SmartStoreAdapter();
             d.Planner = new SmartPlannerAdapter();
             d.Health = new SmartHealthAdapter();

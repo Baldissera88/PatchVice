@@ -40,6 +40,9 @@ namespace PatchVice
         readonly NumericUpDown deadlineBox = LocalUi.Number(4, 336, 48, 80);
         readonly SettingRow rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock;
 
+        // 1.5 (B2): the description of each setting row without the "Set centrally" words.
+        readonly Dictionary<SettingRow, string> rowText = new Dictionary<SettingRow, string>();
+
         SmartSettings settings = SmartSettingsReader.Defaults(Ring.Broad);
         SmartStatus smart;
         List<HistoryEntry> history = new List<HistoryEntry>();
@@ -215,6 +218,13 @@ namespace PatchVice
         public SmartStatus Status { get { return smart; } }
         public SmartSettings Current { get { return settings; } }
         public bool IsEditable { get { return Editable; } }
+        // 1.5 (B2)
+        public string SettingText(string title)
+        {
+            foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock })
+                if (r.Title == title) return (r.Accessory.Enabled ? "" : "[read only] ") + r.Desc;
+            return null;
+        }
         public SmartInfoCard PendingCard { get { return pending; } }
         public SmartInfoCard WindowCard { get { return window; } }
         public SmartListCard WaitCard { get { return waits; } }
@@ -236,9 +246,9 @@ namespace PatchVice
                 {
                     Tone = on ? StatusTone.Good : StatusTone.Info,
                     Headline = SmartPageText.Headline(settings, smart),
-                    Detail = SmartPageText.Detail(settings, smart, now)
+                    Detail = SmartPageText.Detail(settings, smart, now) + CentralLine(now) // 1.5 (B2)
                 }, "");
-                turnOn.Visible = !on && Editable;
+                turnOn.Visible = !on && Editable && !SmartSettingsOrigin.Of(settings).IsCentral("SmartMode");
                 runNow.Visible = on;
                 runNow.Enabled = on;
                 policyBar.Visible = settings.FromPolicy;
@@ -257,7 +267,9 @@ namespace PatchVice
                     pending.SetLines(lines.ToArray());
                 }
 
-                window.Chip = settings.FromPolicy ? "Set by your administrator" : null;
+                SmartSettingsOrigin origin = SmartSettingsOrigin.Of(settings); // 1.5 (B2)
+                window.Chip = settings.FromPolicy ? "Set by your administrator"
+                    : origin.IsCentral("RestartSchedule") || origin.IsCentral("RestartDay") || origin.IsCentral("RestartWindowStart") || origin.IsCentral("MonthlyWeek") ? origin.Words : null;
                 window.ChipTone = Chips.Accent;
                 DateTime? next = smart != null ? smart.NextWindowStart : null;
                 List<SmartLine> wl = new List<SmartLine>();
@@ -299,10 +311,47 @@ namespace PatchVice
                 bool edit = Editable;
                 foreach (Control c in new Control[] { modeSeg, enforceSeg, activeHoursToggle, blockToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
                 foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock }) r.Dim = !edit;
+                ShowCentral(edit);
                 ticket.Enabled = true;
             }
             finally { loading = false; }
             col.Place();
+        }
+
+        // 1.5 (B2): a value from the central settings is read only and says where it comes from.
+        void ShowCentral(bool edit)
+        {
+            SmartSettingsOrigin origin = SmartSettingsOrigin.Of(settings);
+            CentralRow(origin, edit, rowEnabled, modeSeg, "SmartMode");
+            CentralRow(origin, edit, rowRing, ring, "Ring");
+            CentralRow(origin, edit, rowSchedule, schedule, "RestartSchedule");
+            CentralRow(origin, edit, rowDay, dayBox, "RestartDay");
+            CentralRow(origin, edit, rowWeek, weekBox, "MonthlyWeek");
+            CentralRow(origin, edit, rowTime, timeBox, "RestartWindowStart");
+            CentralRow(origin, edit, rowDeadline, deadlineBox, "RestartDeadlineHours");
+            CentralRow(origin, edit, rowOptional, optionalToggle, "IncludeOptional");
+            CentralRow(origin, edit, rowBios, biosToggle, "AllowBios");
+            CentralRow(origin, edit, rowEnforce, enforceSeg, "RestartEnforcement");
+            CentralRow(origin, edit, rowActive, activeHoursToggle, "ForceOutsideActiveHoursOnly");
+            CentralRow(origin, edit, rowBlock, blockToggle, "BlockVendorRestarts");
+        }
+
+        void CentralRow(SmartSettingsOrigin origin, bool edit, SettingRow row, Control control, string name)
+        {
+            string text;
+            if (!rowText.TryGetValue(row, out text)) rowText[row] = text = row.Desc;
+            bool central = origin.IsCentral(name);
+            row.Desc = central ? origin.Words + ". " + text : text;
+            control.AccessibleDescription = central ? origin.Words : control == timeBox ? "Pick a time or type one, for example 12:15" : null;
+            control.Enabled = edit && !central;
+            row.Dim = !edit || central;
+            row.Invalidate();
+        }
+
+        string CentralLine(DateTime now)
+        {
+            string line = SmartSettingsOrigin.Of(settings).FeedLine(now);
+            return line == null ? "" : " " + line;
         }
 
         List<SmartRow> WaitRows(DateTime now)
