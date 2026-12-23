@@ -1,8 +1,8 @@
 # The central store: manage all PCs from one place
 
-This guide is for the administrator. It takes you from nothing to a working central store, and then through every tab of the **Central** page. Everything here is new in PatchVice 1.5.0 and is off until you set it up.
+This guide is for the administrator. It takes you from nothing to a working central store, and then through every tab of the **Central** page. Everything here is off until you set it up. The central store is new in PatchVice 1.5.0. Version 1.6.0 adds [Pause all updates](#pause-all-updates), the [Rollout](#rollout) tab, the [customer report](#customer-report), [alerts](#alerts) and a [guide for the set-up](#set-up-with-the-guide).
 
-**On this page:** [What it is](#what-it-is) · [The three roles](#the-three-roles) · [Set up in Azure](#set-up-in-azure) · [Set up on a file share](#set-up-on-a-file-share) · [Set the policy values](#set-the-policy-values) · [First sign-in](#first-sign-in) · [The tabs](#the-tabs) · [Approve first](#approve-first) · [Central settings](#central-settings) · [Policy or central settings?](#which-one-should-i-use-policy-or-central-settings) · [The status report](#the-status-report) · [The keys of the PCs](#the-keys-of-the-pcs) · [Troubleshooting](#troubleshooting) · [Limits of 1.5.0](#limits-of-150)
+**On this page:** [What it is](#what-it-is) · [The three roles](#the-three-roles) · [Set up with the guide](#set-up-with-the-guide) · [Set up in Azure](#set-up-in-azure) · [Set up on a file share](#set-up-on-a-file-share) · [Set the policy values](#set-the-policy-values) · [First sign-in](#first-sign-in) · [The tabs](#the-tabs) · [Pause all updates](#pause-all-updates) · [Rollout](#rollout) · [Customer report](#customer-report) · [Alerts](#alerts) · [Approve first](#approve-first) · [Central settings](#central-settings) · [Policy or central settings?](#which-one-should-i-use-policy-or-central-settings) · [The status report](#the-status-report) · [The keys of the PCs](#the-keys-of-the-pcs) · [Troubleshooting](#troubleshooting) · [Limits of 1.6.0](#limits-of-160)
 
 ## What it is
 
@@ -25,12 +25,12 @@ A store holds three folders (on a share) or three containers (in Azure):
 | Part | Share folder | Azure container | Holds |
 |---|---|---|---|
 | Reports | `status` | `pv-status` | One report for each PC |
-| Decisions | `control` | `pv-control` | `PatchVice-approvals.json` and `PatchVice-holds.json` |
+| Decisions | `control` | `pv-control` | `PatchVice-approvals.json` and `PatchVice-holds.json` (holds and a pause) |
 | Settings | `config` | `pv-config` | `PatchVice-settings.json` and `PatchVice-central.json` (the description of the store) |
 
 ## The three roles
 
-| Role (group) | Reports of the PCs | Approvals and holds | Settings |
+| Role (group) | Reports of the PCs | Approvals, holds and the pause | Settings |
 |---|---|---|---|
 | **PatchVice Admins** | Read and remove | Read and change | Read and change |
 | **PatchVice Operators** | Read | Read and change | Read |
@@ -40,6 +40,23 @@ A store holds three folders (on a share) or three containers (in Azure):
 **The store enforces the roles**, not PatchVice. In Azure the three groups are Entra groups with rights on the containers. On a share they are Active Directory groups with rights on the folders. The Central page only offers what your role allows, and the store refuses the rest, whatever program asks.
 
 Put only the people who need it in **PatchVice Admins**: an admin can change how all PCs restart.
+
+## Set up with the guide
+
+Open **Central**. While no store is chosen, the page has **Set up a central store...**. It takes you through six steps in one window:
+
+1. **Where the store is.** Azure storage when your PCs are managed in the cloud or often work away from the office, a file share when they can always reach a file server in your network.
+2. **Details.** The names for the things the script makes. What you leave empty, the script asks for.
+3. **Save and run the script.** **Save the script...**, then read it. The step shows the two commands with **Copy**: first with `-WhatIf`, then without. **PatchVice never runs the script.**
+4. **Connect and check.** The address of the store, and for Azure the client ID and tenant ID (**Read them from the file...**) and **Sign in**. **Check** says for each part whether it is OK: the address, the sign-in, the store, the reports, the approvals and holds, the settings and your role, with what to do when one failed.
+5. **Policy values for the PCs.** What to set by Group Policy or Intune. For Azure the real addresses hold keys, so they are not shown: **Copy from the values file...** puts the file the script wrote on the clipboard.
+6. **The first PC.** **Look for reports** until one arrives, then **Use this store**.
+
+You can close the window at any step and go on later. What you typed is kept for your Windows account. Keys are never kept.
+
+![The guide that sets up a central store, step 1 of 6](images/patchvice-central-guide.png)
+
+The next two sections say what the script needs and makes, and what to do by hand.
 
 ## Set up in Azure
 
@@ -96,7 +113,7 @@ Add people to the three groups. A new membership counts from their next sign-in 
 
 ## Set the policy values
 
-The values file lists what to set. Use `PatchVice-ADMX-1.5.1.zip` from the release. **The templates of 1.4.0 do not have these settings.**
+The values file lists what to set. Use `PatchVice-ADMX-1.6.0.zip` from the release. The templates of 1.5.0 fit too. **The templates of 1.4.0 do not have these settings.**
 
 - **Group Policy:** copy `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` to the Central Store, and make a GPO.
 - **Intune:** **Devices**, **Configuration**, **Import ADMX**, upload `Intune\PatchVice-1.5.admx` and `Intune\en-US\PatchVice-1.5.adml`, wait for **Available**, then make an Imported Administrative templates profile.
@@ -107,7 +124,7 @@ The values file lists what to set. Use `PatchVice-ADMX-1.5.1.zip` from the relea
 |---|---|
 | Place for the status report of each PC (`StatusDrop`) | The `status` folder, or the `pv-status` address with its key |
 | Approval list (`ApprovalFeed`) | The approval list in `control` |
-| Hold feed (`HoldFeed`, category Smart updates) | The hold file in `control` |
+| Hold feed (`HoldFeed`, category Smart updates) | The hold file in `control`. Without it a PC gets no holds and cannot be paused |
 | Central settings (`SettingsFeed`) | The settings file in `config` |
 | Require approval before updates install (`RequireApproval`) | Only for [approve first](#approve-first). The script does not set it |
 
@@ -146,9 +163,13 @@ The same from the command line: `PatchVice.exe /central /status`.
 
 The card **PCs that report to the store** counts the reports: devices reporting, restart pending or overdue, health problems, errors, not reporting in 3 days, other update tools, report only, waits for approval, and Secure Boot certificates not done.
 
-The list **Devices** has **Show**, a ring list, **Search** and **Export...** (a CSV file). Choose a PC to see **The chosen PC**: what waits and why, and what was installed or failed in the last 14 days. **Open in Remote PC** opens the [Remote PC page](GUIDE.md#remote-pc). **Remove the report** (admins only) deletes its report; a PC that still runs writes a new one.
+The list **Devices** has **Show**, a ring list, **Search** and **Export...** (a CSV file). Choose a PC to see **The chosen PC**: what waits and why, and what was installed or failed in the last 45 days (14 days from a PC with PatchVice 1.5). **Open in Remote PC** opens the [Remote PC page](GUIDE.md#remote-pc). **Remove the report** (admins only) deletes its report; a PC that still runs writes a new one.
 
 ![Central, Devices: the PCs that report to the store](images/patchvice-central-devices.png)
+
+### Rollout
+
+How each update goes out, see [Rollout](#rollout).
 
 ### Approvals
 
@@ -166,6 +187,8 @@ Three things to remember:
 - A **Release** is remembered on your PC only, because the hold list has no way to say it. When another administrator saves, the update can be held again.
 - The PCs read holds only when they have the policy `HoldFeed`. When a PC cannot read the list, the holds from its last copy stay until it can be read again.
 
+Saving holds keeps a pause as it is. It never ends or changes one.
+
 ![Central, Holds](images/patchvice-central-holds.png)
 
 ### Settings
@@ -174,11 +197,144 @@ Smart updates settings for all PCs or for a group, see [Central settings](#centr
 
 ![Central, Settings](images/patchvice-central-settings.png)
 
+### Alerts
+
+Messages to Teams or by e-mail, see [Alerts](#alerts).
+
 ### Setup
 
 **Roles** shows the table above. **Setup script** makes the scripts. **Policy values** shows the values to set, with **Copy**.
 
 ![Central, Setup](images/patchvice-central-setup.png)
+
+## Pause all updates
+
+For the day when an update is breaking PCs and you want everything to stop. **Pause all updates...** is in the card **Central store**, on every tab. Admins and operators have it.
+
+1. Choose the rings. All three are ticked.
+2. Type a **Reason**. The people at paused PCs see it.
+3. If you want, tick **End the pause by itself at** and choose a time. Without it the pause stays until somebody ends it.
+4. Press **Pause updates**. It is saved at once.
+
+A bar above the tabs then says since when, by whom, why, and how many PCs have confirmed the pause in a report. **Change the pause...** edits it, and **Resume...** ends it.
+
+![Central, updates paused: the bar with the reason and how many PCs confirmed](images/patchvice-central-paused.png)
+
+### Which PCs it reaches
+
+The pause is part of the hold list (`PatchVice-holds.json`). So it reaches only PCs that have the policy `HoldFeed` and PatchVice 1.6 or later. It works also for PCs whose Smart updates settings come from policy. The bar says how many PCs do not read the hold list, and how many report from an older PatchVice.
+
+**Update all administrator PCs to 1.6 before you use the pause.** PatchVice 1.5 does not know the pause, and an administrator with 1.5 who saves the holds removes it.
+
+A PC counts as confirmed only when its report names the pause that is set now.
+
+When the hold list would pass 64 KB, the reasons are shortened. When the holds still do not fit, a pause or a save on the Central page is refused, and no hold is dropped.
+
+### When a PC stops
+
+A PC reads the list at the start of a Smart updates run, and again right before the first install of that run. It stops from its next run.
+
+A run that works through a list looks at the hold list again before each install, once its last look is two minutes old (ten minutes after a failed read). **An installer that runs is not interrupted.** Before PatchVice restarts a PC by itself, it looks for a pause again when its last look is old.
+
+### What a paused PC does
+
+- Smart updates installs nothing. It still scans, plans and reports.
+- PatchVice does not restart the PC, shows no countdown and stops one that runs. The person can still restart.
+- The Smart updates page and the status say "Paused by your administrator" with your reason.
+- **Manual installs are not blocked.** The Updates page shows a warning.
+- AutoRollback may still take back a driver that failed its health check. It never restarts the PC.
+- After the pause, a restart deadline that passed starts again with its full time, so nobody is restarted at once.
+
+While the list cannot be read, the last copy counts, also its pause. A pause with an end stops at that time even when the PC is offline.
+
+### From the command line
+
+```text
+PatchVice.exe /central /pause [/reason <text>] [/until <yyyy-MM-ddTHH:mm>] [/ring Pilot|Early|Broad]...
+PatchVice.exe /central /resume
+```
+
+If somebody else changes the pause while the command runs, nothing is changed and the command says so.
+
+`/ring` can be given more than once. Without it every ring is paused. `/until` is the local time of your PC. The exit code is 0 when it was done and 2 when it failed. With the policy `ReadOnly` on your PC, neither is saved.
+
+## Rollout
+
+The tab **Rollout** has one row for each update and version that the reports name: kind, version, release date, **Pilot**, **Early** and **Broad**, **Failed**, **Waiting and why** (approval, ring wait, window, hold, paused, report only), **First installed** and **State**.
+
+![Central, Rollout: one row per update with its state, and the PCs of the chosen update](images/patchvice-central-rollout.png)
+
+**Read the numbers as what the reports hold, not as your whole fleet.** "3 / 5" means installed on 3 of the 5 PCs whose reports show that they have or need the update. A report holds what waits now and what was installed or failed in the last 45 days (14 days from a PC with PatchVice 1.5), at most 100 entries. A PC that installed the update earlier does not show. There are no percentages for this reason. A PC that leaves the update out by its settings is not counted, and the line above the PC list says how many.
+
+| State | Meaning |
+|---|---|
+| Stuck | It failed on 2 or more PCs, or PCs wait for the restart window and none has installed it for 14 days |
+| Held | It is on hold |
+| Paused | At least one PC waits for the pause to end |
+| Rolling out | Some PCs have it or failed, and it is not done |
+| Not started | No report shows an install or a failure |
+| Done | No PC waits and none failed |
+
+Choose an update to see its PCs, failures first, with what each PC says. **Open in Remote PC** opens one. **Show**, the kind list and **Search** narrow the list, and **Export...** writes a CSV file.
+
+## Customer report
+
+**Customer report...** on the Rollout tab writes one HTML file for a customer. Type the name of the customer and choose the period (the last 30 days to start with). The file has no script and loads nothing from outside. It opens in a browser and prints on A4.
+
+It shows what was installed, by kind, what failed, the advisory numbers (CVE) of installed updates, what the PCs look like today, the held and approved updates, and **how complete the data is**. A figure that the reports cannot support is left out or marked. An appendix lists the PCs by name. Untick **Add an appendix with the PC names** to leave it out.
+
+Two limits to tell the reader about:
+
+- It counts only what the reports hold, so a long period can have gaps at its start. The report says so.
+- Advisory numbers are kept only for installs by Smart updates, not for installs by hand on the Updates page. Advisories of installs that were undone are left out.
+
+```text
+PatchVice.exe /central /report /out <file.html> [/from <yyyy-MM-dd>] [/to <yyyy-MM-dd>] [/customer <name>] [/nopcs]
+```
+
+The exit code is 0 when the file was written and 2 when not.
+
+## Alerts
+
+PatchVice has no server. Alerts are sent when `PatchVice.exe /central /alerts` runs, so set up a scheduled task for it on **one** administrator PC or server.
+
+![Central, Alerts: what is sent, the Teams channel and the mail server](images/patchvice-central-alerts.png)
+
+### What is sent
+
+Each rule can be turned off.
+
+| Rule | To start with |
+|---|---|
+| An update failed on this many PCs or more | 3 PCs |
+| An update was put on hold | On |
+| A pause of all updates started or ended | On |
+| A PC has not reported for this many days (only PCs that reported in the last 60 days) | 7 days |
+| PCs wait for approval for this many days, counted from the first run that sees it | 3 days |
+
+Each thing is sent once. The first message is a summary of what is there. One run sends at most one message to each channel, with at most 20 lines. A run that cannot read a part of the store says so in the message. **Messages name PCs**, so send them only to people who may see the names.
+
+A report file that cannot be read is told once. Only that PC is unknown, and the other rules go on. An invalid hold or approval list, or a list of reports that was cut, is told once until it changes. A store that cannot be reached is told once a day.
+
+### Teams
+
+In Teams, add the workflow that posts to a channel when a webhook request is received, and paste the address it gives into **Webhook address**. Use a workflow: the Office 365 connectors were retired in May 2026.
+
+**The address is a secret.** Anyone who has it can post in the channel. PatchVice keeps it encrypted for your Windows account and shows only the server name.
+
+### E-mail
+
+Enter the mail server, port, sender and up to 10 addresses. **There is no sign-in**: use a mail relay in your network that accepts mail from this PC. **Encrypt with TLS** uses STARTTLS. Port 465 does not work.
+
+### Schedule it
+
+1. Press **Save**, then **Send a test**.
+2. Press **Save the task script...**. PatchVice writes `Register-PatchViceAlerts.ps1` and never runs it.
+3. Read it, run it with `-WhatIf`, then without. It runs once a day at 07:00. `-Time` and `-EveryHours` change that. With `-EveryHours` the task starts every day at `-Time` and repeats for one day.
+
+The task reads the alert settings of the account it runs as. For an **Azure** store it runs as you, while you are signed in to Windows, with **Stay signed in** on for the store. For a **share** it can run as another account with the Reader role (`-Account`). That account needs its own set-up on the Alerts tab and the right to log on as a batch job.
+
+The command exits with 0, or with 2 when something could not be read or sent. What was sent is remembered in `%LOCALAPPDATA%\PatchVice\Alerts`.
 
 ## Approve first
 
@@ -267,7 +423,7 @@ The file is at most 1 MB, with at most 200 groups and 20,000 PCs. A file with on
 
 With `StatusDrop` set, a PC writes its report at the end of every Smart updates run, also in Report only and when the run failed. It tries once and gives up after 20 seconds; if the store cannot be reached, the next run writes again.
 
-**It holds:** computer name, maker, model, BIOS version, Windows build, PatchVice version, mode, ring, restart window, counts, the pending restart and its deadline, the number of health problems, the last error and a summary, the other update tools found, the number of security advisories and of BIOS settings that differ, the state of the Secure Boot certificates, the `CentralGroup` of the PC, what waits and why, and what was installed or failed in the last 14 days.
+**It holds:** computer name, maker, model, BIOS version, Windows build, PatchVice version, mode, ring, restart window, counts, the pending restart and its deadline, the number of health problems, the last error and a summary, the other update tools found, the number of security advisories and of BIOS settings that differ, the state of the Secure Boot certificates, the `CentralGroup` of the PC, what waits and why, and what was installed or failed in the last 45 days (at most 100 entries, and it says when some were left out), with the advisory numbers (CVE) of installs by Smart updates, and whether the PC has the policy `HoldFeed` and is paused.
 
 **It does not hold:** a user name, serial number or IP address, except where your computer names contain them. Text such as error messages is cleaned by pattern, which does not catch everything, see [PRIVACY.md](../PRIVACY.md#the-status-report-and-the-central-store).
 
@@ -286,7 +442,7 @@ The keys are in policy values, which every user of a PC can read. So treat them 
 **What someone with these keys can do:**
 
 - write a report, under its own name or any other name,
-- read the approval list, the holds and the settings.
+- read the approval list, the holds (with a pause, who set it and why) and the settings.
 
 **What they cannot do:** list or read the reports of other PCs, remove anything, or change an approval, a hold or a setting.
 
@@ -306,6 +462,16 @@ So treat reports as **information, not proof**. An approval is always a person's
 - Azure: are the keys past their end date?
 - Press **Read again**.
 
+**The pause does not reach a PC.** It needs the policy `HoldFeed`, PatchVice 1.6 or later and a ring that is paused. It reads the list at its next run. Check `HoldFeed` the same way as `ApprovalFeed` below. A PC whose install was already running finishes it.
+
+**The pause is gone.** An administrator with PatchVice 1.5 saved the holds, or the end time passed. Update the administrator PCs and set it again.
+
+**"The hold list in the store has a pause that cannot be read."** Set the pause again with **Pause all updates...**, or correct the file. Until then holds are not saved over it, and the PCs keep the last list they could read.
+
+**No alert arrives.** Run `PatchVice.exe /central /alerts` as the account of the task and read what it says. "nothing new" means that each thing was sent before. Check that a channel is on for that account. For Azure, sign in again with **Stay signed in**. For Teams, check that the workflow is on. For e-mail, check that the relay accepts mail from this PC.
+
+**Rollout shows fewer PCs than you have.** It counts only what reports hold, see [Rollout](#rollout).
+
 **The store refused.** "You are not allowed to..." names the role you need. Ask an admin to add you to the group, then sign out of Windows and in again (share), or sign in again (Azure). A new role assignment in Azure can take some minutes to work.
 
 **The central store is not set up, or cannot be reached.** Check the address, and that the folders `status`, `control` and `config` or the containers exist.
@@ -320,8 +486,9 @@ So treat reports as **information, not proof**. An approval is always a person's
 
 **The central settings have no effect on a PC.** It has a Smart updates settings policy. Look at the card **PCs**, column **Group policy on the PC**, and at the Smart updates page of the PC.
 
-## Limits of 1.5.0
+## Limits of 1.6.0
 
 - Azure works in the **public Azure cloud** only.
-- The central parts have **not yet been run on real systems**: a real storage account and Entra sign-in, a real file share, or the set-up scripts. Try them on lab PCs and a test tenant first. The list is in [TESTING.md](TESTING.md#12-patchvice-150-on-real-systems).
+- The central parts have **not yet been run on real systems**: a real storage account and Entra sign-in, a real file share, the set-up scripts, alerts to a real Teams channel and mail server, the script of the alert task, or the pause on real PCs. Try them on lab PCs and a test tenant first. The list is in [TESTING.md](TESTING.md#12-patchvice-150-on-real-systems).
 - At most 20,000 PCs.
+- Mail for alerts goes through a server without a sign-in.

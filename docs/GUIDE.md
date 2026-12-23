@@ -1,6 +1,6 @@
 # PatchVice guide
 
-A practical guide to PatchVice 1.5.1 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
+A practical guide to PatchVice 1.6.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
 
 **In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Central](#central) · [Remote PC](#remote-pc) · [Packages](#packages) · [Secure Boot certificates](#secure-boot-certificates) · [Fleet holds](#fleet-holds) · [Compare and switch](#compare-and-switch) · [Lenovo: fewer Not sure](#lenovo-detection-programs-and-ssd-firmware) · [ADMX for Group Policy and Intune](#admx-for-group-policy-and-intune) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
 
@@ -59,6 +59,8 @@ For SSD firmware you can also see: "This is the PC maker's package, and the driv
 **Show up to date and not for this PC** adds the rows that are not offered, each with its reason, so you can see why something is missing. The search box filters by name.
 
 **Export CSV** saves the list of updates to a CSV file, for a ticket or a spreadsheet.
+
+**A pause.** When your administrator has [paused all updates](CENTRAL.md#pause-all-updates), a bar says so and gives the reason. You can still install by hand. Check with your administrator before you do.
 
 **Pending restart.** If a restart is waiting on the PC, PatchVice stops the run and asks you to restart first, because installing on top of a pending restart can fail. PatchVice never restarts the PC by itself.
 
@@ -136,10 +138,14 @@ For administrators who have set up a [central store](CENTRAL.md): **Central** in
 | Tab | What you do there |
 |---|---|
 | **Devices** | See every PC that reports, filter and search, **Export...**, look at one PC, **Open in Remote PC**, **Remove the report** |
+| **Rollout** | See how each update goes out, ring by ring, and make a **Customer report...** |
 | **Approvals** | Approve or withdraw updates when you use approve first |
 | **Holds** | Hold, release or pin updates that failed, and **Save to the store** |
 | **Settings** | Smart updates settings for all PCs or for groups of PCs |
+| **Alerts** | Messages to Teams or by e-mail about failures, holds, pauses, silent PCs and approvals |
 | **Setup** | The roles, the set-up script and the policy values |
+
+**Pause all updates...** in the card **Central store** stops Smart updates and the restarts of PatchVice on the PCs that read the hold list, until you choose **Resume...** or the end time passes. Without a store, **Set up a central store...** is a guide in six steps.
 
 The whole story, with set-up, is in [CENTRAL.md](CENTRAL.md).
 
@@ -285,6 +291,7 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 | Reason on the page | Meaning |
 |---|---|
 | On hold | An administrator's `Hold`, or a hold on this PC after the health check found a problem |
+| Paused by your administrator | A [pause of all updates](CENTRAL.md#pause-all-updates). PatchVice does not restart the PC either |
 | Not part of Smart updates | The kind is not in the `Kinds` policy, or it is a BIOS and BIOS updates are off |
 | Optional | Optional updates are left out unless `IncludeOptional` is on |
 | Waiting period | The ring's wait after the release date is not over. The page shows the date |
@@ -461,7 +468,7 @@ An update that fails on the Pilot and Early PCs is held for everyone, so the Bro
 4. **Save hold feed...** writes `PatchVice-holds.json`. Put it on a share the PCs can read (read access for Domain Computers, write access only for you) or on an https site, and set the policy `HoldFeed` to the address.
 5. The PCs read it at every Smart updates run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs" and the update is not installed. To release an update, **Release** it and save the feed again; a feed that is not refreshed lets its automatic holds end after 14 days. **Copy as policy holds** gives the held updates as text for the `Hold` policy, one a line.
 
-A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy, the Smart status says the feed could not be read, and the run goes on. The holds of that copy stay until the feed can be read again; the age of the copy alone never drops one (`HoldFeedMaxAgeDays`, 14, only changes what the log says).
+A feed can only add holds and, from 1.6, a [pause of all updates](CENTRAL.md#pause-all-updates); it never makes an update install sooner. Saving the feed keeps the pause that is in the file. If a PC cannot read the feed it uses the last good copy, the Smart status says the feed could not be read, and the run goes on. The holds of that copy stay until the feed can be read again; the age of the copy alone never drops one (`HoldFeedMaxAgeDays`, 14, only changes what the log says).
 
 Scheduled, for example every night from a task on a server:
 
@@ -495,9 +502,9 @@ For SSD firmware PatchVice does not need the program: it reads the model and fir
 `PatchVice-ADMX-<version>.zip` has two copies of the same policies. They set the same registry values.
 
 - **Group Policy.** Copy `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` into the Central Store (and its `en-US` folder) and replace the old files. The name of the template never changes and each version holds all earlier policies, so your settings stay. The policies are under **Computer Configuration > Administrative Templates > PatchVice**.
-- **Intune.** Import `Intune\PatchVice-1.5.admx` and `Intune\en-US\PatchVice-1.5.adml` under **Devices > Configuration > Import ADMX**. Intune keeps an imported template by its name, so each version has its own (`...PatchVice.v1_5`). Import the new one next to the old one, move your profiles, then delete the old. Intune allows 20 imported ADMX files and only en-US.
+- **Intune.** Import `Intune\PatchVice-1.6.admx` and `Intune\en-US\PatchVice-1.6.adml` under **Devices > Configuration > Import ADMX**. Intune keeps an imported template by its name, so each version has its own (`...PatchVice.v1_6`). Import the new one next to the old one, move your profiles, then delete the old. Intune allows 20 imported ADMX files and only en-US.
 
-The CHANGELOG lists the new policies of each version, so you know when a new import is needed. The template needs no other ADMX file.
+The CHANGELOG lists the new policies of each version, so you know when a new import is needed. Version 1.6 adds none, so the templates of 1.5 still fit. The template needs no other ADMX file.
 
 ## Command palette and keyboard shortcuts
 

@@ -1,4 +1,4 @@
-# Smart updates (PatchVice 1.5)
+# Smart updates (PatchVice 1.6)
 
 Smart updates keep Dell, HP and Lenovo PCs current on their own, without the restart-every-day problem of automatic driver approval. PatchVice installs what needs no restart whenever the user is not disturbed, and collects everything that needs a restart into one restart a week. It paces the rollout with rings, checks the PC after the restart, and holds an update that broke something.
 
@@ -94,6 +94,19 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 ## Approve first (1.5)
 
 With the policy `RequireApproval` = 1, an update installs on the rings in `ApprovalRings` (`Early,Broad` by default) only after it was approved in the list that `ApprovalFeed` names. Pilot is not gated unless you list it. Holds win, and an approval never makes anything install that would not install without approve first. If the list cannot be read, the last copy is used for `ApprovalFeedMaxAgeDays` (14); after that nothing that needs approval installs. Any `RequireApproval` value other than `0`, `false`, `no` or `off` means required, and an age outside 1 to 365 days is read as the nearest limit. An update that Smart updates never installs anyway (a kind left out, BIOS off, optional) keeps its own reason and asks for no approval. Manual installs are not gated. Report only shows what would wait. See [Approve first](CENTRAL.md#approve-first).
+
+## Pause all updates (1.6)
+
+An administrator can pause all rings or some from the Central page or with `/central /pause`. The pause is a field of the hold list, so it reaches only PCs with the policy `HoldFeed` and PatchVice 1.6 or later. It can have a reason and an end.
+
+- The agent reads the list at the start of a run and again right before its first install. A run that works through a list looks again before each install, once its last look is two minutes old (ten minutes after a failed read). An installer that runs is not interrupted. Before PatchVice restarts the PC by itself, it looks again when its last look is old.
+- While paused, nothing installs. PatchVice starts no restart and no countdown, and stops one it started. The PC still scans, plans and reports, and the person can still restart it.
+- Waiting updates say "Paused by your administrator" with the reason. A pause wins over approvals and over "security fixes skip the wait".
+- After the pause, or when it is over, a restart deadline that passed is set again with its full time (`RestartDeadlineHours`).
+- While the list cannot be read, the last copy counts, also its pause. A pause with an end stops at that time.
+- Manual installs are not blocked. A rollback of a driver that failed its health check still runs.
+
+See [Pause all updates](CENTRAL.md#pause-all-updates).
 
 ## Central settings (1.5)
 
@@ -223,7 +236,7 @@ From 1.4 it also has `sbc=` (the 2023 Secure Boot certificates: `upd`, `prog`, `
 
 An update that fails on the Pilot and Early PCs is held for everyone. Fleet counts per update the PCs that installed it and the PCs where it failed (`hf` and `hi` of the PV1 line) and holds it when it failed on at least `AutoHoldMinFailures` (2) PCs and `AutoHoldFailRatePercent` (10) percent of the PCs that tried it. Broad PCs are shown but do not count; PCs without a ring, PCs of an older version and PCs that have not reported for 14 days count for nothing. Hold, Release and Pin on the Holds tab are the administrator's own decisions.
 
-The decision reaches the PCs as a hold feed: `PatchVice-holds.json` (schema 1, at most 64 KB and 1000 holds), made by **Save hold feed...** or by `PatchVice.exe /fleetholds /in <csv or folder> /out <file>`, on a share or an https address that the policy `HoldFeed` names. The agent reads it once per run, after the "Smart updates are off" check, and adds the holds to the holds of the policy for that run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs. It is not installed." A feed can only add holds and never makes anything install sooner. If it cannot be read, the last good copy (`%ProgramData%\PatchVice\Smart\holdfeed.json`, administrators only) is used, the status summary says so, and the run goes on. From 1.5 the holds of that copy stay until the feed can be read again, however old it is; `HoldFeedMaxAgeDays` (14) only changes what the log says. Automatic holds in a feed end 14 days after the feed was made, so a feed that is no longer refreshed lets them lapse.
+The decision reaches the PCs as a hold feed: `PatchVice-holds.json` (schema 1, at most 64 KB and 1000 holds), made by **Save hold feed...** or by `PatchVice.exe /fleetholds /in <csv or folder> /out <file>`, on a share or an https address that the policy `HoldFeed` names. The agent reads it once per run, after the "Smart updates are off" check, and adds the holds to the holds of the policy for that run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs. It is not installed." A feed can only add holds and, from 1.6, a pause; it never makes anything install sooner. If it cannot be read, the last good copy (`%ProgramData%\PatchVice\Smart\holdfeed.json`, administrators only) is used, the status summary says so, and the run goes on. From 1.5 the holds of that copy stay until the feed can be read again, however old it is; `HoldFeedMaxAgeDays` (14) only changes what the log says. Automatic holds in a feed end 14 days after the feed was made, so a feed that is no longer refreshed lets them lapse.
 
 ## Secure Boot certificates (1.4)
 

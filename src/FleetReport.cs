@@ -13,9 +13,11 @@ namespace PatchVice
         // UTC.
         public DateTime? NotBefore;
         public bool NeedsRestart;
+        // 1.6 (R): the release date the vendor gives (a date, no time of day); null when not known.
+        public DateTime? Released;
     }
 
-    // An install or a failure of the last 14 days.
+    // An install or a failure of the last 45 days (14 days in a report of PatchVice 1.5).
     public sealed class FleetReportRecent
     {
         public const string Installed = "installed";
@@ -26,6 +28,11 @@ namespace PatchVice
         // UTC.
         public DateTime When;
         public string Result;
+        // 1.6 (R): the kind (a name of UpdateKind) and the release date; null when not known.
+        public string Kind;
+        public DateTime? Released;
+        // 1.6 (R): the CVE numbers that the advisories of an installed update named; empty when none are known.
+        public List<string> Cves = new List<string>();
     }
 
     // The fleet report of one PC, schema 1 (docs/ARCHITECTURE-1.5.md, part B1). It holds no user name, serial number or IP address.
@@ -36,7 +43,10 @@ namespace PatchVice
         public const int MaxBytes = 256 * 1024;
         public const int MaxItems = 200;
         public const int MaxRecent = 100;
-        public const int RecentDays = 14;
+        public const int RecentDays = 45; // 1.6 (R)
+        // 1.6 (R): what a report of PatchVice 1.5 covers, and what the status line and the automatic holds count.
+        public const int ShortRecentDays = 14;
+        public const int MaxCves = 20; // 1.6 (R)
         public const int MaxConflicts = 10;
         const int MaxCount = 100000;
         const string DateFormat = "yyyy-MM-ddTHH:mm:ssZ";
@@ -53,6 +63,10 @@ namespace PatchVice
         public int Waiting, Installed, Held;
         // Updates that wait for approval; null when the ring of the PC needs none.
         public int? AwaitingApproval;
+        // 1.6 (P): a pause covers the PC; the policy HoldFeed is set. Null: a report of an older version.
+        public bool? Paused, HoldFeed;
+        // 1.6 review: the "since" of the pause the PC follows; null when it is not paused.
+        public DateTime? PausedSince;
         // 1.5 (I): the group the policy CentralGroup of the PC names, which wins over the central settings; null when not set.
         public string PolicyGroup;
         public bool RestartPending;
@@ -66,6 +80,10 @@ namespace PatchVice
         public string SecureBoot, Bios, Os;
         public List<FleetReportItem> Items = new List<FleetReportItem>();
         public List<FleetReportRecent> Recent = new List<FleetReportRecent>();
+        // 1.6 (R): true when entries of Recent were left out. Null in a report of PatchVice 1.5, which covers 14 days and does not say.
+        public bool? RecentCut;
+        // 1.6 (R): true when updates of the plan were left out.
+        public bool ItemsCut;
 
         // ---------- from the run of the agent ----------
 
@@ -100,7 +118,11 @@ namespace PatchVice
             r.Installed = Count(status.Installed);
             r.Held = Count(status.Held);
             r.RestartPending = state != null && state.RestartPendingSince.HasValue;
-            if (r.RestartPending) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
+            // 1.6 (P): a paused PC has no deadline.
+            r.Paused = SmartStatusExtra.Paused(status);
+            r.HoldFeed = SmartStatusExtra.HoldFeed(status);
+            r.PausedSince = Utc(SmartStatusExtra.PauseSince(status)); // 1.6 review
+            if (r.RestartPending && r.Paused != true) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
             r.NextWindow = Utc(status.NextWindowStart);
             r.Health = Count(status.Health != null ? status.Health.Count : 0);
             r.AwaitingApproval = ApprovalMerge.StatusCount(status); // 1.5 (I)
@@ -122,7 +144,7 @@ namespace PatchVice
                 foreach (PlannedUpdate p in status.Items)
                 {
                     if (p == null || p.Finding == null || p.Finding.Update == null) continue;
-                    if (r.Items.Count >= MaxItems) break;
+                    if (r.Items.Count >= MaxItems) { r.ItemsCut = true; break; } // 1.6 (R)
                     CatalogUpdate u = p.Finding.Update;
                     FleetReportItem i = new FleetReportItem();
                     i.Key = Name(SmartKeys.Of(u), KeyLen);
@@ -136,13 +158,16 @@ namespace PatchVice
                     i.Text = ReportScrub.TextOf(p.Text, TextLen, serial, pc, new string[] { u.Version, p.Finding.InstalledVersion });
                     i.NotBefore = Utc(p.NotBefore);
                     i.NeedsRestart = p.NeedsRestart;
+                    i.Released = Day(u.ReleaseDate); // 1.6 (R)
                     r.Items.Add(i);
                 }
-            r.Recent = RecentOf(state, history, now);
+            bool cut; // 1.6 (R)
+            r.Recent = RecentOf(state, history, now, out cut);
+            r.RecentCut = cut;
             return r;
         }
 
-        static List<FleetReportRecent> RecentOf(SmartState state, IEnumerable<HistoryEntry> history, DateTime now)
+        static List<FleetReportRecent> RecentOf(SmartState state, IEnumerable<HistoryEntry> history, DateTime now, out bool cut)
         {
             List<FleetReportRecent> l = new List<FleetReportRecent>();
             DateTime from = now.AddDays(-RecentDays), to = now.AddDays(1);
@@ -162,7 +187,12 @@ namespace PatchVice
                     }
                     string key = (e.Vendor ?? "") + ":" + e.Id;
                     if (result != FleetReportRecent.Installed) failed[key] = true;
-                    l.Add(RecentEntry(key, e.Title, e.ToVersion, e.Time, result));
+                    FleetReportRecent entry = RecentEntry(key, e.Title, e.ToVersion, e.Time, result);
+                    // 1.6 (R)
+                    entry.Kind = KindName(e.Kind);
+                    entry.Released = Day(e.Released);
+                    if (result == FleetReportRecent.Installed) entry.Cves = CveIds(e.Cves);
+                    l.Add(entry);
                 }
             if (state != null)
             {
@@ -180,7 +210,8 @@ namespace PatchVice
                 }
             }
             l.Sort(delegate (FleetReportRecent a, FleetReportRecent b) { return b.When.CompareTo(a.When); });
-            if (l.Count > MaxRecent) l.RemoveRange(MaxRecent, l.Count - MaxRecent);
+            cut = l.Count > MaxRecent; // 1.6 (R)
+            if (cut) l.RemoveRange(MaxRecent, l.Count - MaxRecent);
             return l;
         }
 
@@ -193,6 +224,51 @@ namespace PatchVice
             e.When = at.ToUniversalTime();
             e.Result = result;
             return e;
+        }
+
+        // 1.6 (R): CVE numbers only, upper case, each once, at most MaxCves.
+        public static List<string> CveIds(IEnumerable<string> ids)
+        {
+            List<string> l = new List<string>();
+            if (ids == null) return l;
+            foreach (string id in ids)
+            {
+                if (l.Count >= MaxCves) break;
+                if (!IsCve(id)) continue;
+                string u = id.ToUpperInvariant();
+                if (!l.Contains(u)) l.Add(u);
+            }
+            return l;
+        }
+
+        static bool IsCve(string s) { return s != null && s.Length <= 20 && AdvisoryExtractor.IsCveId(s) && !global::PatchVice.HoldFeed.HasControl(s); }
+
+        // 1.6 (R): the CVE numbers that the advisories of one update name, for the history of its install.
+        public static List<string> CvesOf(AdvisoryMap map, CatalogUpdate u)
+        {
+            List<string> all = new List<string>();
+            if (map == null || u == null) return all;
+            List<Advisory> found = new List<Advisory>(map.For(u));
+            AdvisoryRules.Sort(found);
+            foreach (Advisory a in found)
+            {
+                all.Add(a.Id);
+                if (a.Cves != null) all.AddRange(a.Cves);
+            }
+            return CveIds(all);
+        }
+
+        static DateTime? Day(DateTime? t)
+        {
+            return t.HasValue && t.Value.Year >= 2000 && t.Value.Year <= 2100 ? (DateTime?)DateTime.SpecifyKind(t.Value.Date, DateTimeKind.Utc) : null;
+        }
+
+        // The history names a kind as Vendors.KindName does.
+        static string KindName(string kind)
+        {
+            foreach (UpdateKind k in Enum.GetValues(typeof(UpdateKind)))
+                if (string.Equals(kind, k.ToString(), StringComparison.OrdinalIgnoreCase)) return k.ToString();
+            return null;
         }
 
         static int Count(int n) { return Math.Max(0, Math.Min(MaxCount, n)); }
@@ -222,6 +298,23 @@ namespace PatchVice
             if (!string.IsNullOrEmpty(value)) w.Str(key, ReportScrub.Line(value, max));
         }
 
+        const string DayFormat = "yyyy-MM-dd"; // 1.6 (R)
+
+        static void WriteDay(JsonWriter w, string key, DateTime? value)
+        {
+            if (value.HasValue) w.Str(key, value.Value.ToString(DayFormat, Inv));
+        }
+
+        static DateTime? ReadDay(Dictionary<string, object> d, string key)
+        {
+            string s = Read(d, key, 10);
+            if (s == null) return null;
+            DateTime t;
+            if (!DateTime.TryParseExact(s, DayFormat, Inv, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t) || t.Year < 2000 || t.Year > 2100)
+                throw new Bad("The report has a wrong date for \"" + key + "\".");
+            return t;
+        }
+
         static void Date(JsonWriter w, string key, DateTime? value)
         {
             if (value.HasValue) w.Str(key, value.Value.ToUniversalTime().ToString(DateFormat, Inv));
@@ -242,6 +335,9 @@ namespace PatchVice
             w.Bool("on", On).Num("waiting", Count(Waiting)).Num("installed", Count(Installed)).Num("held", Count(Held));
             if (AwaitingApproval.HasValue) w.Num("awaitingApproval", Count(AwaitingApproval.Value));
             w.Bool("restartPending", RestartPending);
+            if (Paused.HasValue) w.Bool("paused", Paused.Value); // 1.6 (P)
+            if (HoldFeed.HasValue) w.Bool("holdFeed", HoldFeed.Value);
+            Date(w, "pausedSince", PausedSince); // 1.6 review
             Date(w, "deadline", Deadline);
             Date(w, "nextWindow", NextWindow);
             w.Num("health", Count(Health));
@@ -271,6 +367,7 @@ namespace PatchVice
                 Str(w, "text", i.Text, TextLen);
                 Date(w, "notBefore", i.NotBefore);
                 w.Bool("needsRestart", i.NeedsRestart);
+                WriteDay(w, "released", i.Released); // 1.6 (R)
                 w.End();
             }
             w.End();
@@ -283,9 +380,24 @@ namespace PatchVice
                 Str(w, "version", e.Version, VersionLen);
                 Date(w, "when", e.When);
                 w.Str("result", e.Result);
+                // 1.6 (R)
+                Str(w, "kind", e.Kind, WordLen);
+                WriteDay(w, "released", e.Released);
+                List<string> cves = CveIds(e.Cves);
+                if (cves.Count > 0)
+                {
+                    w.BeginArray("cves");
+                    foreach (string c in cves) w.Str(null, c);
+                    w.End();
+                }
                 w.End();
             }
-            w.End().End();
+            w.End();
+            // 1.6 (R): said when the list here is shorter than what the PC has.
+            if (recent < Recent.Count) w.Bool("recentCut", true);
+            else if (RecentCut.HasValue) w.Bool("recentCut", RecentCut.Value);
+            if (ItemsCut || items < Items.Count) w.Bool("itemsCut", true);
+            w.End();
             return w.ToString() + "\n";
         }
 
@@ -330,6 +442,9 @@ namespace PatchVice
                 r.Held = ReadCount(d, "held") ?? 0;
                 r.AwaitingApproval = ReadCount(d, "awaitingApproval");
                 r.RestartPending = ReadBool(d, "restartPending");
+                if (d.ContainsKey("paused")) r.Paused = ReadBool(d, "paused"); // 1.6 (P)
+                if (d.ContainsKey("holdFeed")) r.HoldFeed = ReadBool(d, "holdFeed");
+                r.PausedSince = ReadDate(d, "pausedSince"); // 1.6 review
                 r.Deadline = ReadDate(d, "deadline");
                 r.NextWindow = ReadDate(d, "nextWindow");
                 r.Health = ReadCount(d, "health") ?? 0;
@@ -364,6 +479,7 @@ namespace PatchVice
                     i.Text = Read(m, "text", TextLen);
                     i.NotBefore = ReadDate(m, "notBefore");
                     i.NeedsRestart = ReadBool(m, "needsRestart");
+                    i.Released = ReadDay(m, "released"); // 1.6 (R)
                     r.Items.Add(i);
                 }
                 foreach (object o in ReadList(d, "recent", MaxRecent))
@@ -380,8 +496,20 @@ namespace PatchVice
                     e.When = when.Value;
                     e.Result = OneOf(m, "result", FleetReportRecent.Installed, FleetReportRecent.Failed, FleetReportRecent.RolledBack);
                     if (e.Result == null) throw new Bad("The report has a recent entry without a result.");
+                    // 1.6 (R)
+                    e.Kind = OneOf(m, "kind", Enum.GetNames(typeof(UpdateKind)));
+                    e.Released = ReadDay(m, "released");
+                    foreach (object c in ReadList(m, "cves", MaxCves))
+                    {
+                        string id = c as string;
+                        if (!IsCve(id)) throw new Bad("The report has an advisory number that is not a CVE number.");
+                        e.Cves.Add(id.ToUpperInvariant());
+                    }
                     r.Recent.Add(e);
                 }
+                // 1.6 (R)
+                if (Json.Get(d, "recentCut") != null) r.RecentCut = ReadBool(d, "recentCut");
+                r.ItemsCut = ReadBool(d, "itemsCut");
                 return r;
             }
             catch (Bad ex) { error = ex.Message; return null; }
@@ -393,7 +521,7 @@ namespace PatchVice
             object v = Json.Get(d, key);
             if (v == null) return null;
             string s = v as string;
-            if (s == null || s.Length > max || HoldFeed.HasControl(s)) throw new Bad("The report has a wrong value for \"" + key + "\".");
+            if (s == null || s.Length > max || global::PatchVice.HoldFeed.HasControl(s)) throw new Bad("The report has a wrong value for \"" + key + "\".");
             return s;
         }
 
@@ -488,10 +616,11 @@ namespace PatchVice
             failed = new List<string>();
             installed = new List<string>();
             Dictionary<string, bool> newest = new Dictionary<string, bool>(StringComparer.Ordinal);
+            DateTime from = Written.AddDays(-ShortRecentDays); // 1.6 (R): as the status line, although the report keeps 45 days
             foreach (FleetReportRecent e in l)
             {
                 string k = FleetHoldKeys.Clean(e.Key);
-                if (k == null) continue;
+                if (k == null || (Written != DateTime.MinValue && e.When < from)) continue;
                 bool ok = e.Result == FleetReportRecent.Installed;
                 if (!newest.ContainsKey(k))
                 {

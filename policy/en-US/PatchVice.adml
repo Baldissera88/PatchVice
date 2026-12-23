@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.5" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.6" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>PatchVice</displayName>
   <description>Policy settings for PatchVice, the BIOS, driver and firmware update tool for Dell, HP and Lenovo.</description>
   <resources>
@@ -413,7 +413,7 @@ If you disable this policy or do not configure it, PatchVice only shows the stat
       <string id="HoldFeed">Hold feed of the fleet</string>
       <string id="HoldFeed_Help">The address of the hold feed: the file PatchVice-holds.json that Fleet (Save hold feed) or PatchVice.exe /fleetholds makes. It lists updates that failed on the Pilot and Early PCs and are held for everyone else. Use an https address (default port, no user name), a share path such as \\server\share\PatchVice-holds.json, or a folder that holds that file. The file must be at most 64 KB and 1000 holds.
 
-A feed can only add holds. It never makes an update install sooner. If the feed cannot be read, the last good copy is used for the number of days of the policy Days to use the last good hold feed, and a failure never stops a Smart updates run. Allow only the people who make the feed to write to the share, and give Domain Computers read access.
+A feed can only add holds. It never makes an update install sooner. From PatchVice 1.6 the file can also pause all updates (Pause all updates on the Central page): a PC that reads the feed then installs nothing and PatchVice does not restart it until the pause ends. If the feed cannot be read, the last good copy is used for the number of days of the policy Days to use the last good hold feed, and a failure never stops a Smart updates run. Allow only the people who make the feed to write to the share, and give Domain Computers read access.
 
 If you do not configure this policy, no hold feed is used.</string>
       <string id="HoldFeedMaxAgeDays">Days to use the last good hold feed</string>

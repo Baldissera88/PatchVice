@@ -79,6 +79,8 @@ namespace PatchVice
         public DateTime StatusWrittenAt;
         // Another user is signed in: "Restart now" and "Tonight" are not offered, and the text says why.
         public bool OthersSignedIn;
+        // 1.6 (P): updates are paused: "Tonight" is not offered, PatchVice starts no restart then.
+        public bool Paused;
     }
 
     public static class SmartNoticeRules
@@ -113,6 +115,7 @@ namespace PatchVice
             m.Deadline = st.RestartDeadline;
             m.PendingSince = st.RestartPendingSince;
             m.OthersSignedIn = SmartStatusExtra.OtherUsers(st);
+            m.Paused = SmartStatusExtra.Paused(st); // 1.6 (P)
             switch (st.Notice)
             {
                 case NoticeLevel.Countdown:
@@ -177,7 +180,7 @@ namespace PatchVice
         {
             if (m == null || (m.Level != NoticeLevel.RestartNeeded && m.Level != NoticeLevel.DeadlineSoon)) return;
             int minutes = settings != null ? settings.TonightMinutes : 22 * 60;
-            if (!m.OthersSignedIn && SmartChoiceRules.TonightFits(now, minutes, m.Deadline))
+            if (!m.OthersSignedIn && !m.Paused && SmartChoiceRules.TonightFits(now, minutes, m.Deadline))
                 m.TonightLabel = "Tonight at " + SmartNotifyText.Clock(SmartChoiceRules.TonightTime(now, minutes));
             m.Later = SmartChoiceRules.LaterOptions(now, m.Deadline);
         }
@@ -193,6 +196,7 @@ namespace PatchVice
             m.Deadline = st.RestartDeadline;
             m.StatusWrittenAt = st.WrittenAt;
             m.OthersSignedIn = SmartStatusExtra.OtherUsers(st);
+            m.Paused = SmartStatusExtra.Paused(st); // 1.6 (P)
             Offer(m, settings, now);
             return m;
         }

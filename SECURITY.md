@@ -88,6 +88,18 @@ The central store is a file share or an Azure storage account that you own. **Th
 
 Version 1.5.0 has not yet been run against real Azure, Entra, Intune or file server systems. Check the rights on your own store before you rely on them.
 
+## Pause, alerts and reports (1.6)
+
+- **The pause** is part of the hold list, so whoever may change holds may pause: admins and operators. It can only block. It makes nothing install and restarts nothing. A hold list with a pause that cannot be read is not used, and the PC keeps its last good copy.
+- **Administrator PCs with 1.5** remove the pause when they save holds. Update them first.
+- **The webhook address** of Teams is a secret: anyone who has it can post in the channel. PatchVice keeps it encrypted for one Windows account, shows only the server name and does not write it to a log. It takes only https addresses with a DNS name, and follows no redirect.
+- **Text from reports is data.** In messages and in the customer report it is cleaned or encoded, so what a PC wrote does not become a link, a mention or a script. A false report can put a wrong line in a message or a report.
+- **E-mail** is sent without a sign-in. Use a relay in your network that accepts mail only from the hosts you choose.
+- **The alert task** only reads the store. Run it with an account that has the Reader role where you can.
+- **The scripts** of the set-up and of the alert task are made by PatchVice and never run by it.
+
+Version 1.6.0 has not yet been run against a real Teams channel or mail server, and the pause has not been tried on real PCs.
+
 ## Checking a download
 
 Each release has `SHA256SUMS.txt`, with one `<hash>  <file>` line for `PatchVice.exe` and `PatchVice.msi`. Download it from the [release page](https://github.com/Baldissera88/PatchVice/releases/latest) with the file, then compare.

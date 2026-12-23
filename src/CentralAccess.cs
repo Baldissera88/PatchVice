@@ -72,6 +72,8 @@ namespace PatchVice
         public int Listed, Skipped;
         // True when there are more reports than are read.
         public bool Capped;
+        // 1.6 review: the PCs of the files that could not be read as a report.
+        public readonly List<string> Unread = new List<string>();
         // Name to the report and the version of its file, so that "Read again" only fetches what changed.
         internal Dictionary<string, Seen> Files = new Dictionary<string, Seen>(StringComparer.OrdinalIgnoreCase);
 
@@ -125,8 +127,8 @@ namespace PatchVice
                 if (progress != null && done % 10 == 0) progress(done, list.Count);
                 done++;
                 // 1.5 review: the list says how large the file is; one that is too large to be a report is not fetched at all.
-                if (e.Size > FleetReport.MaxBytes) { set.Skipped++; continue; }
                 string name = e.Name.Substring(0, e.Name.Length - ".json".Length).ToUpperInvariant();
+                if (e.Size > FleetReport.MaxBytes) { set.Skipped++; set.Unread.Add(name); continue; }
                 CentralReportSet.Seen seen = null;
                 if (before != null && before.Files.TryGetValue(name, out seen) && (seen.Modified != e.ModifiedUtc || seen.Size != e.Size)) seen = null;
                 FleetReport r = seen == null ? null : seen.Report;
@@ -147,7 +149,7 @@ namespace PatchVice
                         if (++inARow >= MaxFailuresInARow) throw;
                     }
                 }
-                if (r == null) { set.Skipped++; continue; }
+                if (r == null) { set.Skipped++; set.Unread.Add(name); continue; }
                 // A report is named after its file: a PC that writes another name into it does not change which PC it is.
                 r.Device = name;
                 set.Reports.Add(r);

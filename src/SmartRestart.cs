@@ -60,6 +60,8 @@ namespace PatchVice
         // Save this tonight request (null with ChangeTonight: delete it).
         public bool ChangeTonight;
         public TonightRequest Tonight;
+        // 1.6 (P): the user's own "Restart now".
+        public bool UserAsked;
         // The deadline has passed, but a safeguard holds the forced restart back: why, in plain words.
         public string ForceHeld;
     }
@@ -81,6 +83,10 @@ namespace PatchVice
         public string ForceHeld;
         // Another user is signed in (or one that Windows cannot name): a user's "now" and "tonight" choices are not honoured.
         public bool OthersSignedIn;
+        // 1.6 (P): a pause covers this PC: only the user's own "Restart now" restarts it.
+        public bool Paused;
+        // 1.6 (P): the run before this one was paused and this one is not.
+        public bool PauseEnded;
     }
 
     // When PatchVice asks Windows to restart. The rules are in docs/SMART-UPDATES.md; every restart goes through Decide.
@@ -162,6 +168,8 @@ namespace PatchVice
                 if (i.Tonight != null) { d.ChangeTonight = true; d.Tonight = null; }
                 return d;
             }
+            // 1.6 (P): no deadline, no window and no "tonight" while paused.
+            if (i.Paused && i.Tonight != null) { d.ChangeTonight = true; d.Tonight = null; }
             if (i.PreviousCountdownEnds.HasValue && i.PreviousCountdownEnds.Value > i.Now)
             {
                 d.AlreadyRunning = true;
@@ -179,13 +187,29 @@ namespace PatchVice
             {
                 d.Kind = RestartKind.Countdown;
                 d.Seconds = NowSeconds;
+                d.UserAsked = true; // 1.6 (P)
                 d.Reason = "You chose to restart now.";
                 if (tonight != null) { d.ChangeTonight = true; d.Tonight = null; }
                 return d;
             }
 
+            // 1.6 (P): everything below is a restart PatchVice starts.
+            if (i.Paused)
+            {
+                d.Reason = "Updates are paused, so PatchVice does not restart the PC.";
+                return d;
+            }
+            // 1.6 (P): an evening that passed during the pause is not made up for now.
+            if (i.PauseEnded && tonight != null && tonight.At <= i.Now)
+            {
+                d.ChangeTonight = true;
+                d.Tonight = null;
+                return d;
+            }
+
             // The user asked for it: tonight.
             UserChoice ton = i.OthersSignedIn ? null : PickChoice(i.Choices, st, i.Now, "tonight");
+            if (i.PauseEnded && ton != null && NextTonight(ton.WrittenAt, i.Settings.TonightMinutes) <= i.Now) ton = null; // 1.6 (P)
             if (ton != null && (tonight == null || tonight.ChoiceWrittenAt < ton.WrittenAt))
             {
                 tonight = new TonightRequest();

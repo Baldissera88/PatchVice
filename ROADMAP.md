@@ -2,6 +2,8 @@
 
 What is planned for the next versions of PatchVice.
 
+Released in 1.6.0: Pause all updates, a Rollout view of how each update goes out, a report for a customer, alerts to a Teams channel or by e-mail, and a guide that sets up the central store. See CHANGELOG.md and docs/CENTRAL.md.
+
 Released in 1.5.0: a central store (file share or Azure storage) with three roles that the store enforces, the Central page (Devices, Approvals, Holds, Settings, Setup), approve first, central settings for groups of PCs, a status report from every PC, the Remote PC page with Check now, ring settings as Intune policy, CSV export on Updates and 11 new policies. See CHANGELOG.md and docs/CENTRAL.md.
 
 Released in 1.2.0: no unintended restarts. A mode (Off, Report only, On) and a restart rule (Remind or Deadline), a forced restart only outside active hours, after proof that the user was told, not while typing and not in a call (grace 72 hours), one postpone of an hour, a stop for a countdown that is no longer allowed, no Restart now when another user is signed in, vendor restart switches taken out of install commands with script wrappers read first and a restart watch, a check for other update tools (Windows Update drivers, Dell Command Update, HP Support Assistant, HP Image Assistant, Lenovo Vantage, System Update, Thin Installer) shown on the PC, Home, status, the PV1 line and Fleet, and nine new policies. See CHANGELOG.md and docs/SMART-UPDATES.md.
@@ -93,9 +95,9 @@ PCs can write a status report to a store of your own (1.5.0). What is left:
 
 - Send the Smart updates status of a PC to TrackVice, so a new PC shows what was installed and what waits.
 
-## 15. A round on real systems for 1.5
+## 15. A round on real systems for 1.5 and 1.6
 
-- Run the list in [docs/TESTING.md](docs/TESTING.md#12-patchvice-150-on-real-systems) against a real storage account, Entra sign-in, Intune tenant and file share, and fix what it finds.
+- Run the lists in [docs/TESTING.md](docs/TESTING.md#12-patchvice-150-on-real-systems) and [for 1.6](docs/TESTING.md#14-patchvice-160-on-real-systems) against a real storage account, Entra sign-in, Intune tenant, file share, Teams channel and mail server, and fix what they find.
 
 ## 16. Other Azure clouds
 
@@ -104,3 +106,8 @@ PCs can write a status report to a store of your own (1.5.0). What is left:
 ## 17. Firmware of parts the PC maker does not cover
 
 - Firmware for retail SSDs, docks and monitors that are not in the catalog of the PC maker, with the same checks as other updates.
+
+## 18. More for alerts
+
+- Sign in to the mail server.
+- Send alerts without a task on an administrator PC, for example from a scheduled job in Azure.

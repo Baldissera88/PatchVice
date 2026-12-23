@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.5.1" src="https://img.shields.io/badge/version-1.5.1-005fb8">
+  <img alt="Version 1.6.0" src="https://img.shields.io/badge/version-1.6.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -22,6 +22,8 @@
 A PC needs a new BIOS, a newer graphics or network driver, or a firmware update for its dock, and the three big makers each have their own tool for it. PatchVice reads the catalog that Dell, HP or Lenovo publishes for the model, compares it with what is installed, and says **in plain words** which updates are new, which are not, and why. It installs the ones you choose, with downloads that are checked first, the BIOS last, and a restart that is never forced.
 
 Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
+
+**New in 1.6: stop, see and be told.** **Pause all updates** on the **Central** page stops Smart updates and the restarts of PatchVice on the PCs that read the hold list, with a reason and an optional end. The **Rollout** tab shows how each update goes out, ring by ring, and **Customer report...** makes one HTML file of it for a customer. **Alerts** go to a Teams channel or by e-mail when an update fails, a hold is set or a PC goes quiet, and a guide sets up the central store in six steps. No policy is new. **Update all administrator PCs to 1.6 before you use the pause.** See [docs/CENTRAL.md](docs/CENTRAL.md). The pause on real PCs and the alerts have not yet been run on real systems.
 
 **New in 1.5.1: clearer pages.** An update that PatchVice cannot check says why its box cannot be ticked, a read only Smart updates page names the settings a policy sets, **What waits and why** says what each date is, and **Packages** has two Intune scripts for [other update tools](docs/SMART-UPDATES.md#scripts-for-other-update-tools). The scripts have not yet been run on Windows. After an update from inside the app, **Activity** says how long it took. No policy changed.
 
@@ -81,7 +83,11 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 
 **Administrators** (PatchVice reads and publishes only what you ask for; Fleet and Packages sign in to Intune)
 
-- **Central (1.5).** One page for all PCs that report to your central store: **Devices**, **Approvals**, **Holds**, **Settings** and **Setup**. The store is a file share or an Azure storage account that you own, and its groups decide who may read, approve or change settings. PatchVice makes the set-up script and never runs it. See [docs/CENTRAL.md](docs/CENTRAL.md).
+- **Central (1.5).** One page for all PCs that report to your central store: **Devices**, **Rollout**, **Approvals**, **Holds**, **Settings**, **Alerts** and **Setup**. The store is a file share or an Azure storage account that you own, and its groups decide who may read, approve or change settings. PatchVice makes the set-up script and never runs it. See [docs/CENTRAL.md](docs/CENTRAL.md).
+- **Pause all updates (1.6).** All rings or some, with a reason and an optional end. Paused PCs install nothing with Smart updates and are not restarted by PatchVice. It needs the policy `HoldFeed` and PatchVice 1.6 on the PCs. Manual installs are not blocked.
+- **Rollout and customer report (1.6).** Per update and ring: installed of the PCs that have or need it, failures, what waits and why, and a state such as Stuck or Done. The customer report is one HTML file that says what was installed and how complete the data is. Both count only what the reports hold.
+- **Alerts (1.6).** Teams or e-mail, sent by a scheduled task on one administrator PC or server, because PatchVice has no server.
+- **A guide for the set-up (1.6).** Six steps from no store to the first report. PatchVice never runs the script.
 - **Approve first (1.5).** An update installs on the rings you list (Early and Broad by default) only after an approval. Holds win, and a list that cannot be read installs nothing new once the saved copy is too old. Manual installs are not affected.
 - **Central settings (1.5).** Smart updates settings for all PCs or for groups, on PCs that have no Smart updates settings policy. Holds add up with the local ones. A PC that cannot read the settings and has no copy young enough only reports.
 - **Status report (1.5).** Each PC can write a report of what waits and why to the store, with no user name, serial number or IP address, except where your computer names contain them.
@@ -140,6 +146,22 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
   <tr>
     <td align="center">Central: every PC that reports</td>
     <td align="center">Central: approve first</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/patchvice-central-rollout.png" alt="Central, Rollout: one row per update with installed of needed in each ring and a state"></td>
+    <td><img src="docs/images/patchvice-central-paused.png" alt="Central with all updates paused: a bar with who paused, why and how many PCs confirmed"></td>
+  </tr>
+  <tr>
+    <td align="center">Central: how each update goes out</td>
+    <td align="center">Central: all updates paused</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/patchvice-central-alerts.png" alt="Central, Alerts: what is sent, the Teams channel and the mail server"></td>
+    <td><img src="docs/images/patchvice-central-guide.png" alt="The guide that sets up a central store, at step 1 of 6"></td>
+  </tr>
+  <tr>
+    <td align="center">Central: alerts to Teams or e-mail</td>
+    <td align="center">The guide for the set-up</td>
   </tr>
   <tr>
     <td><img src="docs/images/patchvice-central-holds.png" alt="Central, Holds: updates that failed, with Hold, Release and Pin"></td>
@@ -251,8 +273,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {4309C6FD-8000-435C-B73D-C502B1807BEE} /qn` |
-| Detection | MSI product code `{4309C6FD-8000-435C-B73D-C502B1807BEE}` (version 1.5.1) |
+| Uninstall command | `msiexec /x {FCC342AF-C9B4-47C1-8969-B4FA37B27381} /qn` |
+| Detection | MSI product code `{FCC342AF-C9B4-47C1-8969-B4FA37B27381}` (version 1.6.0) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |
@@ -361,7 +383,7 @@ Use the administrative template to set the rules for everyone: `PatchVice-ADMX-<
 |---|---|---|
 | `SecureBootCertCheck` | DWORD `1` | Read and show whether the 2023 Secure Boot certificates are in place. `0` turns the reading off. On by default |
 | `SecureBootCertUpdate` | DWORD `1` | Let Smart updates start the Windows update of the certificates right before a restart PatchVice makes, with BitLocker suspended for it. Never on a PC where Intune or a group policy sets `AvailableUpdates`, or with `HighConfidenceOptOut`. Off by default |
-| `HoldFeed` | text, an https address or a share path | Where the PCs read the hold feed of the fleet (`PatchVice-holds.json`, or a folder with it). It can only add holds. Not set: no feed |
+| `HoldFeed` | text, an https address or a share path | Where the PCs read the hold feed of the fleet (`PatchVice-holds.json`, or a folder with it). It can only add holds and, from 1.6, pause all updates. Not set: no feed, and the PC cannot be paused |
 | `HoldFeedMaxAgeDays` | DWORD 1 to 365 | After how many days the log says that the saved copy of the feed is old (14 by default). From 1.5 the holds of the copy stay until the feed can be read again |
 | `AutoHoldMinFailures` | DWORD 1 to 100 | Fleet and `/fleetholds`: hold an update that failed on at least this many Pilot and Early PCs (2 by default) |
 | `AutoHoldFailRatePercent` | DWORD 1 to 100 | ... and on at least this percent of the PCs that tried it (10 by default) |
@@ -378,9 +400,9 @@ The host of a mirror is trusted for catalogs and downloads, and downloads are st
 | Folder | For | Name of the template |
 |---|---|---|
 | `GPO\PatchVice.admx` and `GPO\en-US\PatchVice.adml` | Group Policy, the Central Store | `Baldissera88.Policies.PatchVice`, the same in every version: the new file replaces the old one and your settings stay |
-| `Intune\PatchVice-1.5.admx` and `Intune\en-US\PatchVice-1.5.adml` | Intune, **Devices > Configuration > Import ADMX** | `Baldissera88.Policies.PatchVice.v1_5`, new for each major.minor version |
+| `Intune\PatchVice-1.6.admx` and `Intune\en-US\PatchVice-1.6.adml` | Intune, **Devices > Configuration > Import ADMX** | `Baldissera88.Policies.PatchVice.v1_6`, new for each major.minor version |
 
-Every version holds all the policies of the earlier ones. For Intune, import the new file next to the old one, move your profiles to it, and delete the old one when no profile uses it (Intune allows 20 imported ADMX files at most, and only en-US). The CHANGELOG has a **Policies** list for each version that adds some, so you know when a new import is needed. A zip with a README is made by `./admx-pack.sh` (or `admx-pack.ps1`).
+Every version holds all the policies of the earlier ones. Version 1.6 adds none, so the templates of 1.5 still fit. For Intune, import the new file next to the old one, move your profiles to it, and delete the old one when no profile uses it (Intune allows 20 imported ADMX files at most, and only en-US). The CHANGELOG has a **Policies** list for each version that adds some, so you know when a new import is needed. A zip with a README is made by `./admx-pack.sh` (or `admx-pack.ps1`).
 
 ## Command line
 
@@ -444,6 +466,15 @@ The switch of 1.5.1:
 
 ```text
 PatchVice.exe /updatetiming [<log file>]      how long each step of the last update of PatchVice took (exit 0 shown, 2 failed)
+```
+
+The switches of 1.6, each exits with 0 when done and 2 when it failed (see [docs/CENTRAL.md](docs/CENTRAL.md)):
+
+```text
+PatchVice.exe /central /pause [/reason <text>] [/until <yyyy-MM-ddTHH:mm>] [/ring Pilot|Early|Broad]...   pause Smart updates on the PCs that read the hold list
+PatchVice.exe /central /resume                 end the pause
+PatchVice.exe /central /report /out <file.html> [/from <yyyy-MM-dd>] [/to <yyyy-MM-dd>] [/customer <name>] [/nopcs]   the report for a customer
+PatchVice.exe /central /alerts                 send the alerts that are new, for a scheduled task
 ```
 
 | Switch | Meaning |
@@ -517,7 +548,8 @@ PatchVice also talks to these hosts, for features you use:
 |---|---|
 | `api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | The check for a new version of PatchVice and its download |
 | `login.microsoftonline.com`, `graph.microsoft.com` | The sign-in and the calls of Fleet, Driver approvals, Packages and an Azure central store. Only when you sign in |
-| Your central store (`<account>.blob.core.windows.net` or your file share) | Only when you set one: the reports of the PCs, the approval list, holds and settings |
+| Your central store (`<account>.blob.core.windows.net` or your file share) | Only when you set one: the reports of the PCs, the approval list, holds, the pause and settings |
+| Your Teams webhook and mail server | Only when you set up [alerts](docs/CENTRAL.md#alerts), from the administrator PC or server that sends them |
 | `*.blob.core.windows.net` | The upload address Intune gives when you publish a BIOS app. No token goes there |
 | Azure Application Insights (`dc.services.visualstudio.com` unless the build says otherwise) | Anonymous usage data, only if you turn it on |
 
@@ -541,7 +573,7 @@ The Fleet and Driver approvals permissions are asked for at sign-in unless you t
 
 ## Privacy and safety
 
-Scanning, drivers, software, history and reports read this PC and the vendor catalog and change nothing. PatchVice talks to the vendor hosts for your PC's maker, to GitHub to ask for the latest release (shortly after it opens, at most once in 4 hours, and then every 6 hours while it stays open; turn it off in Settings or with a policy), to Microsoft only when you sign in, and, only if you turn it on, to Azure Application Insights with [anonymous usage data](PRIVACY.md). From 1.5, if you set a central store or a status place, a PC and the administrator's app also talk to that share or storage account, which is yours. It talks to nothing else.
+Scanning, drivers, software, history and reports read this PC and the vendor catalog and change nothing. PatchVice talks to the vendor hosts for your PC's maker, to GitHub to ask for the latest release (shortly after it opens, at most once in 4 hours, and then every 6 hours while it stays open; turn it off in Settings or with a policy), to Microsoft only when you sign in, and, only if you turn it on, to Azure Application Insights with [anonymous usage data](PRIVACY.md). From 1.5, if you set a central store or a status place, a PC and the administrator's app also talk to that share or storage account, which is yours. From 1.6, if you set up alerts, they go to your Teams webhook and mail server. It talks to nothing else.
 
 - **What goes to a vendor.** Only requests for catalogs and update files. The model id of your PC is in the address of the catalog (such as `0BDA` for Dell, the platform id for HP and the machine type for Lenovo), because that is how the vendor publishes them. No name, serial number, user or tenant is sent. See [PRIVACY.md](PRIVACY.md).
 - **Downloads are checked.** https only, to an allow-list of vendor hosts (and your mirror hosts). A catalog cab whose signature fails is refused. A file whose hash does not match is deleted and never run.
@@ -557,7 +589,7 @@ How PatchVice protects the PC, what a download is checked against and how to rep
 - PatchVice updates what the vendor catalogs offer. A driver the vendor does not list for the model is not found, and a vendor catalog is only as current as the vendor makes it.
 - Software updates are for the vendor's own software. Browsers and other apps through winget are planned, see [ROADMAP.md](ROADMAP.md).
 - HP does not always publish a catalog for the newest Windows version of a model. PatchVice then uses the catalog of the Windows version it does have and says so in the scan notes.
-- The central store in Azure works in the public Azure cloud only. The central parts of 1.5.0 have not yet been run on real systems.
+- The central store in Azure works in the public Azure cloud only. The central parts of 1.5.0 and 1.6.0 have not yet been run on real systems.
 - Fleet compares BIOS versions only. The BIOS version Intune reports is as good as the last sync of the device, and for Dell the system id has to be given once per model, because Intune does not tell it.
 - Driver approvals use the Windows Update for Business driver profiles of Microsoft Graph, which are in the beta endpoint and may change.
 - The exe and MSI are unsigned. SmartScreen warns on downloaded copies, and AppLocker or WDAC need them signed with your own certificate.
@@ -591,7 +623,7 @@ On Linux, with Mono and msitools: `./build.sh` builds the exe, `./package.sh` th
 | [docs/GUIDE.md](docs/GUIDE.md) | A guide for supporters and administrators: each page, the common tasks, troubleshooting and exit codes |
 | [PRIVACY.md](PRIVACY.md) | What PatchVice reads, keeps and sends, where, and how to delete or turn it off |
 | [SECURITY.md](SECURITY.md) | What PatchVice runs, how downloads are verified, and how to report a vulnerability |
-| [docs/CENTRAL.md](docs/CENTRAL.md) | The central store: set-up, roles, approve first, central settings, reports and troubleshooting |
+| [docs/CENTRAL.md](docs/CENTRAL.md) | The central store: set-up, roles, pause, rollout, customer report, alerts, approve first, central settings and troubleshooting |
 | [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) | Smart updates: the rules, rolling out with Intune or Configuration Manager, and avoiding two update sources |
 | [docs/TESTING.md](docs/TESTING.md) | How to try PatchVice with the demo and on lab machines |
 | [docs/RELEASE.md](docs/RELEASE.md) | How a release is made |

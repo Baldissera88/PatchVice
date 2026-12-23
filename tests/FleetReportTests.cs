@@ -64,7 +64,7 @@ namespace PatchVice.Tests
             h.Add(Event("back", "RolledBack", 4));
             h.Add(Event("fixed", "Failed", 6));
             h.Add(Event("fixed", "SuccessReboot", 3));
-            h.Add(Event("old", "Success", 15));
+            h.Add(Event("old", "Success", 46)); // 1.6 (R): older than the 45 days
             h.Add(Event("skip", "Skipped", 1));
             HistoryEntry smart = Event("smart", "Success", 1);
             smart.Kind = "smart";
@@ -77,7 +77,7 @@ namespace PatchVice.Tests
             FleetReport r = Sample();
             T.Equal("PC-0123", r.Device, "report: device name is upper case");
             T.Equal(null, r.AwaitingApproval, "report: awaiting approval is left to part A");
-            T.Equal(6, r.Recent.Count, "report: installs and failures of 14 days only");
+            T.Equal(6, r.Recent.Count, "report: installs and failures of 45 days only");
             string json = r.ToJson();
             T.Check(json.Contains("\"written\": \"" + Now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") + "\""), "report: written is UTC with Z");
             T.Check(!json.Contains("awaitingApproval"), "report: no awaitingApproval when not known");

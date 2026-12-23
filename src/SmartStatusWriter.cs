@@ -49,7 +49,7 @@ namespace PatchVice
             d["Held"] = s.Held;
             d["RestartPending"] = st != null && st.RestartPendingSince.HasValue ? 1 : 0;
             DateTime? dl = st != null && st.RestartDeadline.HasValue ? st.RestartDeadline : s.RestartDeadline;
-            d["RestartDeadline"] = dl.HasValue && st != null && st.RestartPendingSince.HasValue ? Iso(dl.Value) : "";
+            d["RestartDeadline"] = dl.HasValue && st != null && st.RestartPendingSince.HasValue && !SmartStatusExtra.Paused(s) ? Iso(dl.Value) : ""; // 1.6 (P): no deadline while paused
             // Only findings of the last 7 days that are still held on this PC, so the status recovers when they age out or are released.
             List<HealthFinding> active = SmartHealth.ActiveProblems(st, now);
             d["HealthProblems"] = active.Count;
