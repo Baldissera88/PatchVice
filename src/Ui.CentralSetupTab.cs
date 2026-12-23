@@ -2,9 +2,7 @@ namespace PatchVice
 {
     using System;
     using System.Collections.Generic;
-    using System.Globalization;
     using System.IO;
-    using System.Text;
     using System.Windows.Forms;
 
     // The Setup tab: the roles, the script that sets up a store and the policy values. PatchVice never runs a script.
@@ -12,8 +10,8 @@ namespace PatchVice
     {
         readonly PageStack setupView = new PageStack();
         Segmented setupKind;
-        TextBox txtAccount, txtResourceGroup, txtLocation, txtTenantId, txtSubscription, txtKeysEnd, txtSharePath, txtShareName, txtServer, txtValues;
-        FieldGrid azureGrid, shareGrid;
+        CentralSetupFields setupFields; // 1.6 (W): shared with the guided set-up
+        TextBox txtValues;
         Button btnSaveScript, btnCopyValues;
 
         void BuildSetupTab()
@@ -28,34 +26,14 @@ namespace PatchVice
             setupKind.AccessibleName = "Kind of central store";
             setupKind.Changed += delegate { SyncSetup(); };
 
-            azureGrid = Parts.Grid();
-            txtAccount = azureGrid.Add("Storage account", Ui.Text(""));
-            txtResourceGroup = azureGrid.Add("Resource group", Ui.Text("rg-patchvice"));
-            txtLocation = azureGrid.Add("Azure region", Ui.Text("westeurope"));
-            txtKeysEnd = azureGrid.Add("Keys of the PCs end", Ui.Text(DateTime.Today.AddYears(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
-            txtTenantId = azureGrid.Add("Tenant ID (optional)", Ui.Text(""));
-            txtSubscription = azureGrid.Add("Subscription ID (optional)", Ui.Text(""));
-
-            shareGrid = Parts.Grid();
-            txtServer = shareGrid.Add("Server name", Ui.Text(""));
-            txtSharePath = shareGrid.Add("Folder on the server", Ui.Text("D:\\PatchViceCentral"));
-            txtShareName = shareGrid.Add("Share name", Ui.Text("PatchViceCentral"));
-            foreach (TextBox t in new TextBox[] { txtAccount, txtResourceGroup, txtLocation, txtTenantId, txtSubscription, txtKeysEnd, txtServer, txtSharePath, txtShareName })
-                t.Width = Dpi.S(360);
-            foreach (TextBox t in new TextBox[] { txtAccount, txtServer, txtShareName }) t.TextChanged += delegate { SyncValues(); };
-            txtAccount.AccessibleName = "Storage account";
-            txtResourceGroup.AccessibleName = "Resource group";
-            txtLocation.AccessibleName = "Azure region";
-            txtKeysEnd.AccessibleName = "End date of the keys of the PCs, as year-month-day";
-            txtTenantId.AccessibleName = "Tenant ID";
-            txtSubscription.AccessibleName = "Subscription ID";
-            txtServer.AccessibleName = "Server name";
-            txtSharePath.AccessibleName = "Folder on the server";
-            txtShareName.AccessibleName = "Share name";
+            CentralSetupInput initial = new CentralSetupInput();
+            initial.KeysEnd = CentralSetupInput.DefaultKeysEnd(DateTime.Today);
+            setupFields = new CentralSetupFields(initial);
+            setupFields.NameChanged += SyncValues;
 
             btnSaveScript = AdminUi.Primary("Save the script...", "Make the setup script and save it to a file", delegate { SaveScript(); });
             setupView.Add(Parts.CardOf("Setup script", AdminUi.Note("PatchVice makes a PowerShell script and never runs it. Read it, then run it once: on a PC with the Az modules for Azure, or on the file server for a share.", wraps),
-                Parts.Wrap(setupKind), azureGrid, shareGrid, Parts.Wrap(btnSaveScript)));
+                Parts.Wrap(setupKind), setupFields.Azure, setupFields.Share, Parts.Wrap(btnSaveScript)));
 
             txtValues = new TextBox();
             txtValues.Multiline = true;
@@ -86,48 +64,20 @@ namespace PatchVice
         void SyncSetup()
         {
             if (txtValues == null) return;
-            azureGrid.Visible = SetupAzure;
-            shareGrid.Visible = !SetupAzure;
+            setupFields.Show(SetupAzure);
             SyncValues();
         }
 
         void SyncValues()
         {
             if (txtValues == null) return;
-            txtValues.Text = CentralText.PolicyValues(SetupAzure, (SetupAzure ? txtAccount : txtServer).Text.Trim(), txtShareName.Text.Trim()).TrimEnd();
-        }
-
-        CentralSetupOptions SetupOptions()
-        {
-            CentralSetupOptions o = new CentralSetupOptions();
-            if (SetupAzure)
-            {
-                o.StorageAccount = txtAccount.Text.Trim();
-                if (txtResourceGroup.Text.Trim().Length > 0) o.ResourceGroup = txtResourceGroup.Text.Trim();
-                if (txtLocation.Text.Trim().Length > 0) o.Location = txtLocation.Text.Trim();
-                o.TenantId = txtTenantId.Text.Trim();
-                o.SubscriptionId = txtSubscription.Text.Trim();
-                string end = txtKeysEnd.Text.Trim();
-                DateTime day;
-                if (end.Length > 0)
-                {
-                    if (!DateTime.TryParseExact(end, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) || day <= DateTime.Today)
-                        throw new ArgumentException("The end date of the keys must be a day in the future, written as year-month-day, for example " + DateTime.Today.AddYears(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".");
-                    o.SasEndDate = day;
-                }
-            }
-            else
-            {
-                o.SharePath = txtSharePath.Text.Trim();
-                if (txtShareName.Text.Trim().Length > 0) o.ShareName = txtShareName.Text.Trim();
-            }
-            return o;
+            txtValues.Text = setupFields.Input(SetupAzure).PolicyValues();
         }
 
         // The script for what is filled in. A value left empty becomes a parameter the script asks for.
         public string Script()
         {
-            return SetupAzure ? CentralSetup.AzureScript(SetupOptions()) : CentralSetup.ShareScript(SetupOptions());
+            return setupFields.Input(SetupAzure).Script(DateTime.Today);
         }
 
         void SaveScript()
@@ -135,19 +85,10 @@ namespace PatchVice
             string script;
             try { script = Script(); }
             catch (ArgumentException ex) { ShowResult(ResultKind.Failed, "The script was not made.", ex.Message); return; }
-            string path;
-            using (SaveFileDialog d = new SaveFileDialog())
-            {
-                d.Filter = "PowerShell script (*.ps1)|*.ps1|All files (*.*)|*.*";
-                d.FileName = SetupAzure ? "Set-PatchViceCentralAzure.ps1" : "Set-PatchViceCentralShare.ps1";
-                d.OverwritePrompt = true;
-                path = d.ShowDialog(FindForm()) == DialogResult.OK ? d.FileName : null;
-            }
-            if (path == null) return;
             try
             {
-                File.WriteAllText(path, script, new UTF8Encoding(true));
-                ShowDone("Saved " + Path.GetFileName(path) + ".", "Read it before you run it.", OpenFolderAction(path, "Show in folder"));
+                string path = CentralSetupFields.AskAndSave(FindForm(), setupFields.Input(SetupAzure).ScriptName, script);
+                if (path != null) ShowDone("Saved " + Path.GetFileName(path) + ".", "Read it before you run it.", OpenFolderAction(path, "Show in folder"));
             }
             catch (Exception ex) { ShowFailed("Saving the script", ex); }
         }

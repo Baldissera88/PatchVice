@@ -2,7 +2,6 @@ namespace PatchVice
 {
     using System;
     using System.IO;
-    using System.Text;
     using System.Threading;
 
     // PatchVice.exe /central [/status]                 where the central store is, whether it can be read, and the role
@@ -21,7 +20,8 @@ namespace PatchVice
                    "  PatchVice.exe /central /setup azure|share /out <file>\r\n" +
                    "                                             writes the PowerShell script that sets up a store; read it, then run it\r\n" +
                    CustomerReportCli.Usage + // 1.6 (R)
-                   CentralPauseCli.Usage(); // 1.6 (P)
+                   CentralPauseCli.Usage() + "\r\n" + // 1.6 (P)
+                   "  PatchVice.exe /central /alerts   send the alerts that are new, for a scheduled task"; // 1.6 (A)
         }
 
         // What /status needs; tests replace all of it.
@@ -33,10 +33,12 @@ namespace PatchVice
             // Graph with the Intune sign-in, or null.
             public Func<IAdminGraph> Graph;
             public IFolderRights Rights;
+            public Func<Action<string>, int> Alerts; // 1.6 (A)
 
             public static Deps Real()
             {
                 Deps d = new Deps();
+                d.Alerts = delegate (Action<string> say) { return AlertRunner.Run(AlertDeps.Real(), say); }; // 1.6 (A)
                 d.Store = CentralSettingsKeys.CurrentStore;
                 d.Open = delegate (string location)
                 {
@@ -71,6 +73,12 @@ namespace PatchVice
                 string name = Word(args[i]);
                 string next = i + 1 < args.Length ? args[i + 1] : null;
                 if (name == "status") continue;
+                // 1.6 (A): alone, so that a typing mistake never sends a message.
+                if (name == "alerts")
+                {
+                    if (args.Length != 2) return Fail(say, "/alerts goes alone after /central.");
+                    return deps.Alerts(say);
+                }
                 if (name == "setup")
                 {
                     if (next == null || (Word(next) != "azure" && Word(next) != "share")) return Fail(say, "/setup needs azure or share.");
@@ -97,13 +105,7 @@ namespace PatchVice
             string script = kind == "azure" ? CentralSetup.AzureScript(null) : CentralSetup.ShareScript(null);
             try
             {
-                // With a byte order mark, so that Windows PowerShell reads it as UTF-8.
-                UTF8Encoding enc = new UTF8Encoding(true);
-                byte[] head = enc.GetPreamble(), body = enc.GetBytes(script);
-                byte[] all = new byte[head.Length + body.Length];
-                Buffer.BlockCopy(head, 0, all, 0, head.Length);
-                Buffer.BlockCopy(body, 0, all, head.Length, body.Length);
-                SafeIo.WriteAtomic(outFile, all);
+                CentralGuide.WriteScript(outFile, script); // 1.6 (W)
             }
             catch (Exception ex) { say("PatchVice: the script could not be written: " + ex.Message); return PatchCli.ExitFailed; }
             say("The setup script was written to " + outFile + ". Read it, then run it in PowerShell with -WhatIf first.");

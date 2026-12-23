@@ -11,7 +11,7 @@ namespace PatchVice
     // offered; the store decides every read and write.
     public sealed partial class CentralPage : ToolPage
     {
-        public const int TabDevices = 0, TabRollout = 1, TabApprovals = 2, TabHolds = 3, TabSettings = 4, TabSetup = 5; // 1.6 (R)
+        public const int TabDevices = 0, TabRollout = 1, TabApprovals = 2, TabHolds = 3, TabSettings = 4, TabAlerts = 5, TabSetup = 6; // 1.6
 
         public override string Id { get { return PageIds.Central; } }
         public override string Title { get { return "Central"; } }
@@ -52,6 +52,7 @@ namespace PatchVice
             BuildHoldsTab();
             BuildSettingsTab();
             BuildSetupTab();
+            BuildAlertsTab(); // 1.6 (A)
             AddSetupViews();
             AddSettingsViews();
             Body.Controls.Add(holdsView);
@@ -105,7 +106,7 @@ namespace PatchVice
             btnChange = AdminUi.Button("Change the store...", "Enter another folder or storage address", delegate { editingStore = true; txtStore.Text = CentralLocation.KindOf(location) == CentralLocationKind.Invalid ? "" : location; SyncHead(); txtStore.Focus(); });
             headCard = Parts.CardOf("Central store", lblWhere, lblWho, lblRole, lblHow, lblState, Parts.Wrap(btnSignIn, btnReadAgain, btnChange, BuildPauseButton())); // 1.6 (P)
             top.Add(headCard);
-            tabs.SetTabs("Devices", "Rollout", "Approvals", "Holds", "Settings", "Setup");
+            tabs.SetTabs("Devices", "Rollout", "Approvals", "Holds", "Settings", "Alerts", "Setup");
             top.Add(BuildPauseBar()); // 1.6 (P)
             tabs.AccessibleName = "Central sections";
             tabs.Dock = DockStyle.Fill;
@@ -126,7 +127,7 @@ namespace PatchVice
             btnUseStore = AdminUi.Primary("Use this store", "Save the address and read the store", delegate { UseStore(txtStore.Text); });
             btnOpenSetup = AdminUi.Button("Open Setup", "Make the script that sets up a central store", delegate { tabs.Selected = TabSetup; });
             lblPolicy = AdminUi.Note("", wraps);
-            storeCard = Parts.CardOf("Set the central store", what, how, Parts.Wrap(txtStore, btnUseStore, btnOpenSetup), lblPolicy);
+            storeCard = Parts.CardOf("Set the central store", what, how, Parts.Wrap(txtStore, btnUseStore, btnOpenSetup), Parts.Wrap(GuideButton()), lblPolicy); // 1.6 (W)
             noStoreView.Add(storeCard);
         }
 
@@ -191,6 +192,7 @@ namespace PatchVice
         public override void Shot(ShotRequest r)
         {
             string sel = r == null ? null : r.Select;
+            if (ShotGuide(sel)) return; // 1.6 (W)
             if (sel == "nostore")
             {
                 store = null;
@@ -201,7 +203,7 @@ namespace PatchVice
                 SyncAll();
                 return;
             }
-            int tab = sel == "approvals" ? TabApprovals : sel == "holds" ? TabHolds : sel == "settings" ? TabSettings : sel == "setup" ? TabSetup : sel == "rollout" ? TabRollout : TabDevices; // 1.6 (R)
+            int tab = sel == "approvals" ? TabApprovals : sel == "holds" ? TabHolds : sel == "settings" ? TabSettings : sel == "setup" ? TabSetup : sel == "rollout" ? TabRollout : sel == "alerts" ? TabAlerts : TabDevices; // 1.6 (R)
             tabs.Selected = tab;
             ShowTab(tab);
             if (tab == TabDevices) ShotDevices();
@@ -435,6 +437,7 @@ namespace PatchVice
             holdsView.Visible = !noStore && i == TabHolds;
             ShowSettingsTab(!noStore && i == TabSettings);
             setupView.Visible = i == TabSetup;
+            ShowAlertsTab(!noStore && i == TabAlerts); // 1.6 (A)
         }
 
         // Why a tab has nothing to show, or null.
