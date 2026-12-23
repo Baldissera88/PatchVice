@@ -226,11 +226,15 @@ The pause is part of the hold list (`PatchVice-holds.json`). So it reaches only 
 
 **Update all administrator PCs to 1.6 before you use the pause.** PatchVice 1.5 does not know the pause, and an administrator with 1.5 who saves the holds removes it.
 
+A PC counts as confirmed only when its report names the pause that is set now.
+
+When the hold list would pass 64 KB, the reasons are shortened. When the holds still do not fit, a pause or a save on the Central page is refused, and no hold is dropped.
+
 ### When a PC stops
 
 A PC reads the list at the start of a Smart updates run, and again right before the first install of that run. It stops from its next run.
 
-**An installer that already runs is not interrupted, and a run that has started installing finishes its list.** The PC reads the list once more after the installs, and does not restart when it finds a pause then.
+A run that works through a list looks at the hold list again before each install, once its last look is two minutes old (ten minutes after a failed read). **An installer that runs is not interrupted.** Before PatchVice restarts a PC by itself, it looks for a pause again when its last look is old.
 
 ### What a paused PC does
 
@@ -238,7 +242,7 @@ A PC reads the list at the start of a Smart updates run, and again right before 
 - PatchVice does not restart the PC, shows no countdown and stops one that runs. The person can still restart.
 - The Smart updates page and the status say "Paused by your administrator" with your reason.
 - **Manual installs are not blocked.** The Updates page shows a warning.
-- A rollback of a driver that failed its health check still runs.
+- AutoRollback may still take back a driver that failed its health check. It never restarts the PC.
 - After the pause, a restart deadline that passed starts again with its full time, so nobody is restarted at once.
 
 While the list cannot be read, the last copy counts, also its pause. A pause with an end stops at that time even when the PC is offline.
@@ -249,6 +253,8 @@ While the list cannot be read, the last copy counts, also its pause. A pause wit
 PatchVice.exe /central /pause [/reason <text>] [/until <yyyy-MM-ddTHH:mm>] [/ring Pilot|Early|Broad]...
 PatchVice.exe /central /resume
 ```
+
+If somebody else changes the pause while the command runs, nothing is changed and the command says so.
 
 `/ring` can be given more than once. Without it every ring is paused. `/until` is the local time of your PC. The exit code is 0 when it was done and 2 when it failed. With the policy `ReadOnly` on your PC, neither is saved.
 
@@ -280,7 +286,7 @@ It shows what was installed, by kind, what failed, the advisory numbers (CVE) of
 Two limits to tell the reader about:
 
 - It counts only what the reports hold, so a long period can have gaps at its start. The report says so.
-- Advisory numbers are kept only for installs by Smart updates, not for installs by hand on the Updates page.
+- Advisory numbers are kept only for installs by Smart updates, not for installs by hand on the Updates page. Advisories of installs that were undone are left out.
 
 ```text
 PatchVice.exe /central /report /out <file.html> [/from <yyyy-MM-dd>] [/to <yyyy-MM-dd>] [/customer <name>] [/nopcs]
@@ -308,6 +314,8 @@ Each rule can be turned off.
 
 Each thing is sent once. The first message is a summary of what is there. One run sends at most one message to each channel, with at most 20 lines. A run that cannot read a part of the store says so in the message. **Messages name PCs**, so send them only to people who may see the names.
 
+A report file that cannot be read is told once. Only that PC is unknown, and the other rules go on. An invalid hold or approval list, or a list of reports that was cut, is told once until it changes. A store that cannot be reached is told once a day.
+
 ### Teams
 
 In Teams, add the workflow that posts to a channel when a webhook request is received, and paste the address it gives into **Webhook address**. Use a workflow: the Office 365 connectors were retired in May 2026.
@@ -322,7 +330,7 @@ Enter the mail server, port, sender and up to 10 addresses. **There is no sign-i
 
 1. Press **Save**, then **Send a test**.
 2. Press **Save the task script...**. PatchVice writes `Register-PatchViceAlerts.ps1` and never runs it.
-3. Read it, run it with `-WhatIf`, then without. It runs once a day at 07:00. `-Time` and `-EveryHours` change that.
+3. Read it, run it with `-WhatIf`, then without. It runs once a day at 07:00. `-Time` and `-EveryHours` change that. With `-EveryHours` the task starts every day at `-Time` and repeats for one day.
 
 The task reads the alert settings of the account it runs as. For an **Azure** store it runs as you, while you are signed in to Windows, with **Stay signed in** on for the store. For a **share** it can run as another account with the Reader role (`-Account`). That account needs its own set-up on the Alerts tab and the right to log on as a batch job.
 

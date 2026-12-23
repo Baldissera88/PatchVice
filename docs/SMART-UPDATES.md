@@ -99,7 +99,7 @@ With the policy `RequireApproval` = 1, an update installs on the rings in `Appro
 
 An administrator can pause all rings or some from the Central page or with `/central /pause`. The pause is a field of the hold list, so it reaches only PCs with the policy `HoldFeed` and PatchVice 1.6 or later. It can have a reason and an end.
 
-- The agent reads the list at the start of a run and again right before its first install. A run that has started installing finishes its list, and an installer that runs is not interrupted. After the installs it reads the list once more before it asks for a restart.
+- The agent reads the list at the start of a run and again right before its first install. A run that works through a list looks again before each install, once its last look is two minutes old (ten minutes after a failed read). An installer that runs is not interrupted. Before PatchVice restarts the PC by itself, it looks again when its last look is old.
 - While paused, nothing installs. PatchVice starts no restart and no countdown, and stops one it started. The PC still scans, plans and reports, and the person can still restart it.
 - Waiting updates say "Paused by your administrator" with the reason. A pause wins over approvals and over "security fixes skip the wait".
 - After the pause, or when it is over, a restart deadline that passed is set again with its full time (`RestartDeadlineHours`).

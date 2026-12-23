@@ -19,7 +19,7 @@ namespace PatchVice
             return "  PatchVice.exe /central [/status]   where the central store is, whether it can be read and your role\r\n" +
                    "  PatchVice.exe /central /setup azure|share /out <file>\r\n" +
                    "                                             writes the PowerShell script that sets up a store; read it, then run it\r\n" +
-                   CustomerReportCli.Usage + // 1.6 (R)
+                   CustomerReportCli.Usage + "\r\n" + // 1.6 (R)
                    CentralPauseCli.Usage() + "\r\n" + // 1.6 (P)
                    "  PatchVice.exe /central /alerts   send the alerts that are new, for a scheduled task"; // 1.6 (A)
         }

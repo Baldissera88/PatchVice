@@ -263,7 +263,7 @@ Not yet checked: everything in part 12, and the points below. Use lab PCs, a tes
 
 - [ ] A pause from the **Central** page: a PC with `HoldFeed` installs nothing at its next run, says why, and the bar counts it as confirmed. A PC without `HoldFeed` is counted as not reached.
 - [ ] A pause of one ring only: the other rings install as before.
-- [ ] A pause set during a run, before the first install: nothing installs. Set during an install: the run finishes and no restart starts.
+- [ ] A pause set during a run, before the first install: nothing installs. Set while a list of updates installs: the installer that runs finishes, the next ones wait (the PC looks again after two minutes), and no restart starts.
 - [ ] A restart countdown that runs stops when the pause arrives. A person can still restart. After **Resume...** a deadline that passed has its full time again.
 - [ ] A pause with an end: it ends at that time, also with the PC offline.
 - [ ] An operator can pause and resume; a reader cannot. With `ReadOnly` nothing is saved.
