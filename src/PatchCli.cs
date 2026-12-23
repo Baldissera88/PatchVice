@@ -297,6 +297,9 @@ namespace PatchVice
             sb.AppendLine("                                             decides from the exported Smart updates status of the fleet which updates failed on the Pilot and Early rings, and writes the hold feed");
             sb.AppendLine("Approve first (1.5):"); // 1.5 (A)
             sb.AppendLine(ApprovalCli.Usage());
+            // 1.5 (D1)
+            sb.AppendLine("Central store (1.5):");
+            sb.AppendLine(CentralCli.Usage());
             sb.AppendLine("Compare and switch (1.4):");
             sb.AppendLine(CompareCli.Usage());
             sb.AppendLine("Kinds: bios, driver, firmware, software, dock, other. /detect and /install leave the BIOS out unless /kind names it.");

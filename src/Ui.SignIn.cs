@@ -127,6 +127,13 @@ namespace PatchVice
         // True when the person is signed in afterwards.
         public static bool Show(IWin32Window owner, bool selectAccount)
         {
+            return Show(owner, selectAccount, null, null);
+        }
+
+        // 1.5 (D1): the same window for another sign-in. make gives a signed-out account and signedIn takes it
+        // afterwards; both null is the Intune sign-in.
+        public static bool Show(IWin32Window owner, bool selectAccount, Func<Account> make, Action<Account> signedIn)
+        {
             if (SignInConfig.Disabled)
             {
                 Ui.Notify(owner, "Signing in to Entra is turned off by your administrator.", AppInfo.Name);
@@ -190,7 +197,7 @@ namespace PatchVice
                     status.Text = useCode ? "Asking Microsoft for a code..." : "Opening the sign-in page of Microsoft in your browser...";
                     Thread t = new Thread(delegate ()
                     {
-                        Account acc = SignInConfig.NewAccount();
+                        Account acc = make == null ? SignInConfig.NewAccount() : make(); // 1.5 (D1)
                         try
                         {
                             bool needCode = useCode;
@@ -199,7 +206,7 @@ namespace PatchVice
                                 BrowserSession s = null;
                                 try
                                 {
-                                    Account old = Account.Current;
+                                    Account old = make == null ? Account.Current : CentralAuth.Current; // 1.5 (D1)
                                     s = acc.StartBrowser(old != null && !selectAccount ? old.Upn : null, selectAccount);
                                 }
                                 catch (SignInFallbackException ex)
@@ -249,18 +256,19 @@ namespace PatchVice
                             bool viaCode = needCode;
                             ui(delegate
                             {
-                                Account.Current = acc;
+                                if (make == null) Account.Current = acc; // 1.5 (D1)
                                 acc.SetStaySignedIn(Settings.GetBool(PrefKeys.StaySignedIn, true));
                                 Usage.Count(viaCode ? UsageCounters.SignInFallback : UsageCounters.SignIn);
                                 done = true;
-                                SignInState.Raise();
+                                if (make == null) SignInState.Raise();
+                                else if (signedIn != null) signedIn(acc);
                                 f.DialogResult = DialogResult.OK;
                             });
                         }
                         catch (OperationCanceledException) { }
                         catch (Exception ex)
                         {
-                            string text = Dlg.Plain(ex);
+                            string text = make == null ? Dlg.Plain(ex) : CentralAuth.ErrorText(ex); // 1.5 (D1)
                             ui(delegate
                             {
                                 status.Text = text;

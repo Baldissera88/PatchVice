@@ -216,10 +216,21 @@ namespace PatchVice
         readonly string folder;
         readonly ISecretProtector protector;
 
+        // 1.5 (D1): the first part of the file names; another sign-in keeps its own entries.
+        string prefix = "account-";
+
         public AccountStore(string folder, ISecretProtector protector)
         {
             this.folder = folder;
             this.protector = protector;
+        }
+
+        // 1.5 (D1): the same folder and protection, with file names that start with another word.
+        public AccountStore WithPrefix(string filePrefix)
+        {
+            AccountStore s = new AccountStore(folder, protector);
+            s.prefix = RxClean.Replace(filePrefix, "");
+            return s;
         }
 
         // %LOCALAPPDATA%\PatchVice\Accounts, protected with DPAPI for the current user.
@@ -232,7 +243,7 @@ namespace PatchVice
         public string PathFor(string tenant)
         {
             string t = string.IsNullOrEmpty(tenant) ? "default" : RxClean.Replace(tenant, "");
-            return Path.Combine(folder, "account-" + t + ".bin");
+            return Path.Combine(folder, prefix + t + ".bin");
         }
 
         public bool Exists(string tenant)
@@ -277,9 +288,9 @@ namespace PatchVice
                 if (!Directory.Exists(folder)) return null;
                 string best = null;
                 DateTime bestTime = DateTime.MinValue;
-                foreach (string f in Directory.GetFiles(folder, "account-*.bin"))
+                foreach (string f in Directory.GetFiles(folder, prefix + "*.bin"))
                 {
-                    string name = Path.GetFileNameWithoutExtension(f).Substring("account-".Length);
+                    string name = Path.GetFileNameWithoutExtension(f).Substring(prefix.Length);
                     if (!Guids.IsGuid(name)) continue;
                     DateTime t = File.GetLastWriteTimeUtc(f);
                     if (best == null || t > bestTime) { best = name; bestTime = t; }
@@ -305,6 +316,14 @@ namespace PatchVice
         DateTime expires;
         bool stay;
 
+        // 1.5 (D1): the scopes of this sign-in when it is not the Intune one; null follows the settings, as before.
+        readonly string fixedScopes;
+
+        string Scopes
+        {
+            get { return fixedScopes ?? SignInConfig.Scopes; }
+        }
+
         public readonly string ClientId;
         // The tenant the sign-in was asked for: a tenant ID, a domain, or "organizations".
         public readonly string Tenant;
@@ -319,6 +338,13 @@ namespace PatchVice
             this.store = store;
             ClientId = SignInConfig.ResolveClientId(clientId, null);
             Tenant = SignInConfig.NormalizeTenant(tenant);
+        }
+
+        // 1.5 (D1): a sign-in for another service, such as Azure Storage.
+        public Account(ITokenEndpoint endpoint, AccountStore store, string clientId, string tenant, string scopes)
+            : this(endpoint, store, clientId, tenant)
+        {
+            fixedScopes = scopes;
         }
 
         // The account of this run, set by the window after it signed in, or null.
@@ -362,7 +388,7 @@ namespace PatchVice
 
         public DeviceCode Start()
         {
-            Dictionary<string, object> r = endpoint.Post(Authority + "devicecode", "client_id=" + Uri.EscapeDataString(ClientId) + "&scope=" + Uri.EscapeDataString(SignInConfig.Scopes));
+            Dictionary<string, object> r = endpoint.Post(Authority + "devicecode", "client_id=" + Uri.EscapeDataString(ClientId) + "&scope=" + Uri.EscapeDataString(Scopes));
             string err = Str(r, "error_description") ?? Str(r, "error");
             if (err != null) throw new GraphException(SignInConfig.Explain(Str(r, "error"), err) ?? err);
             DeviceCode d = new DeviceCode();
@@ -425,7 +451,7 @@ namespace PatchVice
             s.RedirectUri = s.Listener.RedirectUri;
             s.Verifier = Pkce.NewVerifier();
             s.State = Pkce.Random(32);
-            string scopes = SignInConfig.Scopes;
+            string scopes = Scopes;
             s.Nonce = scopes.StartsWith("openid ", StringComparison.Ordinal) ? Pkce.Random(32) : null;
             s.Url = BrowserAuth.AuthorizeUrl(Tenant, ClientId, s.RedirectUri, scopes, s.State, s.Nonce, Pkce.Challenge(s.Verifier), loginHint, selectAccount);
             return s;
@@ -453,7 +479,7 @@ namespace PatchVice
             Dictionary<string, object> t = endpoint.Post(Authority + "token",
                 "grant_type=authorization_code&client_id=" + Uri.EscapeDataString(ClientId) + "&code=" + Uri.EscapeDataString(code) +
                 "&redirect_uri=" + Uri.EscapeDataString(s.RedirectUri) + "&code_verifier=" + Uri.EscapeDataString(s.Verifier) +
-                "&scope=" + Uri.EscapeDataString(SignInConfig.Scopes));
+                "&scope=" + Uri.EscapeDataString(Scopes));
             if (!Take(t, s.Nonce))
             {
                 string err = Str(t, "error");
@@ -505,7 +531,7 @@ namespace PatchVice
 
         string RefreshForm(string token)
         {
-            return "grant_type=refresh_token&client_id=" + Uri.EscapeDataString(ClientId) + "&refresh_token=" + Uri.EscapeDataString(token) + "&scope=" + Uri.EscapeDataString(SignInConfig.Scopes);
+            return "grant_type=refresh_token&client_id=" + Uri.EscapeDataString(ClientId) + "&refresh_token=" + Uri.EscapeDataString(token) + "&scope=" + Uri.EscapeDataString(Scopes);
         }
 
         // The access token, renewed with the refresh token when it has five minutes or less left.
