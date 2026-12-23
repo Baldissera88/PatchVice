@@ -337,6 +337,7 @@ namespace PatchVice
                 }
                 InstallOptions o = d.Options(device) ?? new InstallOptions();
                 o.Device = device;
+                if (advisories != null) o.Cves = delegate (CatalogUpdate u) { return FleetReport.CvesOf(advisories, u); }; // 1.6 (R)
                 o.NoReboot = true;
                 o.AllowBiosOnBattery = false;
                 // Smart updates decide when to install, also on top of a restart that is waiting (ours or Windows').

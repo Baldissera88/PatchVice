@@ -117,6 +117,11 @@ namespace PatchVice
             new Update(DemoFleetHolds.Pinned, "HP graphics driver", UpdateKind.Driver, "31.0.101.4502", "31.0.101.5186")
         };
 
+        // 1.6 (R): one update for each other state of the Rollout tab: done, not started and paused.
+        static readonly Update Everywhere = new Update("dell:c5p1n", "Intel chipset driver", UpdateKind.Driver, "10.1.19", "10.1.20");
+        static readonly Update Fresh = new Update("hp:sp150211", "HP hotkey software", UpdateKind.Software, "2.1.0", "2.2.0");
+        static readonly Update Stopped = new Update("lenovo:n40pf06w", "ThinkPad power firmware", UpdateKind.Firmware, "1.06", "1.08");
+
         static Update Find(string key)
         {
             foreach (Update u in Updates) if (u.Key == key) return u;
@@ -174,6 +179,17 @@ namespace PatchVice
                     if (n % 13 == 5 && !r.Recent.Exists(delegate (FleetReportRecent e) { return e.Key == Updates[5].Key; }))
                         r.Items.Add(Item(Updates[5], WaitReason.RingWait, "Waits 14 days after its release."));
                 }
+                // 1.6 (R)
+                if (r.On && n % 4 == 1) r.Recent.Add(Recent(Everywhere, n % 9 + 2, FleetReportRecent.Installed));
+                if (r.On && s.Ring != "Pilot" && n % 9 == 1) r.Items.Add(Item(Fresh, WaitReason.RingWait, "Waits 14 days after its release."));
+                if (r.On && s.Ring == "Broad" && n % 7 == 3)
+                {
+                    FleetReportItem paused = Item(Stopped, WaitReason.None, "Paused by your administrator: checking a problem with docks.");
+                    paused.Reason = CentralRollout.PausedReason;
+                    r.Items.Add(paused);
+                }
+                // One PC with the older PatchVice, and one that had to cut its list.
+                r.RecentCut = n == 5 ? (bool?)null : n == 8;
                 r.Waiting = r.Items.Count;
                 r.Installed = s.InstalledKeys.Count;
                 int approval = 0;
@@ -193,7 +209,26 @@ namespace PatchVice
             e.Version = u.Version;
             e.When = DemoFleet.Now.ToUniversalTime().AddDays(-daysAgo);
             e.Result = result;
+            // 1.6 (R)
+            e.Kind = u.Kind.ToString();
+            e.Released = Released(u);
+            if (result == FleetReportRecent.Installed) e.Cves = Cves(u);
             return e;
+        }
+
+        // 1.6 (R): made-up release dates and advisory numbers.
+        static DateTime Released(Update u)
+        {
+            int days = u == Fresh ? 5 : u.Key == DemoFleetHolds.BadDriver ? 41 : u.Kind == UpdateKind.Bios ? 34 : 27;
+            return DateTime.SpecifyKind(DemoFleet.Now.Date.AddDays(-days), DateTimeKind.Utc);
+        }
+
+        static List<string> Cves(Update u)
+        {
+            if (u.Key == DemoFleetHolds.BadDriver) return new List<string> { "CVE-2026-20111", "CVE-2026-20112" };
+            if (u.Key == DemoFleetHolds.Docks) return new List<string> { "CVE-2026-31007" };
+            if (u == Everywhere) return new List<string> { "CVE-2026-28904" };
+            return new List<string>();
         }
 
         static FleetReportItem Item(Update u, WaitReason reason, string text)
@@ -209,6 +244,7 @@ namespace PatchVice
             i.Reason = reason.ToString();
             i.Text = text;
             i.NeedsRestart = u.Kind == UpdateKind.Bios;
+            i.Released = Released(u); // 1.6 (R)
             return i;
         }
 

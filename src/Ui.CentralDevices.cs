@@ -31,7 +31,7 @@ namespace PatchVice
             lvRecent = AdminUi.List("Recent installs and failures of the chosen PC", 150, 0, false, "Update|300", "Version|150", "When|130", "Result|120");
             Label waits = AdminUi.Line("What waits and why", null, wraps);
             waits.Font = Fonts.UiSemibold;
-            Label recent = AdminUi.Line("Installed and failed in the last 14 days", null, wraps);
+            Label recent = AdminUi.Line("Installed and failed lately (45 days)", null, wraps);
             recent.Font = Fonts.UiSemibold;
             devicesView.Add(Parts.CardOf("The chosen PC", lblPcHead, lblPcDetail, Parts.Wrap(btnOpenRemote, btnRemoveReport), waits, lvPlan, recent, lvRecent));
             deviceList.SelectionChanged += ShowPlan;
