@@ -7,7 +7,7 @@ namespace PatchVice.Tests
     using System.Text;
 
     // 1.6 (A): the alert rules, what is sent once, the channels and the task script.
-    public static class CentralAlertsTests
+    public static partial class CentralAlertsTests
     {
         static readonly DateTime Start = new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
         const string Hook = "https://prod-01.westeurope.logic.contoso.example/workflows/abc?sig=SECRET123";
@@ -284,17 +284,17 @@ namespace PatchVice.Tests
                 T.Check(rig.Last.Contains("2 PCs have not reported for 7 days or more: PC-0002, PC-0003"), "one line: " + rig.Last);
                 T.Check(!rig.Last.Contains("PC-0004") && !rig.Last.Contains("PC-0005"), "not the gone and not the recent one");
 
-                // A file that is not a report: the rule about missing PCs does not run and nothing is forgotten.
+                // A file that is not a report: only that PC is unknown, and nothing is forgotten.
                 rig.Store.Inner.Put(CentralPart.Status, "PC-0009.json", "not json");
                 rig.Put(Pc("PC-0005", Start.AddDays(-20)));
                 int before = rig.Http.Bodies.Count;
                 rig.Run();
-                T.Equal(before + 1, rig.Http.Bodies.Count, "the partial read is told");
-                T.Check(rig.Last.Contains("Not all reports") && !rig.Last.Contains("PC-0005"), "no silent PCs: " + rig.Last);
+                T.Equal(before + 1, rig.Http.Bodies.Count, "the bad file is told");
+                T.Check(rig.Last.Contains("The report file of 1 PC cannot be read") && rig.Last.Contains("PC-0009") && rig.Last.Contains("1 PC has not reported for 7 days or more: PC-0005"), "the others are looked at: " + rig.Last);
                 T.Check(rig.StateText.Contains("silent|PC-0002"), "kept");
                 rig.Store.Inner.Delete(CentralPart.Status, "PC-0009.json");
                 rig.Run();
-                T.Check(rig.Last.Contains("1 PC has not reported") && rig.Last.Contains("PC-0005") && !rig.Last.Contains("PC-0002"), "only the new one: " + rig.Last);
+                T.Equal(before + 1, rig.Http.Bodies.Count, "nothing new when the file is gone");
                 rig.Put(Pc("PC-0002", Start));
                 rig.Run();
                 T.Check(!rig.StateText.Contains("silent|PC-0002"), "reported again, so forgotten");

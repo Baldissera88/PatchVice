@@ -65,6 +65,8 @@ namespace PatchVice
         public int? AwaitingApproval;
         // 1.6 (P): a pause covers the PC; the policy HoldFeed is set. Null: a report of an older version.
         public bool? Paused, HoldFeed;
+        // 1.6 review: the "since" of the pause the PC follows; null when it is not paused.
+        public DateTime? PausedSince;
         // 1.5 (I): the group the policy CentralGroup of the PC names, which wins over the central settings; null when not set.
         public string PolicyGroup;
         public bool RestartPending;
@@ -119,6 +121,7 @@ namespace PatchVice
             // 1.6 (P): a paused PC has no deadline.
             r.Paused = SmartStatusExtra.Paused(status);
             r.HoldFeed = SmartStatusExtra.HoldFeed(status);
+            r.PausedSince = Utc(SmartStatusExtra.PauseSince(status)); // 1.6 review
             if (r.RestartPending && r.Paused != true) r.Deadline = Utc(state.RestartDeadline ?? status.RestartDeadline);
             r.NextWindow = Utc(status.NextWindowStart);
             r.Health = Count(status.Health != null ? status.Health.Count : 0);
@@ -334,6 +337,7 @@ namespace PatchVice
             w.Bool("restartPending", RestartPending);
             if (Paused.HasValue) w.Bool("paused", Paused.Value); // 1.6 (P)
             if (HoldFeed.HasValue) w.Bool("holdFeed", HoldFeed.Value);
+            Date(w, "pausedSince", PausedSince); // 1.6 review
             Date(w, "deadline", Deadline);
             Date(w, "nextWindow", NextWindow);
             w.Num("health", Count(Health));
@@ -440,6 +444,7 @@ namespace PatchVice
                 r.RestartPending = ReadBool(d, "restartPending");
                 if (d.ContainsKey("paused")) r.Paused = ReadBool(d, "paused"); // 1.6 (P)
                 if (d.ContainsKey("holdFeed")) r.HoldFeed = ReadBool(d, "holdFeed");
+                r.PausedSince = ReadDate(d, "pausedSince"); // 1.6 review
                 r.Deadline = ReadDate(d, "deadline");
                 r.NextWindow = ReadDate(d, "nextWindow");
                 r.Health = ReadCount(d, "health") ?? 0;

@@ -15,7 +15,7 @@ namespace PatchVice
     public static class CentralPause
     {
         public const string What = "PCs that read the hold list install nothing from their next Smart updates run, and PatchVice does not restart them. " +
-            "An install that is already running is not stopped, and a run that has started installing finishes its list. " +
+            "An install that is already running is not stopped. A run that works through a list looks again before each install, once its last look is two minutes old. " +
             "People can still install by hand and restart their PC. PCs without the policy HoldFeed are not reached.";
 
         public static HoldPause Make(IList<Ring> rings, string reason, string by, DateTime? untilUtc, DateTime nowUtc)
@@ -42,8 +42,7 @@ namespace PatchVice
             feed.Generated = nowUtc;
             feed.Holds.AddRange(draft.Base.Holds);
             feed.Pause = pause;
-            string text = feed.ToJson(), error;
-            if (HoldFeed.Parse(text, out error) == null) throw new InvalidOperationException(error);
+            string text = feed.ToJsonWhole(); // 1.6 review: refused when a hold would be left out
             CentralNames.CheckTag(draft.Exists, draft.ETag);
             CentralActions.RefuseWhenReadOnly();
             store.Write(CentralPart.Control, CentralNames.Holds, text, draft.Exists ? draft.ETag : null);
@@ -54,7 +53,7 @@ namespace PatchVice
                 draft.Exists = true;
                 draft.ETag = CentralNames.UnknownTag;
                 draft.Problem = null;
-                draft.PauseUnreadable = false;
+                draft.PauseUnreadable = draft.HoldsLost = false;
             }
         }
 
@@ -71,9 +70,16 @@ namespace PatchVice
                 if (HoldPause.TryRing(x.Ring, out ring) && !p.Covers(ring)) continue;
                 if (x.HoldFeed == null) { r.OldVersion++; continue; }
                 r.Targets++;
-                if (x.Paused == true && x.Written >= p.Since) r.Confirmed++;
+                // 1.6 review: only a PC that names this very pause has confirmed it. "Paused" alone can be an earlier pause that ends
+                // sooner, from a copy on a PC that could not read the list since. The clock of the PC plays no part.
+                if (x.Paused == true && x.PausedSince.HasValue && SameSecond(x.PausedSince.Value, p.Since)) r.Confirmed++;
             }
             return r;
+        }
+
+        static bool SameSecond(DateTime a, DateTime b)
+        {
+            return a.Ticks / TimeSpan.TicksPerSecond == b.Ticks / TimeSpan.TicksPerSecond;
         }
 
         static string When(DateTime utc, DateTime now)

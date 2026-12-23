@@ -43,6 +43,7 @@ namespace PatchVice
         const string Num = "\u0001";
         const int MaxAdvisories = 500;
         const int SilentDays = 14;
+        const int MaxFailures = 500; // 1.6 review
 
         // One update on one PC.
         sealed class Event
@@ -156,6 +157,12 @@ namespace PatchVice
                         string id = r.Device + "|" + e.Key + "|" + version;
                         if (!installed.TryGetValue(id, out had)) installed[id] = had = new Event { Pc = r, Entry = e };
                         updatedPcs[r.Device] = true;
+                        // 1.6 review: an install that was undone afterwards closes nothing.
+                        if (r.Recent.Exists(delegate (FleetReportRecent x)
+                        {
+                            return x.Result == FleetReportRecent.RolledBack && x.When >= e.When && CentralApprovals.Same(x.Key, e.Key) &&
+                                (string.IsNullOrWhiteSpace(x.Version) || CentralApprovals.Same(x.Version.Trim(), version));
+                        })) continue;
                         foreach (string c in e.Cves)
                         {
                             Dictionary<string, bool> on;
@@ -200,7 +207,7 @@ namespace PatchVice
             Tile(h, num(pcs.Count), pcs.Count == 1 ? "PC reports" : "PCs report");
             Tile(h, num(installed.Count), installed.Count == 1 ? "update installed" : "updates installed");
             Tile(h, num(updatedPcs.Count), updatedPcs.Count == 1 ? "PC updated" : "PCs updated");
-            Tile(h, num(failedInstalls), failedInstalls == 1 ? "install failed" : "installs failed");
+            Tile(h, num(failedInstalls), failedInstalls == 1 ? "install failed or undone" : "installs failed or undone");
             Tile(h, num(restarts), restarts == 1 ? "restart waiting" : "restarts waiting");
             h.Append("</div>\n");
             h.Append("<p class=\"small\">One update on one PC counts as one install.");
@@ -239,8 +246,9 @@ namespace PatchVice
                 l.Sort(delegate (Failure a, Failure b) { int c = b.Pcs.Count.CompareTo(a.Pcs.Count); return c != 0 ? c : string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase); });
                 h.Append("<p>Failed or undone installs. \"Installed later\" counts the PCs where a later try worked.</p>\n");
                 Head(h, "Update", "Version", "#PCs", "#Installed later");
-                foreach (Failure f in l) Row(h, Encode(f.Title), Encode(f.Version), Num + num(f.Pcs.Count), Num + num(f.Later.Count));
+                for (int i = 0; i < l.Count && i < MaxFailures; i++) Row(h, Encode(l[i].Title), Encode(l[i].Version), Num + num(l[i].Pcs.Count), Num + num(l[i].Later.Count));
                 h.Append("</tbody></table>\n");
+                if (l.Count > MaxFailures) h.Append("<p>").Append(num(l.Count - MaxFailures)).Append(" more are not listed.</p>\n"); // 1.6 review
             }
 
             h.Append("<h2>Security advisories of the installed updates</h2>\n");

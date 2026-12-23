@@ -101,6 +101,8 @@ namespace PatchVice.Tests
                 Directory.CreateDirectory(Path.Combine(root, "status"));
                 T.Check(CentralGuide.Reports(store).StartsWith("No report yet", StringComparison.Ordinal), "waiting for the first PC");
                 File.WriteAllText(Path.Combine(root, "status", "PC-0123.json"), "{}");
+                T.Check(CentralGuide.Reports(store).Contains("is not a report") && !CentralGuide.Reports(store).Contains("works"), "a file is not yet a report"); // 1.6 review
+                File.WriteAllText(Path.Combine(root, "status", "PC-0123.json"), new FleetReport { Device = "PC-0123", Ring = "Pilot", Mode = "On", On = true, Written = DateTime.UtcNow }.ToJson());
                 T.Check(CentralGuide.Reports(store).Contains("1 report has arrived") && CentralGuide.Reports(store).Contains("PC-0123"), "arrived");
             }
             finally

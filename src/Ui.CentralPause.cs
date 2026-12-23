@@ -90,7 +90,9 @@ namespace PatchVice
             if (pauseParts == null || pauseParts.Bar == null) return;
             HoldPause p = StorePause;
             bool unreadable = store != null && loaded && p == null && holds.PauseUnreadable;
-            PauseBarText = p != null ? CentralPause.Sentence(p, Now) + " " + CentralPause.ReachText(CentralPause.Reach(reports == null ? null : reports.Reports, p))
+            // 1.6 review: a pause in a file that PCs refuse reaches nobody new.
+            PauseBarText = p != null && holds.Problem != null ? CentralPause.Sentence(p, Now) + " But the hold list in the store is not valid: PCs do not read it and keep the last list they could read. Change the pause to write the list again."
+                : p != null ? CentralPause.Sentence(p, Now) + " " + CentralPause.ReachText(CentralPause.Reach(reports == null ? null : reports.Reports, p))
                 : unreadable ? "The hold list in the store has a pause that cannot be read. PCs keep the last list they could read." : null;
             pauseParts.Bar.Message = PauseBarText;
             pauseParts.Host.Visible = PauseBarText != null;
@@ -129,7 +131,7 @@ namespace PatchVice
         {
             if (!CanPause || IsBusy) return;
             HoldDraft draft = holds;
-            if (draft.Problem != null && Ask("The hold list cannot be read", draft.Problem + " Saving replaces the file in the store, and the holds in it are lost.",
+            if (draft.Problem != null && Ask("The hold list cannot be read", draft.Problem + " Saving replaces the file in the store. " + draft.ReplaceText, // 1.6 review
                 new string[] { "Replace it", "Cancel" }) != 0) return;
             DateTime now = NowUtc;
             SaveWithConflict("the pause",
@@ -221,7 +223,7 @@ namespace PatchVice
                     n++;
                     r.HoldFeed = n % 13 != 0;
                     r.Paused = r.HoldFeed == true && n % 4 != 0;
-                    if (r.Paused == true) r.Written = NowUtc.AddHours(-1);
+                    if (r.Paused == true) { r.Written = NowUtc.AddHours(-1); r.PausedSince = p.Since; }
                 }
             SyncHead();
         }
