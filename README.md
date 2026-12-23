@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.5.0" src="https://img.shields.io/badge/version-1.5.0-005fb8">
+  <img alt="Version 1.5.1" src="https://img.shields.io/badge/version-1.5.1-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -249,8 +249,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {B6CE69AC-F701-41DC-8C30-FA7C1F8D805A} /qn` |
-| Detection | MSI product code `{B6CE69AC-F701-41DC-8C30-FA7C1F8D805A}` (version 1.5.0) |
+| Uninstall command | `msiexec /x {4309C6FD-8000-435C-B73D-C502B1807BEE} /qn` |
+| Detection | MSI product code `{4309C6FD-8000-435C-B73D-C502B1807BEE}` (version 1.5.1) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |

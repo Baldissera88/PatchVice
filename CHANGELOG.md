@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.5.0** (latest) | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | Import the new template |
+| **1.5.1** (latest) | | Import the new template |
+| 1.5.0 | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | |
 | 1.4.7 | **Starts at** takes a time you type (12:15), not only half hours from the list | |
 | 1.4.6 | Updates PatchVice cannot check now say "Can't check" with "Install manually if you need it." first, instead of "Not sure" | |
 | 1.4.5 | SSD firmware packages that do not name a drive: PatchVice now reads the package readme to tell "Not for this PC" from "Not sure" | |
@@ -30,6 +31,16 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.5.1
+
+23 December 2026.
+
+| | |
+|---|---|
+| Product code | `{4309C6FD-8000-435C-B73D-C502B1807BEE}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
 
 ## PatchVice 1.5.0
 
@@ -603,13 +614,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.5.0 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.5.1 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {B6CE69AC-F701-41DC-8C30-FA7C1F8D805A} /qn` |
+| Uninstall command | `msiexec /x {4309C6FD-8000-435C-B73D-C502B1807BEE} /qn` |
+| Product code (1.5.1) | `{4309C6FD-8000-435C-B73D-C502B1807BEE}` |
 | Product code (1.5.0) | `{B6CE69AC-F701-41DC-8C30-FA7C1F8D805A}` |
 | Product code (1.4.7) | `{8142EE07-B5DC-49A6-A8E5-97AE156128C7}` |
 | Product code (1.4.6) | `{61A59163-F745-40D2-BC1C-B7FC2574CD21}` |
@@ -634,4 +646,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.5.0 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.5.1 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
