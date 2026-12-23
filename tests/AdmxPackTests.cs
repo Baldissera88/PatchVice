@@ -125,6 +125,145 @@ namespace PatchVice.Tests
             T.Equal(StableName, admx.SelectSingleNode("//p:target", n).Attributes["namespace"].Value, "stable namespace");
         }
 
+        // 1.5: the policies of approve first and of the central store. Names, keys, types and limits against the constants and
+        // the readers in the code.
+        public static void TestNewPolicies15()
+        {
+            string root = Root();
+            if (root == null) { T.Skip("policy files not found"); return; }
+            XmlDocument admx = Load(Path.Combine(root, "policy", "PatchVice.admx"));
+            XmlDocument adml = Load(Path.Combine(root, "policy", "en-US", "PatchVice.adml"));
+            XmlNamespaceManager n = Nm(admx);
+            string main = @"Software\Policies\PatchVice";
+            string smart = main + @"\Smart";
+            // name, key, category, kind, min or maxLength, max
+            string[][] want = {
+                new[] { Policy.RequireApprovalName, smart, "PatchViceApprovals", "flag", null, null },
+                new[] { Policy.ApprovalFeedName, smart, "PatchViceApprovals", "text", "1000", null },
+                new[] { Policy.ApprovalFeedMaxAgeDaysName, smart, "PatchViceApprovals", "decimal", "1", "365" },
+                new[] { Policy.ApprovalRingsName, smart, "PatchViceApprovals", "text", null, null },
+                new[] { Policy.StatusDropName, smart, "PatchViceCentral", "text", Policy.MaxStatusDropLength.ToString(), null },
+                new[] { Policy.SettingsFeedName, smart, "PatchViceCentral", "text", "1000", null },
+                new[] { Policy.SettingsFeedMaxAgeDaysName, smart, "PatchViceCentral", "decimal", "1", "365" },
+                new[] { Policy.CentralGroupName, smart, "PatchViceCentral", "text", CentralSettings.MaxGroupNameLength.ToString(), null },
+                new[] { Policy.CentralStoreName, main, "PatchViceCentral", "text", "1000", null },
+                new[] { Policy.CentralClientIdName, main, "PatchViceCentral", "text", "38", null },
+                new[] { Policy.CentralTenantName, main, "PatchViceCentral", "text", "253", null } };
+            AdmxFile parsed = AdmxFile.Parse(admx.OuterXml, adml.OuterXml);
+            int added = 0;
+            foreach (XmlNode s in admx.SelectNodes("//p:policy/p:supportedOn[@ref='SUPPORTED_PatchVice_1_5']", n)) added++;
+            T.Equal(want.Length, added, "eleven policies are new in 1.5");
+            foreach (string[] f in want)
+            {
+                XmlNode p = admx.SelectSingleNode("//p:policy[@name='" + f[0] + "']", n);
+                T.Check(p != null, "policy " + f[0]);
+                if (p == null) continue;
+                T.Equal("Machine", p.Attributes["class"].Value, f[0] + " class");
+                T.Equal(f[1], p.Attributes["key"].Value, f[0] + " key");
+                T.Equal(f[2], p.SelectSingleNode("p:parentCategory", n).Attributes["ref"].Value, f[0] + " category");
+                T.Equal("SUPPORTED_PatchVice_1_5", p.SelectSingleNode("p:supportedOn", n).Attributes["ref"].Value, f[0] + " supported on");
+                T.Check(Array.IndexOf(SmartSettingsReader.SmartNames, f[0]) < 0, f[0] + " does not turn local and central settings off");
+                Dictionary<string, string> data = new Dictionary<string, string>();
+                if (f[3] == "flag")
+                {
+                    T.Equal(f[0], p.Attributes["valueName"].Value, f[0] + " value name");
+                    T.Equal("1", p.SelectSingleNode("p:enabledValue/p:decimal", n).Attributes["value"].Value, f[0] + " enabled");
+                    T.Equal("0", p.SelectSingleNode("p:disabledValue/p:decimal", n).Attributes["value"].Value, f[0] + " disabled");
+                }
+                else
+                {
+                    XmlNode e = p.SelectSingleNode("p:elements/p:" + f[3] + "[@valueName='" + f[0] + "']", n);
+                    T.Check(e != null, f[0] + " is a " + f[3]);
+                    if (e == null) continue;
+                    if (f[3] == "decimal")
+                    {
+                        T.Equal(f[4], e.Attributes["minValue"].Value, f[0] + " min");
+                        T.Equal(f[5], e.Attributes["maxValue"].Value, f[0] + " max");
+                        data[f[0]] = f[4];
+                    }
+                    else
+                    {
+                        T.Equal(f[4], e.Attributes["maxLength"] == null ? null : e.Attributes["maxLength"].Value, f[0] + " length");
+                        data[f[0]] = "x";
+                    }
+                }
+                // Intune: the policy can be written as an OMA-URI setting.
+                IntuneOmaSetting oma = IntunePolicy.Setting(parsed.Policies[f[0]], data);
+                T.Equal("./Device/Vendor/MSFT/Policy/Config/PatchVice~Policy~PatchVice~" + f[2] + "/" + f[0], oma.OmaUri, f[0] + " address");
+                T.Check(oma.Value.StartsWith("<enabled/>", StringComparison.Ordinal), f[0] + " value");
+            }
+        }
+
+        // The limits of the ADMX are the limits of the readers: a value at the limit is taken, one past it is not.
+        public static void TestLimits15()
+        {
+            Func<string, object> smart = Policy.SmartSource, main = Policy.Source;
+            Dictionary<string, object> v = new Dictionary<string, object>();
+            Func<string, object> fake = delegate (string name) { object o; return v.TryGetValue(name, out o) ? o : null; };
+            try
+            {
+                Policy.SmartSource = fake;
+                Policy.Source = fake;
+                v["ApprovalFeedMaxAgeDays"] = 365; v["SettingsFeedMaxAgeDays"] = 365;
+                T.Equal(365, Policy.ApprovalFeedMaxAgeDays, "approval days max");
+                T.Equal(365, Policy.SettingsFeedMaxAgeDays, "settings days max");
+                v["ApprovalFeed"] = new string('a', 1000); v["SettingsFeed"] = new string('a', 1000);
+                v["StatusDrop"] = new string('a', 2000); v["CentralGroup"] = new string('a', 64);
+                T.Check(Policy.ApprovalFeed != null && Policy.SettingsFeed != null && Policy.StatusDrop != null && Policy.CentralGroup != null, "values at the limit are taken");
+                v["ApprovalFeed"] = new string('a', 1001); v["SettingsFeed"] = new string('a', 1001);
+                v["StatusDrop"] = new string('a', 2001); v["CentralGroup"] = new string('a', 65);
+                T.Check(Policy.ApprovalFeed == null && Policy.SettingsFeed == null && Policy.StatusDrop == null && Policy.CentralGroup == null, "longer values are not taken");
+                string folder = "/" + new string('a', 999);
+                T.Equal(CentralLocationKind.Folder, CentralLocation.KindOf(folder), "store at the limit");
+                T.Equal(CentralLocationKind.Invalid, CentralLocation.KindOf(folder + "a"), "store past the limit");
+                T.Check(Guids.IsGuid("{00000000-0000-0000-0000-000000000000}"), "a client ID with braces is 38 characters");
+                v["RequireApproval"] = 1;
+                T.Check(Policy.RequireApproval, "enabled");
+                v["RequireApproval"] = 0;
+                T.Check(!Policy.RequireApproval, "disabled");
+                v["ApprovalRings"] = "Early,Broad";
+                T.Equal(2, Policy.ApprovalRings.Count, "the text the box starts with");
+            }
+            finally { Policy.SmartSource = smart; Policy.Source = main; }
+        }
+
+        // The help of the central settings says that any policy of the category Smart updates turns them off. That category
+        // must hold exactly the names the reader looks for.
+        public static void TestSmartCategoryIsTheSettingsPolicies()
+        {
+            string root = Root();
+            if (root == null) { T.Skip("policy files not found"); return; }
+            XmlDocument admx = Load(Path.Combine(root, "policy", "PatchVice.admx"));
+            XmlNamespaceManager n = Nm(admx);
+            List<string> names = new List<string>();
+            foreach (XmlNode p in admx.SelectNodes("//p:policy[p:parentCategory/@ref='PatchViceSmart']", n)) names.Add(p.Attributes["name"].Value);
+            List<string> code = new List<string>(SmartSettingsReader.SmartNames);
+            names.Sort(StringComparer.Ordinal);
+            code.Sort(StringComparer.Ordinal);
+            T.Equal(string.Join(",", code.ToArray()), string.Join(",", names.ToArray()), "category Smart updates = the settings policies");
+        }
+
+        // Both files are well formed, every reference resolves and every element has its box.
+        public static void TestEveryElementHasAControl()
+        {
+            string root = Root();
+            if (root == null) { T.Skip("policy files not found"); return; }
+            XmlDocument admx = Load(Path.Combine(root, "policy", "PatchVice.admx"));
+            XmlDocument adml = Load(Path.Combine(root, "policy", "en-US", "PatchVice.adml"));
+            AdmlResolves(admx, adml, "policy/");
+            XmlNamespaceManager n = Nm(admx), nl = Nm(adml);
+            foreach (XmlNode e in admx.SelectNodes("//p:policy/p:elements/*", n))
+            {
+                XmlNode p = e.ParentNode.ParentNode;
+                string name = p.Attributes["name"].Value;
+                XmlAttribute a = p.Attributes["presentation"];
+                string id = a == null ? "" : Regex.Match(a.Value, @"\$\(presentation\.(.+)\)").Groups[1].Value;
+                T.Check(adml.SelectSingleNode("//p:presentation[@id='" + id + "']/*[@refId='" + e.Attributes["id"].Value + "']", nl) != null, "a box for " + name);
+            }
+            HashSet<string> seen = new HashSet<string>();
+            foreach (XmlNode s in adml.SelectNodes("//p:string", nl)) T.Check(seen.Add(s.Attributes["id"].Value), "one string " + s.Attributes["id"].Value);
+        }
+
         static bool Run(string dir, string file, string args, out string output)
         {
             ProcessStartInfo psi = new ProcessStartInfo(file, args);
