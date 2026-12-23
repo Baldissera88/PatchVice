@@ -81,8 +81,8 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 
 - **Central (1.5).** One page for all PCs that report to your central store: **Devices**, **Approvals**, **Holds**, **Settings** and **Setup**. The store is a file share or an Azure storage account that you own, and its groups decide who may read, approve or change settings. PatchVice makes the set-up script and never runs it. See [docs/CENTRAL.md](docs/CENTRAL.md).
 - **Approve first (1.5).** An update installs on the rings you list (Early and Broad by default) only after an approval. Holds win, and a list that cannot be read installs nothing new once the saved copy is too old. Manual installs are not affected.
-- **Central settings (1.5).** Smart updates settings for all PCs or for groups, on PCs that have no Smart updates settings policy.
-- **Status report (1.5).** Each PC can write a report of what waits and why to the store, with no user name, serial number or IP address.
+- **Central settings (1.5).** Smart updates settings for all PCs or for groups, on PCs that have no Smart updates settings policy. Holds add up with the local ones. A PC that cannot read the settings and has no copy young enough only reports.
+- **Status report (1.5).** Each PC can write a report of what waits and why to the store, with no user name, serial number or IP address, except where your computer names contain them.
 - **Remote PC (1.5).** What waits on another PC and why, its history and log, over its administrative share, and **Check now**.
 - **Ring settings as Intune policy (1.5).** One configuration profile for each ring, shown to you before anything is sent, then assigned to a group.
 - **Fleet.** Windows devices of Intune by vendor and model, with the BIOS version each reports against the newest BIOS in the vendor catalog: how many are behind, up to date, or not checked. It only reads, and it exports models and devices to CSV.
@@ -341,13 +341,13 @@ Use the administrative template to set the rules for everyone: `PatchVice-ADMX-<
 
 | Value | Type and data | Effect |
 |---|---|---|
-| `RequireApproval` | DWORD `1` | Smart updates installs an update on the rings of `ApprovalRings` only after it was approved. Off by default |
+| `RequireApproval` | DWORD `1` | Smart updates installs an update on the rings of `ApprovalRings` only after it was approved. Off by default. Any other value than `0`, `false`, `no` or `off` also turns it on |
 | `ApprovalFeed` | text, an https address or a share path | Where the PCs read the approval list (`PatchVice-approvals.json`, or a folder with it) |
-| `ApprovalFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the list is used when it cannot be read (14 by default) |
+| `ApprovalFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the list is used when it cannot be read (14 by default). A value outside the range is read as the nearest limit |
 | `ApprovalRings` | text, such as `Early,Broad` | The rings that need approval (`Early,Broad` by default) |
 | `StatusDrop` | text, a folder or an https address | Where each PC writes its status report |
 | `SettingsFeed` | text, an https address or a share path | Where the PCs read the central settings (`PatchVice-settings.json`) |
-| `SettingsFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the settings is used (30 by default) |
+| `SettingsFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the central settings is used when the file cannot be read (30 by default). A value outside the range is read as the nearest limit. After that, or with no copy, the PC only reports |
 | `CentralGroup` | text | The group of this PC in the central settings |
 | `CentralStore` | text, a folder or a storage account address | The central store that the **Central** page of an administrator opens |
 | `CentralClientId` | text, a GUID | The client ID for the sign-in to an Azure store |
@@ -360,7 +360,7 @@ Use the administrative template to set the rules for everyone: `PatchVice-ADMX-<
 | `SecureBootCertCheck` | DWORD `1` | Read and show whether the 2023 Secure Boot certificates are in place. `0` turns the reading off. On by default |
 | `SecureBootCertUpdate` | DWORD `1` | Let Smart updates start the Windows update of the certificates right before a restart PatchVice makes, with BitLocker suspended for it. Never on a PC where Intune or a group policy sets `AvailableUpdates`, or with `HighConfidenceOptOut`. Off by default |
 | `HoldFeed` | text, an https address or a share path | Where the PCs read the hold feed of the fleet (`PatchVice-holds.json`, or a folder with it). It can only add holds. Not set: no feed |
-| `HoldFeedMaxAgeDays` | DWORD 1 to 365 | How long the last good copy of the feed is used when it cannot be read (14 by default) |
+| `HoldFeedMaxAgeDays` | DWORD 1 to 365 | After how many days the log says that the saved copy of the feed is old (14 by default). From 1.5 the holds of the copy stay until the feed can be read again |
 | `AutoHoldMinFailures` | DWORD 1 to 100 | Fleet and `/fleetholds`: hold an update that failed on at least this many Pilot and Early PCs (2 by default) |
 | `AutoHoldFailRatePercent` | DWORD 1 to 100 | ... and on at least this percent of the PCs that tried it (10 by default) |
 | `CompareHpiaPath` | text, a path | The place of `HPImageAssistant.exe` (or its folder) for Compare. Default: `C:\HPIA`, `Program Files\HP\HPIA` |

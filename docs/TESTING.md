@@ -201,7 +201,7 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 
 - [ ] The set-up script with `-WhatIf` on a lab file server lists the changes and changes nothing
 - [ ] The script makes the folders, the three groups, the rights and the share, and a second run changes nothing
-- [ ] A PC (computer account) writes its report to `status`, can write it again, and cannot list or read the other reports
+- [ ] A PC (computer account) writes its report to `status`, can write it again, and cannot list or read the other reports. After the PC is set up again, its old report is removed on **Devices** and it can write a new one
 - [ ] A reader, an operator and an admin each see the right role on **Central**, and the store refuses what the role does not allow
 - [ ] `/central /status` shows the store and the role
 
@@ -222,7 +222,8 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 - [ ] A held update stays held also when approved
 - [ ] With the list unreachable, the saved copy is used, and after `ApprovalFeedMaxAgeDays` nothing new installs
 - [ ] Two admins saving at the same time get "Someone else saved first"
-- [ ] A hold saved on the Holds tab reaches a PC with `HoldFeed`
+- [ ] A hold saved on the Holds tab reaches a PC with `HoldFeed`, and stays while the list cannot be read
+- [ ] With `ReadOnly` on the administrator's PC nothing is saved to the store
 
 **Central settings**
 
@@ -230,7 +231,8 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 - [ ] A group, by `CentralGroup` and by the PC list, wins over All PCs
 - [ ] With any one Smart updates settings policy the PC ignores the file
 - [ ] With Smart updates off and `SettingsFeed` set, PatchVice Service runs the agent and a central On arrives
-- [ ] With the file unreachable, the saved copy and then the local settings are used
+- [ ] With the file unreachable, the saved copy is used; with no copy young enough the PC only reports, and nothing installs or restarts
+- [ ] A local hold stays in force next to central holds
 
 **Remote PC and Check now**
 
@@ -243,7 +245,7 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 
 - [ ] **Publish to Intune...** shows the preview and creates three profiles, and a PC in the group gets the values
 - [ ] A second publish updates only the marked profiles, and a same-named profile without the mark is left alone
-- [ ] **Assign to a group...** assigns, by name and by object id
+- [ ] **Assign to a group...** assigns, by name and by object id, and not to a profile that already has an assignment
 - [ ] A PC that has a ring profile ignores central settings
 
 ### Reporting what you find

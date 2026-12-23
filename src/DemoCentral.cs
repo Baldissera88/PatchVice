@@ -168,6 +168,11 @@ namespace PatchVice
                             r.Items.Add(Item(u, WaitReason.NeedsApproval, ApprovalMerge.WaitText));
                     }
                     if (n % 7 == 2) r.Items.Add(Item(Updates[2], WaitReason.RingWait, "Waits 14 days after its release."));
+                    // The reports name the kind of an update only in the plan, so the held BIOS and the newest graphics driver wait on a few PCs.
+                    if (n % 11 == 4 && !r.Recent.Exists(delegate (FleetReportRecent e) { return e.Key == Updates[0].Key; }))
+                        r.Items.Add(Item(Updates[0], WaitReason.Held, "Your administrator holds this update on all PCs."));
+                    if (n % 13 == 5 && !r.Recent.Exists(delegate (FleetReportRecent e) { return e.Key == Updates[5].Key; }))
+                        r.Items.Add(Item(Updates[5], WaitReason.RingWait, "Waits 14 days after its release."));
                 }
                 r.Waiting = r.Items.Count;
                 r.Installed = s.InstalledKeys.Count;

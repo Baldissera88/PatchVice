@@ -63,7 +63,7 @@ The Fleet data is shown on screen and exported only when you press Export. A cac
 | Packages | `%LOCALAPPDATA%\PatchVice\Packages` by default | The vendor files, scripts and `.intunewin` files you built. A BIOS password file you gave is copied into a package folder | Delete the folder |
 | Updates | `%LOCALAPPDATA%\PatchVice\Updates` | The downloaded MSI or exe of a PatchVice update | Delete the folder |
 | Daily status reports (1.5) | `%ProgramData%\PatchVice\Smart\Reports` | The report of each day, see below. Users of the PC can read them | By itself after 30 days, or delete the folder |
-| Saved copies of the central lists (1.5) | `%ProgramData%\PatchVice\Smart\approvals.cache.json` and `settings.cache.json` | The approval list or settings file that was read last, and a hash of its address | Delete the files |
+| Saved copies of the central lists (1.5) | `%ProgramData%\PatchVice\Smart\approvals.cache.json`, `settings.cache.json` and `settings.view.json` | The approval list or settings file that was read last, and a hash of its address without the query. `settings.view.json` is the copy that users of the PC can read, for the page and the tray. `settings.cache.json`, which only SYSTEM and administrators can open, decides | Delete the files |
 | Sign-in to an Azure store (1.5) | `%LOCALAPPDATA%\PatchVice\Accounts\central-<tenant>.bin` | The account name and refresh token, encrypted with DPAPI for your Windows user | Delete the file |
 | Central store choice (1.5) | `HKCU\Software\PatchVice` | The address of the store and the system drive of remote PCs | Delete the key |
 | Reports and exports | Where you save them | The HTML report, **Copy for ticket** and the CSV files hold the computer name, serial number, model, BIOS, drivers and software of the PC, or the devices of the fleet, that you choose | They are yours: handle them as the ticket they go into |
@@ -79,11 +79,12 @@ A BIOS password you type is never saved, logged or written to a file by PatchVic
 Off until an administrator sets the policy `StatusDrop` on a PC. Then the PC writes a report at the end of every Smart updates run to the folder or storage address that the policy names. It goes there and nowhere else. **Nothing goes to the author of PatchVice.**
 
 - **In the report:** computer name, maker, model, BIOS version, Windows build, PatchVice version, mode, ring, restart window, counts, restart state, health problems, last error and summary, other update tools found, number of security advisories and of BIOS settings that differ, Secure Boot certificate state, the group set by `CentralGroup`, what waits and why, and what was installed or failed in the last 14 days.
-- **Not in the report:** a user name, a serial number or an IP address. Free text is cleaned of names, paths and addresses by pattern, so check your error texts if that matters to you: a bare user name could pass.
+- **Not in the report:** no user name, serial number or IP address, except where your computer names contain them.
+- **Limits of the cleaning:** free text, such as error messages, is cleaned by pattern. It knows the English words for serial numbers. A bare user name in an error text, or the path of a home share, can pass. Check your error texts if that matters to you.
 - **Who reads it:** the people in the three groups of the store. Whoever runs the storage or the file server can read it too. A computer name can point to a person, so treat the reports as personal data where that applies.
 - **How long:** one report for each PC, replaced at each run, until an admin removes it. The PC keeps its own copies for 30 days. With Azure, your storage account's own logging and backup settings apply.
 - **The sign-in to an Azure store:** you sign in to Microsoft Entra ID in your browser. PatchVice never sees your password. The tokens go only to Microsoft and to your own storage account. To show your role, it asks Microsoft Graph which of the three groups you are in.
-- **The keys of the PCs** are part of policy values, which users of a PC can read. See [The keys of the PCs](docs/CENTRAL.md#the-keys-of-the-pcs).
+- **The keys of the PCs** are part of policy values, which every user of a PC can read. With them a user can read the approval list, holds and settings, and write a false report. See [The keys of the PCs](docs/CENTRAL.md#the-keys-of-the-pcs).
 - **Remote PC** reads status, history, reports and the service log of another PC over its administrative share, only when you connect, and keeps nothing unless you export.
 
 ## The update check

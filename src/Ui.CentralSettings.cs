@@ -134,7 +134,7 @@ namespace PatchVice
             Switch("ForceOutsideActiveHoursOnly", true);
             Switch("BlockVendorRestarts", true);
 
-            lvGroupPcs = AdminUi.List("The PCs of the chosen group", 220, 0, true, "PC|220", "Model|230", "Group|150", "Group policy on the PC|220");
+            lvGroupPcs = AdminUi.List("The PCs of the chosen group", 220, 1, true, "PC|220", "Model|230", "Group|150", "Group policy on the PC|220");
             lvGroupPcs.SelectedIndexChanged += delegate { if (!fillingSettings) SyncSettingsTab(); };
             cmbAddPc = new ComboBox();
             cmbAddPc.Width = Dpi.S(220);
@@ -146,6 +146,8 @@ namespace PatchVice
             btnAddPc = AdminUi.Button("Add to the group", "Add the PC to the chosen group", delegate { AddPc(cmbAddPc.Text); });
             btnTakeOut = AdminUi.Button("Take out of the group", "Take the chosen PCs out of the group", delegate { TakeOut(); });
             lblPolicyNotes = AdminUi.Note("", wraps);
+            // The rows above end without a gap of their own.
+            settingsBottom.Padding = new Padding(0, Dpi.S(12), 0, 0);
             settingsBottom.Add(Parts.CardOf("PCs", Parts.Wrap(cmbAddPc, btnAddPc, btnTakeOut), lvGroupPcs, lblPolicyNotes));
         }
 
@@ -289,6 +291,7 @@ namespace PatchVice
                 lvGroupPcs.Items.Add(AdminUi.Row(name, name, r == null ? "No report" : r.Model ?? "", group ?? "", r == null ? "" : r.PolicyGroup ?? ""));
             }
             lvGroupPcs.EndUpdate();
+            ListKit.Fit(lvGroupPcs);
             string had = cmbAddPc.Text;
             cmbAddPc.Items.Clear();
             if (scope != null)

@@ -41,8 +41,9 @@ namespace PatchVice
                 Parts.Wrap(btnApprove, btnWithdraw, AdminUi.Caption("Note"), txtApprovalNote, chkThisVersion),
                 Parts.Wrap(capBulk, numBulk, btnApproveBulk),
                 Parts.Wrap(btnSaveApprovals, btnDiscardApprovals)));
-            approvalList = AdminUi.List("Updates and whether they are approved", 420, 0, true,
-                "Update|200", "Kind|55", "Version|80", "Installed|88|r", "Failed|70|r", "Waiting|82|r", "For approval|112|r", "Since|65", "State|118", "By and note|150");
+            approvalList = AdminUi.List("Updates and whether they are approved", 420, 9, true,
+                "Update|156", "Kind|62", "Version|84", "Installed|66|r", "Failed|50|r", "Waiting|60|r", "For approval|84|r", "Since|52", "State|90", "By and note|240");
+            ListKit.Compact(approvalList);
             approvalList.SelectedIndexChanged += delegate { if (!fillingApprovals) SyncApprovalsTab(); };
             approvalsView.Add(Parts.CardOf("Updates", approvalList));
         }
@@ -79,6 +80,7 @@ namespace PatchVice
                 if (r.State == ApprovalRow.NotApproved) { undecided++; if (r.ForApproval > 0) waiting++; }
             }
             approvalList.EndUpdate();
+            ListKit.Fit(approvalList);
             fillingApprovals = false;
 
             lblApprovalSummary.Text = missing ?? (approvalRows.Count == 0 ? "The reports name no updates yet."

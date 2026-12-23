@@ -417,7 +417,7 @@ A feed can only add holds. It never makes an update install sooner. If the feed 
 
 If you do not configure this policy, no hold feed is used.</string>
       <string id="HoldFeedMaxAgeDays">Days to use the last good hold feed</string>
-      <string id="HoldFeedMaxAgeDays_Help">When the hold feed cannot be read, PatchVice uses the last copy it read for this many days, then stops using it. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
+      <string id="HoldFeedMaxAgeDays_Help">When the hold feed cannot be read, PatchVice uses the last copy it read. Its holds stay until the feed can be read again; a copy is never dropped because of its age. After this many days the log says that the copy is old. A value from 1 to 365 is valid. If you do not configure this policy, the value is 14 days.</string>
       <string id="AutoHoldMinFailures">Fleet hold: failures needed</string>
       <string id="AutoHoldMinFailures_Help">Used by Fleet and PatchVice.exe /fleetholds on the administrator PC. An update is held for everyone when it failed to install, or failed the health check, on at least this many PCs of the Pilot and Early rings. It must also reach the percentage of the policy Fleet hold: percent of PCs. A value from 1 to 100 is valid. If you do not configure this policy, the value is 2.</string>
       <string id="AutoHoldFailRatePercent">Fleet hold: percent of PCs</string>
@@ -462,7 +462,7 @@ It is used only with the policy Require approval before updates install. A PC in
 
 If you disable or do not configure this policy, the rings are Early and Broad, so that Pilot PCs can try an update first.</string>
       <string id="StatusDrop">Place for the status report of each PC</string>
-      <string id="StatusDrop_Help">Where each PC writes its report, a file with the name of the computer and .json. PatchVice writes it at the end of every Smart updates run, also in Report only. The report says what is installed, what waits and why, and what failed. It holds no user name, serial number or IP address.
+      <string id="StatusDrop_Help">Where each PC writes its report, a file with the name of the computer and .json. PatchVice writes it at the end of every Smart updates run, also in Report only. The report says what is installed, what waits and why, and what failed. It holds no user name, serial number or IP address, except where your computer names contain them.
 
 Give a share path such as \\server\PatchViceCentral\status, a local folder, or the https address of an Azure storage container with a SAS (default port, a host name). The value is at most 2000 characters.
 
@@ -478,11 +478,11 @@ Settings by policy win. Central settings apply only when no policy in the catego
 
 Give an https address of the file (default port, a host name, no user name), a share path such as \\server\share\PatchVice-settings.json, or a folder that holds that file. The file must be at most 1 MB. A SAS in the address is a secret. Give it read rights only, because anyone who can sign in to the PC can read a policy value.
 
-If the file cannot be read or is not valid, the last good copy is used for the number of days of the policy Days to use the last good central settings. After that, the PC keeps its local settings.
+If the file cannot be read or is not valid, the last good copy is used for the number of days of the policy Days to use the last good central settings. After that, or with no copy, the PC only reports: nothing is installed and nothing restarts. Holds from the last copy stay until the file can be read again.
 
 If you do not configure this policy, no central settings are used.</string>
       <string id="SettingsFeedMaxAgeDays">Days to use the last good central settings</string>
-      <string id="SettingsFeedMaxAgeDays_Help">When the central settings cannot be read, PatchVice uses the last copy it read for this many days. After that the PC uses its local settings. A value from 1 to 365 is valid. If you do not configure this policy, the value is 30 days.</string>
+      <string id="SettingsFeedMaxAgeDays_Help">When the central settings cannot be read, PatchVice uses the last copy it read for this many days. After that, or with no copy, the PC only reports: nothing is installed and nothing restarts. A value from 1 to 365 is valid. If you do not configure this policy, the value is 30 days.</string>
       <string id="CentralGroup">Group of this PC in the central settings</string>
       <string id="CentralGroup_Help">The group of the central settings that this PC belongs to, for example Office. The PC gets the default settings of the file with the settings of the group on top. A group name has at most 64 characters: letters, digits, space, - and _. Another value is ignored. A group that the file does not have adds nothing to the default settings.
 

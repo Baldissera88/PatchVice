@@ -104,6 +104,8 @@ namespace PatchVice
             }
             lvPlan.EndUpdate();
             lvRecent.EndUpdate();
+            ListKit.Fit(lvPlan);
+            ListKit.Fit(lvRecent);
             btnOpenRemote.Enabled = r != null;
             btnRemoveReport.Enabled = r != null;
             btnRemoveReport.Visible = actions.RemoveReports;

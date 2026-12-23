@@ -68,7 +68,10 @@ namespace PatchVice
             count = AdminUi.Note("", wraps);
             count.Margin = new Padding(8, 6, 0, 0);
             List = AdminUi.List("Smart updates status of the devices", 380, 0, false,
-                "Device|140", "Model|160", "Ring|105", "Schedule|100", "Waiting|90|r", "For approval|125|r", "Restart|170", "Health|80|r", "Other update tools|180", "BIOS settings|140|r", "Last run|110", "Secure Boot certificates|140", "Error|220");
+                "Device|72", "Model|84", "Ring|64", "Schedule|64", "Waiting|54|r", "For approval|80|r", "Restart|82", "Health|48|r", "Other update tools|116", "BIOS settings|84|r", "Last run|82", "Secure Boot|80", "Error|200");
+            // Thirteen columns: the error text takes what is left, and all headers fit in a window 1300 wide.
+            ListKit.FillColumn(List, 12, 46);
+            ListKit.Compact(List);
             List.ColumnClick += delegate (object s, ColumnClickEventArgs e)
             {
                 // The column "For approval" has no place in SmartFleet.Compare.
@@ -149,6 +152,7 @@ namespace PatchVice
                 }
             }
             List.EndUpdate();
+            ListKit.Fit(List);
             filling = false;
             count.Text = all == null ? "" : (Shown.Count == all.Count ? FleetView.N(Shown.Count) + " devices" : FleetView.N(Shown.Count) + " of " + FleetView.N(all.Count) + " devices");
             Export.Enabled = Shown.Count > 0;

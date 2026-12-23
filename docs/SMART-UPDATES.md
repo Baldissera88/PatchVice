@@ -93,11 +93,11 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 
 ## Approve first (1.5)
 
-With the policy `RequireApproval` = 1, an update installs on the rings in `ApprovalRings` (`Early,Broad` by default) only after it was approved in the list that `ApprovalFeed` names. Pilot is not gated unless you list it. Holds win, and an approval never makes anything install that would not install without approve first. If the list cannot be read, the last copy is used for `ApprovalFeedMaxAgeDays` (14); after that nothing that needs approval installs. An update that Smart updates never installs anyway (a kind left out, BIOS off, optional) keeps its own reason and asks for no approval. Manual installs are not gated. Report only shows what would wait. See [Approve first](CENTRAL.md#approve-first).
+With the policy `RequireApproval` = 1, an update installs on the rings in `ApprovalRings` (`Early,Broad` by default) only after it was approved in the list that `ApprovalFeed` names. Pilot is not gated unless you list it. Holds win, and an approval never makes anything install that would not install without approve first. If the list cannot be read, the last copy is used for `ApprovalFeedMaxAgeDays` (14); after that nothing that needs approval installs. Any `RequireApproval` value other than `0`, `false`, `no` or `off` means required, and an age outside 1 to 365 days is read as the nearest limit. An update that Smart updates never installs anyway (a kind left out, BIOS off, optional) keeps its own reason and asks for no approval. Manual installs are not gated. Report only shows what would wait. See [Approve first](CENTRAL.md#approve-first).
 
 ## Central settings (1.5)
 
-With the policy `SettingsFeed`, a PC can take its Smart updates settings from one file that the Central page writes, for all PCs or for groups. **They apply only when no Smart updates settings policy is set on the PC.** Any single such policy, even one set to Disabled, means that the file is ignored. Order: built-in values, local settings, central settings. See [Central settings](CENTRAL.md#central-settings) and [Which one should I use?](CENTRAL.md#which-one-should-i-use-policy-or-central-settings)
+With the policy `SettingsFeed`, a PC can take its Smart updates settings from one file that the Central page writes, for all PCs or for groups. **They apply only when no Smart updates settings policy is set on the PC.** Any single such policy, even one set to Disabled, means that the file is ignored. Order: built-in values, local settings, central settings. Holds add up, so a central file never removes a local hold. A central ring uses that ring's own wait days, not the local ones. When the file cannot be read and there is no copy young enough (`SettingsFeedMaxAgeDays`, 30), also on a PC that has never read it, the PC only reports: nothing is installed and nothing restarts. See [Central settings](CENTRAL.md#central-settings) and [Which one should I use?](CENTRAL.md#which-one-should-i-use-policy-or-central-settings)
 
 ## Where the status of a PC can be read
 
@@ -110,7 +110,7 @@ With the policy `SettingsFeed`, a PC can take its Smart updates settings from on
 | **Central** page, Devices (1.5) | All PCs that have `StatusDrop`, see [The status report](CENTRAL.md#the-status-report) |
 | **Fleet > Smart updates** | Through the Intune remediation, or from the central store |
 
-The report holds no user name, serial number or IP address. See [The status report](CENTRAL.md#the-status-report).
+The report holds no user name, serial number or IP address, except where your computer names contain them. See [The status report](CENTRAL.md#the-status-report).
 
 ## Parts
 
@@ -138,7 +138,8 @@ The tray menu (Windows+B, then the menu key or Shift+F10, so it works with the k
 ## Files
 
 - Daily reports (1.5): `%ProgramData%\PatchVice\Smart\Reports\report-YYYY-MM-DD.json`, 30 days.
-- Saved copies of the lists (1.5): `%ProgramData%\PatchVice\Smart\approvals.cache.json` and `settings.cache.json`, like `holdfeed.json`. They hold a hash of the address, not the address.
+- Saved copies of the lists (1.5): `%ProgramData%\PatchVice\Smart\approvals.cache.json` and `settings.cache.json`, like `holdfeed.json`. They hold a hash of the address without its query, not the address, so a renewed key keeps the copy. A failed read never replaces a good copy. A read of a list is given up after 60 seconds, the status drop after 20.
+- `settings.view.json` (1.5), in the same folder, is the second copy of the central settings. Users can read it, and the page and the tray show it. Only `settings.cache.json`, which SYSTEM and administrators can open, decides.
 - State: `%ProgramData%\PatchVice\Smart\state.json` (SYSTEM and Administrators only). Fields: `FirstSeen` (when an update was first seen), `LastRun`, `LastRestartRequested`, `RestartPendingSince`, `RestartDeadline`, `BootAtInstall`, `LastCountdownAt`, `BaselineMissing`, `AwaitingCheck` (installed, not yet checked), `ProblemsBefore`, `LocalHolds`, `Health` (the last 20 findings), `Failures` and `LastFailure` (retry after 1, 2, 4 days, at most 3 tries).
 - The one postpone of each pending restart: `%ProgramData%\PatchVice\Smart\postpone.json` (`pendingSince`, `until`), written by the agent only. A file that cannot be read counts as "already postponed", so a damaged file never gives a second postpone.
 - Status for users and reports: `%ProgramData%\PatchVice\Smart\status.json` (read for users; it also carries `Mode`, `ForceHeldBecause`, `RestartPendingSince`, `BlockedVendorRestarts` and `OtherUsersSignedIn`) and `HKLM\SOFTWARE\PatchVice\Smart` values (for ConfigMgr hardware inventory and Intune remediation output).
@@ -197,7 +198,7 @@ From 1.4 it also has `sbc=` (the 2023 Secure Boot certificates: `upd`, `prog`, `
 
 An update that fails on the Pilot and Early PCs is held for everyone. Fleet counts per update the PCs that installed it and the PCs where it failed (`hf` and `hi` of the PV1 line) and holds it when it failed on at least `AutoHoldMinFailures` (2) PCs and `AutoHoldFailRatePercent` (10) percent of the PCs that tried it. Broad PCs are shown but do not count; PCs without a ring, PCs of an older version and PCs that have not reported for 14 days count for nothing. Hold, Release and Pin on the Holds tab are the administrator's own decisions.
 
-The decision reaches the PCs as a hold feed: `PatchVice-holds.json` (schema 1, at most 64 KB and 1000 holds), made by **Save hold feed...** or by `PatchVice.exe /fleetholds /in <csv or folder> /out <file>`, on a share or an https address that the policy `HoldFeed` names. The agent reads it once per run, after the "Smart updates are off" check, and adds the holds to the holds of the policy for that run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs. It is not installed." A feed can only add holds and never makes anything install sooner. If it cannot be read, the last good copy (`%ProgramData%\PatchVice\Smart\holdfeed.json`, administrators only) is used for `HoldFeedMaxAgeDays` (14), the status summary says so, and the run goes on. Automatic holds in a feed end 14 days after the feed was made, so a feed that is no longer refreshed lets them lapse.
+The decision reaches the PCs as a hold feed: `PatchVice-holds.json` (schema 1, at most 64 KB and 1000 holds), made by **Save hold feed...** or by `PatchVice.exe /fleetholds /in <csv or folder> /out <file>`, on a share or an https address that the policy `HoldFeed` names. The agent reads it once per run, after the "Smart updates are off" check, and adds the holds to the holds of the policy for that run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs. It is not installed." A feed can only add holds and never makes anything install sooner. If it cannot be read, the last good copy (`%ProgramData%\PatchVice\Smart\holdfeed.json`, administrators only) is used, the status summary says so, and the run goes on. From 1.5 the holds of that copy stay until the feed can be read again, however old it is; `HoldFeedMaxAgeDays` (14) only changes what the log says. Automatic holds in a feed end 14 days after the feed was made, so a feed that is no longer refreshed lets them lapse.
 
 ## Secure Boot certificates (1.4)
 

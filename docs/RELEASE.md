@@ -136,15 +136,15 @@ The other pictures use the same command with these values. The screen must be la
 | `patchvice-notice.png` | dell | smart | notice-restart | 1280x800, then cut to the notice |
 | `patchvice-compare.png` | dell | compare | | 1272x1380 |
 | `patchvice-bios-settings.png` | dell | biossettings | | 1272x773 |
-| `patchvice-fleet-smart.png` | dell | fleet | smart | 1272x973 |
+| `patchvice-fleet-smart.png` | dell | fleet | smart | 1340x973 |
 | `patchvice-fleet-holds.png` | dell | fleet | holds | 1272x973 |
 | `patchvice-fleet-security.png` | dell | fleet | security | 1272x773 |
 | `patchvice-smart-rollout.png` | dell | packages | smart-rollout | 1400x900 |
 | `patchvice-central-devices.png` | dell | central | devices | 1680x1450 |
 | `patchvice-central-approvals.png` | dell | central | approvals | 1420x1150 |
 | `patchvice-central-holds.png` | dell | central | holds | 1420x1130 |
-| `patchvice-central-settings.png` | dell | central | settings | 1300x1800 |
-| `patchvice-central-setup.png` | dell | central | setup | 1300x1320 |
+| `patchvice-central-settings.png` | dell | central | settings | 1300x1900 |
+| `patchvice-central-setup.png` | dell | central | setup | 1300x1380 |
 | `patchvice-remote.png` | lenovo | remote | | 1300x1500 |
 
 `--page` is `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings`. `--select` picks a state a page has more than one of: Updates has `details`, `all`, `install` and `done`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.

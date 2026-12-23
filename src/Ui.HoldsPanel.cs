@@ -30,7 +30,8 @@ namespace PatchVice
             row.AddRange(more);
             Add(Parts.CardOf("Holds from failures", summary, settings, AdminUi.Note(note, wraps), Parts.Wrap(row.ToArray())));
             List = AdminUi.List("Updates and the hold decision for each", 380, 5, false,
-                "Update|190", "Tried|60|r", "Failed|60|r", "Failed by ring|230", "Decision|130", "Reason|380");
+                "Update|112", "Tried|46|r", "Failed|50|r", "Failed by ring|254", "Decision|82", "Reason|380");
+            ListKit.Compact(List);
             List.SelectedIndexChanged += delegate
             {
                 if (filling) return;
@@ -70,6 +71,7 @@ namespace PatchVice
                 if (selected != null && d.Key == selected) i.Selected = true;
             }
             List.EndUpdate();
+            ListKit.Fit(List);
             filling = false;
             Sync();
         }

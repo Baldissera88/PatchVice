@@ -197,9 +197,9 @@ The tab **Smart updates rollout** saves the scripts, ring `.reg` files, ADMX and
 **Ring settings as Intune policy** (the card on the same tab) makes one configuration profile for each ring in Intune, so you do not import the files by hand:
 
 1. Press **Publish to Intune...**. A preview lists what will be created or changed. Nothing is sent until you press **Continue...** and then **Publish**.
-2. Press **Assign to a group...**, choose the profile, find the group (or paste its object id), and press **Assign**. Nothing is assigned before you do this.
+2. Press **Assign to a group...**, choose the profile, find the group (or paste its object id), and press **Assign**. Nothing is assigned before you do this. PatchVice assigns a ring profile only when it has no assignments. Add further groups in Intune.
 
-The profiles are called **PatchVice Smart updates - Pilot**, **- Early** and **- Broad**, and carry a mark in their description. PatchVice changes only profiles with its mark and never deletes one. A profile with the same name but without the mark is left alone, and that ring is not published. Settings that you added by hand to a marked profile are removed at the next publish; the preview says so. It needs the permission `DeviceManagementConfiguration.ReadWrite.All`, and the group search needs **Look up groups** in Settings. Read only mode and the demo publish nothing.
+The profiles are called **PatchVice Smart updates - Pilot**, **- Early** and **- Broad**, and carry a mark in their description. PatchVice changes only profiles with its mark and never deletes one. A profile with the same name but without the mark is left alone, and that ring is not published. Settings that you added by hand to a marked profile are removed at the next publish; the preview says so. When a profile changed after the preview, publishing stops with "changed since the preview"; look at the new preview and publish again. It needs the permission `DeviceManagementConfiguration.ReadWrite.All`, and the group search needs **Look up groups** in Settings. Read only mode and the demo publish nothing.
 
 These profiles set Smart updates settings, so PCs that get them ignore [central settings](CENTRAL.md#central-settings).
 
@@ -271,7 +271,7 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 
 **Reports and export.** **Open the reports folder** opens the daily reports this PC has kept (30 days), and **Export the plan** saves what waits and why as a CSV file.
 
-**Set centrally.** A value marked "Set centrally (group Office)" comes from your administrator's [central settings](CENTRAL.md#central-settings) and cannot be changed here.
+**Set centrally.** A value marked "Set centrally (group Office)" comes from your administrator's [central settings](CENTRAL.md#central-settings) and cannot be changed here. When the page says that the central settings could not be read and this PC only reports, nothing is installed and nothing restarts until they can be read again.
 
 **The restart did not happen.** Open the page: it shows the restart deadline, and after the deadline why the restart waits (see **Why didn't my PC restart?** below). PatchVice does not restart in a call or a presentation, and it asks for an automatic restart at most once in 12 hours. A restart tonight that was missed by more than 60 minutes (the PC was asleep) is dropped, and you are asked again. Check that the task `\PatchVice\Smart updates notices` exists (`PatchVice.exe /smartstatus`) and that the icon is in the tray.
 
@@ -430,7 +430,7 @@ An update that fails on the Pilot and Early PCs is held for everyone, so the Bro
 4. **Save hold feed...** writes `PatchVice-holds.json`. Put it on a share the PCs can read (read access for Domain Computers, write access only for you) or on an https site, and set the policy `HoldFeed` to the address.
 5. The PCs read it at every Smart updates run. The plan says "Held by fleet: failed on 3 of 12 Pilot PCs" and the update is not installed. To release an update, **Release** it and save the feed again; a feed that is not refreshed lets its automatic holds end after 14 days. **Copy as policy holds** gives the held updates as text for the `Hold` policy, one a line.
 
-A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy for `HoldFeedMaxAgeDays` (14) days, the Smart status says the feed could not be read, and the run goes on.
+A feed can only add holds; it never makes an update install sooner. If a PC cannot read the feed it uses the last good copy, the Smart status says the feed could not be read, and the run goes on. The holds of that copy stay until the feed can be read again; the age of the copy alone never drops one (`HoldFeedMaxAgeDays`, 14, only changes what the log says).
 
 Scheduled, for example every night from a task on a server:
 
