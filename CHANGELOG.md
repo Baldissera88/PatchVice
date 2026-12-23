@@ -6,7 +6,7 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.5.1** (latest) | | Import the new template |
+| **1.5.1** (latest) | Clearer pages: why an update cannot be ticked, which settings a policy sets, what each date in **What waits and why** means, **Starting** and **Updating** instead of a warning, how long an update of PatchVice took, and two Intune scripts for other update tools | |
 | 1.5.0 | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | |
 | 1.4.7 | **Starts at** takes a time you type (12:15), not only half hours from the list | |
 | 1.4.6 | Updates PatchVice cannot check now say "Can't check" with "Install manually if you need it." first, instead of "Not sure" | |
@@ -40,7 +40,30 @@ All versions of PatchVice, newest first.
 |---|---|
 | Product code | `{4309C6FD-8000-435C-B73D-C502B1807BEE}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
-| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.5.1.zip`, `SHA256SUMS.txt` |
+
+Clearer pages, a note on how long an update took, and a script pair for other update tools. The central parts of 1.5.0 still wait for a round on real systems.
+
+No policy changed in this version: the templates of 1.5.0 still fit, and the Intune template can stay as it is.
+
+### Added
+
+- **How long an update took.** After you update PatchVice from inside the app, **Activity** says how long it took and which steps were slowest ("The update took 62 seconds. Longest steps: ..."). `PatchVice.exe /updatetiming [<log file>]` shows the table for the newest update log. This measures the update; it does not make it faster.
+- **Scripts for other update tools.** **Packages**, **Remediation scripts** has a card **Other update tools** with **Save these two scripts to a folder...**: `Detect-PatchViceOtherUpdateTools.ps1` and `Remediate-PatchViceOtherUpdateTools.ps1` for Intune remediations. The detection reports the tools that also update drivers or BIOS. The remediation only disables their scheduled update tasks, each tool behind a switch at the top of the script, and changes nothing as delivered. It uninstalls nothing, and sets nothing for drivers from Windows Update: it names the setting to use. **The two scripts have not yet been run on Windows.** Try them on lab PCs first.
+- **Open the vendor's page** in the details of an update that PatchVice cannot check, when the vendor gives a page for it.
+
+### Changed
+
+- **A box you cannot tick says why.** On the Updates page an update that PatchVice cannot check has a grey box and a tooltip: "PatchVice cannot tell what is installed, so it does not install this for you."
+- **SSD firmware for a drive from a shop.** When the PC maker's package names no drive and your drive is from another maker, the reason says: "This is the PC maker's package, and the drive in this PC is a <drive>. Use the drive maker's own tool for its firmware." A drive that reports a model code of the kind PC makers buy keeps the earlier reason.
+- **Which settings a policy sets.** When the Smart updates settings are read only, the bar names the settings that a policy sets and where the policies are. **Copy the policy values** copies them, addresses without what follows the question mark.
+- **Dates in What waits and why** say what they are ("next window Wed 30 Dec 17:00", "waits until Fri 25 Dec", "tries again Thu 24 Dec"), and each update says when it was released ("Released 2 Dec."). The status file keeps the release date for this.
+- **Starting and Updating.** Under **PatchVice on this PC**, a tray notifier that is not seen yet says **Starting** in the first two minutes after PatchVice Service, the PC or your session starts. For ten minutes after an update, a part that still runs the earlier version says **Updating** and is not a warning.
+- On **Central**, Devices, the column **From** of the chosen PC is now **When**.
+
+### Fixed
+
+- **List widths.** A list that was filled while it was hidden now fits its width when it is shown.
 
 ## PatchVice 1.5.0
 

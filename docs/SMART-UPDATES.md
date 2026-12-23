@@ -184,6 +184,31 @@ Smart updates take drivers, firmware, BIOS and vendor software from the vendors'
   Each finding says in plain words what it is and what to change. They show on the Smart updates page (Other update tools on this PC), as a line on Home, in the status (registry values `Conflicts` and `ConflictCount`, and `Conflicts` in `status.json`), in the PV1 line (`conflicts=`) and as a column and a chip on the Fleet tab. Policy `WarnUpdateSourceConflicts` = 0 turns all of this off. Only 0 does: no value, 1, or text keeps the check on.
 - **PatchVice itself.** Do not run the remediation scripts of 1.0.0 (`/install`) on the same PCs, and do not approve drivers for the same devices in Driver approvals.
 
+### Scripts for other update tools
+
+**Packages > Remediation scripts > Other update tools** (1.5.1) saves two scripts for an Intune remediation. Run them as the system account, with the 64-bit PowerShell. They have not yet been run on Windows: try them on a lab PC of each make first.
+
+`Detect-PatchViceOtherUpdateTools.ps1` changes nothing. It makes the same checks as the table above and writes one line. It exits 1 when it finds a tool, or when Windows Update installs drivers, and 0 when it finds neither or cannot check. A tool whose update tasks are all disabled does not count.
+
+`Remediate-PatchViceOtherUpdateTools.ps1` only disables scheduled update tasks. It has one switch for each tool at the top, all `$false` as delivered, so it changes nothing until you set one to `$true`:
+
+| Switch | Tool |
+|---|---|
+| `$TurnOffDellCommandUpdate` | Dell Command \| Update |
+| `$TurnOffHpSupportAssistant` | HP Support Assistant |
+| `$TurnOffHpImageAssistant` | HP Image Assistant |
+| `$TurnOffLenovoVantage` | Lenovo Vantage |
+| `$TurnOffLenovoSystemUpdate` | Lenovo System Update |
+| `$TurnOffLenovoThinInstaller` | Lenovo Thin Installer |
+
+It uninstalls nothing and sets no policy. It exits 1 when a task could not be disabled, else 0. To undo, enable the tasks that its output names (`Enable-ScheduledTask`). When it finds no update task for a tool you switched on, it says so: turn off automatic updates in the tool. Dell Command \| Update is judged by its own setting, so the detection can still report it after its tasks are disabled. Set it to manual updates.
+
+For drivers from Windows Update neither script sets anything. Turn on **Do not include drivers with Windows Updates** in Intune (Settings catalog, Windows Update for Business) or Group Policy. Until then the detection reports the PC.
+
+## Settings set by a policy
+
+When a policy sets the Smart updates settings, the bar at the top of the page names the settings that are set and where the policies are (`HKLM\SOFTWARE\Policies\PatchVice\Smart`, or the `HKCU` path for a value set only for the user). **Copy the policy values** copies them, addresses without what follows the question mark.
+
 ## The PV1 line
 
 The status remediation writes one line, `PV1|ring=...|sched=...|on=...|mode=...|...`. From 1.2 it has `mode=` (Off, ReportOnly or On) after `on=`, and `conflicts=` (the names of the other update tools found, comma separated) before `sum=`. A PC in Report only shows "(report only)" next to its ring in Fleet. A line from 1.1 has neither and still reads as before.

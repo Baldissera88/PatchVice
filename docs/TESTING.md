@@ -1,6 +1,6 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.5.0.
+How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.5.1.
 
 ## Try it with the demo
 
@@ -37,7 +37,7 @@ PatchVice.exe --demo dell --page updates --theme vice --size 1400x900 --shot upd
 | `--theme <name>` | `light`, `dark`, `vice`, `terminal`, `amber`, `synthwave` or `system` |
 | `--size WxH` | The size of the window, such as `1400x900` |
 | `--scale <percent>` | The display scale, such as `150`, to check that nothing is cut off |
-| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details` or `all`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers`, `scripts` or `smart-rollout`; Central `devices`, `approvals`, `holds`, `settings`, `setup` or `nostore`; Smart updates `notice-restart`; Home `scanning` |
+| `--select <text>` | The state a page shows when it has more than one: Updates `install`, `done`, `details`, `all` or `cantcheck`; Fleet `approvals`, `automatic`, `busy` or `signedout`; Packages `built`, `published`, `drivers`, `scripts` or `smart-rollout`; Central `devices`, `approvals`, `holds`, `settings`, `setup` or `nostore`; Smart updates `policy` or `notice-restart`; Home `scanning` |
 | `--fold` | Start with the sidebar folded |
 
 On Linux with Mono, the demo and the pictures run under a virtual screen:
@@ -66,7 +66,7 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 
 ### 1. First start and the window
 
-- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.5.0`
+- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.5.1`
 - [ ] The sidebar, themes, Ctrl+K, Back and Forward work
 - [ ] **Settings > Privacy** says usage data is off until you turn it on
 
@@ -247,6 +247,15 @@ Built and tested on stand-ins only: tick each line on lab PCs and a test tenant 
 - [ ] A second publish updates only the marked profiles, and a same-named profile without the mark is left alone
 - [ ] **Assign to a group...** assigns, by name and by object id, and not to a profile that already has an assignment
 - [ ] A PC that has a ring profile ignores central settings
+
+### 13. PatchVice 1.5.1
+
+- [ ] After an update from inside PatchVice, **Activity** says how long it took, and `PatchVice.exe /updatetiming` shows the table for the same log
+- [ ] On a lab PC of each make, `Detect-PatchViceOtherUpdateTools.ps1` as SYSTEM in the 64-bit PowerShell names the tools that are there, and changes nothing
+- [ ] `Remediate-PatchViceOtherUpdateTools.ps1` as delivered changes nothing. With one switch set to `$true` it disables only the update tasks of that tool, and `Enable-ScheduledTask` puts them back
+- [ ] After a restart and after an update, **PatchVice on this PC** says **Starting** or **Updating**, and then the version
+- [ ] On a PC with a Smart updates policy, the bar names the settings, and **Copy the policy values** copies no key from an address
+- [ ] The lists fit their width when you open their page or tab
 
 ### Reporting what you find
 

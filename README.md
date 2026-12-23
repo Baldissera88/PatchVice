@@ -23,7 +23,9 @@ A PC needs a new BIOS, a newer graphics or network driver, or a firmware update 
 
 Supporters get a list they can read and act on at one PC. Administrators get a view of BIOS versions across the fleet, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager task sequences and remediation scripts, all from the same app. It needs no Dell Command Update, HP Image Assistant or Lenovo System Update.
 
-**New in 1.5: manage all PCs from one place.** A central store on a file share or in an Azure storage account holds what every PC reports, and the **Central** page shows it. Three roles, **PatchVice Admins**, **Operators** and **Readers**, decide who may change what, and the store enforces them. With **approve first**, an update installs on the Early and Broad PCs only after a person approved it. **Central settings** set Smart updates for all PCs or for groups without Group Policy or Intune, **Remote PC** shows what waits on another PC and why, and **Packages** can publish the ring settings as Intune policy. There are 11 new policies, so use the templates of 1.5.0. The guide is [docs/CENTRAL.md](docs/CENTRAL.md). These parts have not yet been run against a real tenant, storage account or file share: try them on lab PCs first.
+**New in 1.5.1: clearer pages.** An update that PatchVice cannot check says why its box cannot be ticked, a read only Smart updates page names the settings a policy sets, **What waits and why** says what each date is, and **Packages** has two Intune scripts for [other update tools](docs/SMART-UPDATES.md#scripts-for-other-update-tools). The scripts have not yet been run on Windows. After an update from inside the app, **Activity** says how long it took. No policy changed.
+
+**New in 1.5: manage all PCs from one place.** A central store on a file share or in an Azure storage account holds what every PC reports, and the **Central** page shows it. Three roles, **PatchVice Admins**, **Operators** and **Readers**, decide who may change what, and the store enforces them. With **approve first**, an update installs on the Early and Broad PCs only after a person approved it. **Central settings** set Smart updates for all PCs or for groups without Group Policy or Intune, **Remote PC** shows what waits on another PC and why, and **Packages** can publish the ring settings as Intune policy. There are 11 new policies, so use the templates of 1.5.0 or later. The guide is [docs/CENTRAL.md](docs/CENTRAL.md). These parts have not yet been run against a real tenant, storage account or file share: try them on lab PCs first.
 
 **New in 1.4: certificates, fleet holds and compare.** PatchVice says whether the 2023 Secure Boot certificates are in place, holds an update for the whole fleet when it fails on the Pilot and Early PCs, shows what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install next to its own list (and helps you switch to PatchVice), and gives Lenovo packages fewer "Not sure" results. The policy templates come in a zip for Group Policy and for Intune.
 
@@ -92,7 +94,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **Driver approvals.** The Windows Update for Business driver and firmware profiles of your tenant: see which drivers Microsoft offers, and approve, decline or pause them, from a start date you choose.
 - **BIOS app for Intune.** Pick a model and a BIOS. PatchVice downloads the file, checks it against the vendor checksum, builds the package with install, uninstall, detection and model requirement scripts, makes the `.intunewin` file, and can **publish it to Intune**.
 - **Driver packs for OS deployment.** Download and extract a vendor driver pack for a model and Windows version, and get an import script for Configuration Manager and an install script for Intune or a task sequence step.
-- **Remediation scripts.** Detection and remediation scripts for Intune proactive remediations, and a discovery script for a Configuration Manager configuration item, built around `PatchVice.exe /detect` and `/install`.
+- **Remediation scripts.** Detection and remediation scripts for Intune proactive remediations, and a discovery script for a Configuration Manager configuration item, built around `PatchVice.exe /detect` and `/install`. A second pair (1.5.1), `Detect-PatchViceOtherUpdateTools.ps1` and `Remediate-PatchViceOtherUpdateTools.ps1`, reports other update tools and can disable their update tasks.
 
 **Everywhere**
 
@@ -436,6 +438,12 @@ PatchVice.exe /approvals /feed <file or folder> /add <key> [/version <v>] [/note
 PatchVice.exe /approvals /feed <file or folder> /remove <key> [/version <v>]   withdraw an approval
 PatchVice.exe /central [/status]                             the central store and your role
 PatchVice.exe /central /setup azure|share /out <file.ps1>    write the set-up script; PatchVice does not run it
+```
+
+The switch of 1.5.1:
+
+```text
+PatchVice.exe /updatetiming [<log file>]      how long each step of the last update of PatchVice took (exit 0 shown, 2 failed)
 ```
 
 | Switch | Meaning |

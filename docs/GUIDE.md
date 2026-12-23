@@ -1,6 +1,6 @@
 # PatchVice guide
 
-A practical guide to PatchVice 1.5.0 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
+A practical guide to PatchVice 1.5.1 for supporters at a PC and for administrators of a fleet. For what PatchVice is and how to deploy it, see the [README](../README.md).
 
 **In this guide:** [The window](#the-window) · [Home](#home) · [Updates](#updates) · [Drivers](#drivers) · [Software](#software) · [History](#history) · [Fleet](#fleet) · [Central](#central) · [Remote PC](#remote-pc) · [Packages](#packages) · [Secure Boot certificates](#secure-boot-certificates) · [Fleet holds](#fleet-holds) · [Compare and switch](#compare-and-switch) · [Lenovo: fewer Not sure](#lenovo-detection-programs-and-ssd-firmware) · [ADMX for Group Policy and Intune](#admx-for-group-policy-and-intune) · [Command palette and keyboard](#command-palette-and-keyboard-shortcuts) · [Settings and policies](#settings-and-policies) · [Command line](#command-line) · [Common tasks](#common-tasks) · [Troubleshooting](#troubleshooting)
 
@@ -49,6 +49,12 @@ The list of what is new for this PC, grouped as **BIOS**, **Drivers**, **Firmwar
 ![An install in progress: each update waiting, installing or done](images/patchvice-install.png)
 
 **The order.** Drivers first, then firmware, software and docks, and the BIOS last. An update that needs another one waits for it.
+
+**An update that PatchVice cannot check** shows **Can't check** and has a grey box. The tooltip says why: "PatchVice cannot tell what is installed, so it does not install this for you." When the vendor gives a page for the update, its details have **Open the vendor's page**. Read it and install by hand if you need the update.
+
+![An update that PatchVice cannot check: the grey box, the reason and the link to the vendor's page](images/patchvice-cantcheck.png)
+
+For SSD firmware you can also see: "This is the PC maker's package, and the drive in this PC is a <drive>. Use the drive maker's own tool for its firmware." The package names no drive, and your drive is from another maker than the PC, so use that maker's tool.
 
 **Show up to date and not for this PC** adds the rows that are not offered, each with its reason, so you can see why something is missing. The search box filters by name.
 
@@ -190,6 +196,15 @@ Choose which kinds to handle (Drivers, Firmware, Vendor software, Docks, and BIO
 
 PatchVice has to be installed on the PCs, for example with the MSI as a Win32 app. Run both scripts as the system account, with the 64-bit PowerShell.
 
+**Other update tools.** The card **Other update tools** on the same tab has a ready pair of Intune remediation scripts. **Save these two scripts to a folder...** writes them:
+
+| Script | For |
+|---|---|
+| `Detect-PatchViceOtherUpdateTools.ps1` | Intune detection. Reports the tools that also update drivers or BIOS, and exits 1 when it finds one. Changes nothing |
+| `Remediate-PatchViceOtherUpdateTools.ps1` | Intune remediation. Disables the update tasks of the tools you switch on at the top of the script. As delivered it changes nothing |
+
+The pair does not follow the choices of kinds and severity, and PatchVice does not have to be installed. The switches and the limits are in [Scripts for other update tools](SMART-UPDATES.md#scripts-for-other-update-tools).
+
 ### Smart updates rollout
 
 The tab **Smart updates rollout** saves the scripts, ring `.reg` files, ADMX and ConfigMgr MOF, see [Roll out with Intune](SMART-UPDATES.md#roll-out-with-intune).
@@ -214,6 +229,20 @@ Smart updates let PatchVice keep this PC current by itself, without a restart ev
 - **On this PC, without a policy.** Start PatchVice as administrator, open **Smart updates** and press **Turn on**. PatchVice makes its scheduled tasks and keeps your settings in `HKLM\SOFTWARE\PatchVice\SmartSettings`. **Run now** starts a run at once.
 - **By policy.** Import `PatchVice.admx` and set **Turn on Smart updates** in PatchVice > Smart updates. The page then shows the values read only. A policy always wins over the local settings.
 - **With the MSI.** `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn` makes the tasks. `PatchVice.exe /register` does the same.
+
+### Settings set by a policy
+
+When a policy sets the values, the page is read only. The bar at the top names the settings that are set ("Set by policy: ...") and says where the policies are: `HKLM\SOFTWARE\Policies\PatchVice\Smart`, set by Group Policy or Intune. A value that is set only for the user is shown with its `HKCU` path. If you expect no policy, look there for values that were left behind. **Copy the policy values** copies the names and values for a ticket. Addresses are copied without what follows the question mark.
+
+![Smart updates set by a policy: the bar names the settings and where the policies are](images/patchvice-smart-policy.png)
+
+### What waits and why
+
+Each row says what its date is: "next window Wed 30 Dec 17:00" for an update that waits for the restart window, "waits until Fri 25 Dec" for the ring wait, and "tries again Thu 24 Dec" after a failed install. The line under the name also says when the update was released ("Released 2 Dec.").
+
+### PatchVice on this PC
+
+This card shows the versions of the installed PatchVice, the agent and the tray notifier. In the first two minutes after PatchVice Service, the PC or your session starts, a tray notifier that is not seen yet says **Starting**. For ten minutes after an update, a part that still runs the earlier version says **Updating**. Neither needs anything from you.
 
 ### Rings
 
@@ -303,6 +332,8 @@ Other reasons for no restart: Smart updates are in **Report only** (the status s
 | Lenovo Commercial Vantage | Turn off automatic updates in its policy (`HKLM\SOFTWARE\Policies\Lenovo\Commercial Vantage`) or its settings |
 | Lenovo System Update | Remove its scheduled task, or uninstall it |
 | Lenovo Thin Installer | Remove the scheduled task that runs ThinInstaller |
+
+For many PCs, **Packages > Remediation scripts** has a [script pair](SMART-UPDATES.md#scripts-for-other-update-tools) that reports these tools and can disable their update tasks.
 
 The finding goes away at the next run. Policy `WarnUpdateSourceConflicts` = 0 turns the check off (only 0 does).
 
