@@ -243,6 +243,13 @@ namespace PatchVice
             // 1.5 (A): the approval list of the policy ApprovalFeed.
             d.ApprovalFeed = delegate { return ApprovalFeedClient.ForThisPc(log).Read(Policy.ApprovalFeed, Policy.ApprovalFeedMaxAgeDays); };
             FleetHoldStatus.History = delegate { return Wiring.NewHistory().Read(1000); };
+            // 1.5 (B1): the fleet report: kept on the PC and sent to the place of the policy StatusDrop.
+            d.StatusDrop = delegate (FleetReport report)
+            {
+                SmartPaths.Ensure();
+                StatusDropWriter.ForThisPc(log).Run(report);
+            };
+            d.RecentHistory = delegate { return Wiring.NewHistory().Read(1000); };
             d.Log = log;
             return d;
         }
