@@ -95,6 +95,10 @@ Then the user has the **15 minute countdown**, with Restart now, Postpone 1 hour
 
 With the policy `RequireApproval` = 1, an update installs on the rings in `ApprovalRings` (`Early,Broad` by default) only after it was approved in the list that `ApprovalFeed` names. Pilot is not gated unless you list it. Holds win, and an approval never makes anything install that would not install without approve first. If the list cannot be read, the last copy is used for `ApprovalFeedMaxAgeDays` (14); after that nothing that needs approval installs. Any `RequireApproval` value other than `0`, `false`, `no` or `off` means required, and an age outside 1 to 365 days is read as the nearest limit. An update that Smart updates never installs anyway (a kind left out, BIOS off, optional) keeps its own reason and asks for no approval. Manual installs are not gated. Report only shows what would wait. See [Approve first](CENTRAL.md#approve-first).
 
+## While Windows is being set up (1.6.2)
+
+Smart updates install nothing and restart nothing during the first setup of Windows, the Enrollment Status Page (device and account phase) and a Configuration Manager task sequence, and for 10 minutes after it. See [The MSI during Autopilot](GUIDE.md#the-msi-during-autopilot).
+
 ## Pause all updates (1.6)
 
 An administrator can pause all rings or some from the Central page or with `/central /pause`. The pause is a field of the hold list, so it reaches only PCs with the policy `HoldFeed` and PatchVice 1.6 or later. It can have a reason and an end.

@@ -110,6 +110,8 @@ namespace PatchVice
             d.Version = cli.Version;
             d.DefaultTimeoutMinutes = Policy.ProvisionTimeoutMinutes;
             d.DefaultMaxSizeMb = Policy.ProvisionMaxItemMb;
+            d.NetworkUp = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable;
+            d.Sleep = System.Threading.Thread.Sleep;
             d.Installer = delegate { return new InstallerProvisionInstaller(cli.Installer()); };
             d.BiosEnforce = delegate (DeviceInfo device, Action<string> line)
             {

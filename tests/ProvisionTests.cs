@@ -49,6 +49,7 @@ namespace PatchVice.Tests
             public Dictionary<string, InstallResult> Results = new Dictionary<string, InstallResult>();
             public Dictionary<string, string> Messages = new Dictionary<string, string>();
             public List<string> Installed = new List<string>();
+            public HashSet<string> NeverRan = new HashSet<string>();
             public InstallOptions Last;
 
             public InstallOutcome InstallOne(UpdateFinding f, InstallOptions o)
@@ -60,6 +61,7 @@ namespace PatchVice.Tests
                 oc.Finding = f;
                 InstallResult r;
                 oc.Result = Results.TryGetValue(f.Update.Id, out r) ? r : InstallResult.Success;
+                oc.InstallerRan = !NeverRan.Contains(f.Update.Id);
                 string m;
                 oc.Message = Messages.TryGetValue(f.Update.Id, out m) ? m : "ok";
                 return oc;
@@ -109,6 +111,8 @@ namespace PatchVice.Tests
                 d.Ts = Ts;
                 d.Cli = Cli;
                 d.Installer = delegate { return Inst; };
+                d.NetworkUp = NetworkUp;
+                d.Sleep = Sleep;
                 d.Say = delegate (string s) { Out.Add(s); };
                 d.Version = "9.9.9";
                 List<string> a = new List<string>();
@@ -117,9 +121,63 @@ namespace PatchVice.Tests
                 return ProvisionRun.Run(a.ToArray(), d);
             }
 
+            public Func<bool> NetworkUp;
+            public Action<int> Sleep;
+
             public string Result { get { return Sys.Record == null ? null : (string)Sys.Record["Result"]; } }
             public string AllOut() { return string.Join("\n", Out.ToArray()); }
             public void Dispose() { TestKit.Delete(Sys.Pd); }
+        }
+
+        // ---------- 1.6.2: the Enrollment Status Page ----------
+
+        // A BIOS that was never flashed must not stop the setup of the PC; one whose installer failed does.
+        public static void TestFlashThatNeverRanDoesNotFailTheSetup()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Add("B1", UpdateKind.Bios, 10);
+                r.Inst.Results["B1"] = InstallResult.Failed;
+                r.Inst.Messages["B1"] = "Download failed: timed out";
+                r.Inst.NeverRan.Add("B1");
+                T.Equal(0, r.Run(), "BIOS that could not be downloaded: exit 0");
+                T.Equal("Partial", r.Result, "BIOS that could not be downloaded: partial");
+                T.Check(r.AllOut().Contains("Nothing was flashed"), "the log says that nothing was flashed");
+            }
+            using (Rig r = new Rig())
+            {
+                r.Add("F1", UpdateKind.Firmware, 10);
+                r.Inst.Results["F1"] = InstallResult.HashMismatch;
+                r.Inst.NeverRan.Add("F1");
+                T.Equal(0, r.Run(), "firmware file that does not match: not run, exit 0");
+            }
+        }
+
+        public static void TestNetworkDriversComeLateAndTheNetworkIsWaitedFor()
+        {
+            using (Rig r = new Rig())
+            {
+                r.Add("B1", UpdateKind.Bios, 10);
+                r.Add("W1", UpdateKind.Driver, 10).Update.Title = "Intel Wi-Fi driver";
+                r.Add("A1", UpdateKind.Driver, 10).Update.Title = "Audio driver";
+                r.Add("T1", UpdateKind.Driver, 10).Update.Title = "Bluetooth driver";
+                int looks = 0, slept = 0;
+                r.NetworkUp = delegate { looks++; return looks >= 3; };
+                r.Sleep = delegate (int ms) { slept += ms; };
+                r.Run();
+                string order = string.Join(",", r.Inst.Installed.ToArray());
+                T.Check(order == "A1,T1,W1,B1" || order == "T1,A1,W1,B1", "the network driver comes after the other drivers and before the BIOS: " + order);
+                T.Check(looks == 3 && slept == 15000, "waits until the network is back, once: " + looks + " looks");
+            }
+            // What needs the network driver still comes after it.
+            List<UpdateFinding> l = new List<UpdateFinding>();
+            FakeFetcher ff = new FakeFetcher();
+            UpdateFinding w = TestKit.Update(ff, "W1", UpdateKind.Driver, "w"), n = TestKit.Update(ff, "N1", UpdateKind.Driver, "n");
+            w.Update.Title = "Wireless LAN driver";
+            n.Update.Title = "Management driver";
+            n.Update.Requires = new List<string>(new string[] { "W1" });
+            l.Add(w); l.Add(n);
+            T.Check(ProvisionRules.NetworkLate(l)[0] == w, "an update that needs the network driver keeps its place after it");
         }
 
         // ---------- command line ----------

@@ -212,6 +212,8 @@ namespace PatchVice
         // 1.5 (B2): true when the daily run is needed although Smart updates are off, to fetch the central settings that can
         // turn them on. Null: never.
         public Func<bool> AgentWanted;
+        // 1.6.2: why the agent waits because Windows is being set up, or null. Null function: not looked at.
+        public Func<string> WindowsSetup;
         public Func<bool> TrayWanted;
         // LockTray: the watchdog brings back a tray that the user ended only when it is on. Null: always (as 1.3.0).
         public Func<bool> TrayLocked;
@@ -238,6 +240,9 @@ namespace PatchVice
         readonly ManualResetEvent stop = new ManualResetEvent(false);
         Thread thread;
         int traysStarted;
+        // 1.6.2: the last answer about Windows setup, asked at most every 30 seconds, and the last time it held the agent.
+        string setupWhy;
+        DateTime? setupAsked, setupHeld;
 
         public SvcWorker(SvcWorkerDeps deps)
         {
@@ -329,6 +334,30 @@ namespace PatchVice
             d.Log("PatchVice Service stopped.");
         }
 
+        // 1.6.2: true while Windows is being set up, and for a while after it (WindowsSetup.SettleMinutes).
+        bool WaitsForSetup(DateTime now)
+        {
+            if (d.WindowsSetup == null) return false;
+            if (!setupAsked.HasValue || now < setupAsked.Value || now >= setupAsked.Value.AddSeconds(30))
+            {
+                setupAsked = now;
+                try { setupWhy = d.WindowsSetup(); }
+                catch (Exception) { setupWhy = null; }
+            }
+            if (setupWhy != null)
+            {
+                if (!setupHeld.HasValue) d.Log("Smart updates wait: " + setupWhy + ".");
+                setupHeld = now;
+                return true;
+            }
+            if (!setupHeld.HasValue) return false;
+            // A clock that was set back must not make the wait longer.
+            if (now >= setupHeld.Value && now < setupHeld.Value.AddMinutes(WindowsSetup.SettleMinutes)) return true;
+            setupHeld = null;
+            d.Log("Windows is set up. Smart updates start.");
+            return false;
+        }
+
         // One pass: the tray, then the schedule. Public for tests.
         public void Step()
         {
@@ -339,6 +368,8 @@ namespace PatchVice
             // 1.5 (C): an administrator asked from another PC.
             // 1.5 review: one answer for both uses, and a PC that waits for its central settings can be asked to check too.
             bool wanted = Enabled() || AgentWanted();
+            // 1.6.2: what is due, also a "Check now", stays due until Windows is set up.
+            if (wanted && !running && WaitsForSetup(now)) return;
             if (d.RunNow != null && d.RunNow.Check(now, wanted, running, d.Log)) lock (gate) SvcSchedule.AskRunNow(state);
             SvcTrigger t;
             lock (gate) t = SvcSchedule.Due(state, now, wanted, running); // 1.5 (B2)

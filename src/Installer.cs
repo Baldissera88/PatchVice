@@ -475,6 +475,7 @@ namespace PatchVice
                     pr = watch.Around(label, delegate { return Execute(r, cmd, shown, dir, timeoutMs, CancellationToken.None); });
                 }
                 else pr = Execute(r, cmd, shown, dir, timeoutMs, CancellationToken.None);
+                oc.InstallerRan = pr.Started; // 1.6.2
                 if (pr.Cancelled) throw new OperationCanceledException();
                 if (!pr.Started) return Finish(r, f, oc, InstallResult.Failed, 0, "The installer could not start: " + pr.Error, true);
                 if (pr.TimedOut) return Finish(r, f, oc, InstallResult.Failed, 0, "The installer took longer than " + (timeoutMs / 60000) + " minutes and was stopped.", true);

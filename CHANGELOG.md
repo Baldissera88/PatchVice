@@ -6,7 +6,8 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.6.1** (latest) | The tray icon tells about a pause, the next window and what Report only found | |
+| **1.6.2** (latest) | Smart updates wait while Windows is being set up (Autopilot, Enrollment Status Page, task sequence), and `/provision` is gentler on the network and on the setup | |
+| 1.6.1 | The tray icon tells about a pause, the next window and what Report only found | |
 | 1.6.0 | Pause all updates from the **Central** page, a **Rollout** view of how each update goes out, a report for a customer, alerts to Teams or e-mail, and a guide that sets up the central store. No new policy | |
 | 1.5.1 | Clearer pages: why an update cannot be ticked, which settings a policy sets, what each date in **What waits and why** means, **Starting** and **Updating** instead of a warning, how long an update of PatchVice took, and two Intune scripts for other update tools | |
 | 1.5.0 | A central store (file share or Azure storage) with roles that the store enforces, a Central page, approve first, central settings, a status report from every PC, Remote PC with Check now, ring settings as Intune policy, and 11 new policies | |
@@ -33,6 +34,27 @@ All versions of PatchVice, newest first.
 | 1.0.0 | First release. BIOS, driver, firmware, dock and vendor software updates for Dell, HP and Lenovo from the vendors' own catalogs, with verified downloads and a safe BIOS install. For administrators: a fleet view of BIOS versions, driver approvals for Windows Update for Business, a BIOS app for Intune, driver packs for Configuration Manager and remediation scripts | |
 
 ![PatchVice 1.1.0: Smart updates, with what waits and why, the restart window and the health check](docs/images/patchvice-smart.png)
+
+## PatchVice 1.6.2
+
+25 December 2026.
+
+| | |
+|---|---|
+| Product code | `{67CC43C7-E7CE-49C4-A87A-F4EA29539DD8}` |
+| Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.6.2.zip`, `SHA256SUMS.txt` |
+
+No policy changed: the templates of 1.5.0 and later still fit. This version has not yet been run through a real Autopilot setup: see part 15 of [docs/TESTING.md](docs/TESTING.md).
+
+### Fixed
+
+- **Smart updates during Windows setup.** With the MSI and a policy **On** on a new PC, the agent could install updates next to the apps of the Enrollment Status Page, and restart the PC in the middle of the setup. It now waits until the first setup of Windows, both phases of the page, and a Configuration Manager task sequence are done, and 10 minutes more. An old "not done" in the registry holds it for 8 hours at most.
+- **A BIOS or firmware update that never ran stopped the setup.** `/provision` ended with exit code 1 when a download failed or a file did not match, and the Enrollment Status Page could stop. Such an update is now skipped, and Smart updates try it later. An installer that ran and failed still gives 1.
+
+### Changed
+
+- **Network drivers in `/provision`** come after the other drivers and docks, and PatchVice waits up to 3 minutes for the network to come back before it goes on.
 
 ## PatchVice 1.6.1
 
@@ -694,13 +716,14 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 
 | Package | How to install |
 |---|---|
-| PatchVice.msi | Run the 1.6.1 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
+| PatchVice.msi | Run the 1.6.2 MSI. It installs per machine and needs no restart. Later versions upgrade it in place |
 | PatchVice.exe (portable) | Copy PatchVice.exe to a folder and run it. Installing updates needs administrator rights |
 
 | MSI setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {EB9D132E-67E9-411F-88EB-2A080D175EAC} /qn` |
+| Uninstall command | `msiexec /x {67CC43C7-E7CE-49C4-A87A-F4EA29539DD8} /qn` |
+| Product code (1.6.2) | `{67CC43C7-E7CE-49C4-A87A-F4EA29539DD8}` |
 | Product code (1.6.1) | `{EB9D132E-67E9-411F-88EB-2A080D175EAC}` |
 | Product code (1.6.0) | `{FCC342AF-C9B4-47C1-8969-B4FA37B27381}` |
 | Product code (1.5.1) | `{4309C6FD-8000-435C-B73D-C502B1807BEE}` |
@@ -728,4 +751,4 @@ PatchVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs 
 | Product code (1.0.0) | `{5AAC21CF-1753-42AD-8C70-A3ADFF6D1830}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 
-In Intune or Configuration Manager, add 1.6.1 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.
+In Intune or Configuration Manager, add 1.6.2 as a new app that detects the product code. Later versions have a new product code: add them as a new app that supersedes the earlier one.

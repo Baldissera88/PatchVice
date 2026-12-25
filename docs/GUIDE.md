@@ -421,8 +421,9 @@ PatchVice.exe /provision [/kind bios,driver,firmware,dock,software] [/nobios] [/
 ```
 
 - The kinds are BIOS, driver, firmware and dock; software only when `/kind` names it. A BIOS or firmware update waits for a restart that is already pending (unless the PC started less than 10 minutes ago), and one that cannot run for lack of power is skipped, not failed. A package that restarts the PC itself is skipped and left to Smart updates.
+- Network drivers come after the other drivers and docks, and before firmware and BIOS. PatchVice then waits up to 3 minutes for the network to come back.
 - The time budget (30 minutes, `ProvisionTimeoutMinutes`) and the size of one item (1024 MB, `ProvisionMaxItemMB`) can be changed on the command line or by policy. When the time is used, the rest is skipped.
-- Exit codes: `0` done or partly done, or an unsupported make (a log line, so the setup does not fail); `3010` a restart is needed; `1` a BIOS or firmware update failed, or no administrator rights; `4` Windows PE.
+- Exit codes: `0` done or partly done, or an unsupported make (a log line, so the setup does not fail); `3010` a restart is needed; `1` the installer of a BIOS or firmware update ran and failed, or no administrator rights (one that never ran, for example because the download failed, is skipped and does not stop the setup); `4` Windows PE.
 - The result is in `HKLM\SOFTWARE\PatchVice\Provision` (`Result`, `Installed`, `Failed`, `Skipped`, `Duration`, `Context`), and the log (CMTrace) is `PatchVice-Provision.log` in `%ProgramData%\Microsoft\IntuneManagementExtension\Logs`, else in `%ProgramData%\PatchVice\Logs`. Open it in LogVice. When `BiosSettingsEnforce` is 1, the BIOS settings are written before the restart is asked for.
 
 ### Autopilot: a blocking app in the Enrollment Status Page
@@ -432,6 +433,18 @@ PatchVice.exe /provision [/kind bios,driver,firmware,dock,software] [/nobios] [/
 3. In the Intune admin center, Devices, Enrollment, Windows enrollment, open the Enrollment Status Page profile. Turn on **Show app and profile configuration progress** and under **Block device use until these required apps are installed** choose **Selected** and the app.
 4. Set **Show an error when installation takes longer than the specified number of minutes** higher than the run time of the app (60 by default; the app takes the time budget plus downloads, 30 minutes by default).
 5. The restart (3010) is done at the end of the device phase. Try a BIOS update with a pilot group first.
+
+### The MSI during Autopilot
+
+You can install `PatchVice.msi` during the Enrollment Status Page too, and assign the Smart updates policy at the same time. Smart updates wait until Windows is set up, and 10 minutes more. Until then the agent installs nothing and does not restart the PC, and **Check now** waits as well. This covers:
+
+- the first setup of Windows (OOBE), also on a PC that lies in stock after pre-provisioning
+- the device phase and the account phase of the Enrollment Status Page
+- a Configuration Manager task sequence
+
+Windows can keep "not done" in the registry after a page that failed or timed out. Such a trace holds Smart updates for 8 hours at most. `Service.log` says why they wait and when they start.
+
+So use both: the provisioning app for the updates before the user gets the PC, and the MSI for everything after.
 
 ### Configuration Manager task sequence
 

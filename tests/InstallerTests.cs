@@ -265,6 +265,7 @@ namespace PatchVice.Tests
                 T.Equal(InstallResult.Failed, o[0].Result, "failed");
                 T.Check(o[0].Message.Contains("BitLocker"), "message names BitLocker");
                 T.Equal(1, r.Runner.Calls.Count, "BIOS not started");
+                T.Check(!o[0].InstallerRan, "and the outcome says so"); // 1.6.2
             }
             using (Rig r = new Rig())
             {
@@ -463,6 +464,7 @@ namespace PatchVice.Tests
                 T.Equal(InstallResult.Success, o[0].Result, "ok");
                 T.Equal(InstallResult.SuccessReboot, o[1].Result, "reboot");
                 T.Equal(InstallResult.NotApplicable, o[2].Result, "not applicable");
+                T.Check(o[0].InstallerRan && o[3].InstallerRan, "the installer ran, also when it failed"); // 1.6.2
                 T.Equal(InstallResult.Failed, o[3].Result, "failed");
                 T.Equal(1, o[3].ExitCode, "exit code kept");
                 T.Check(o[0].Success && o[1].Success && o[1].RebootNeeded && o[2].Success && !o[3].Success, "flags");
@@ -516,6 +518,7 @@ namespace PatchVice.Tests
                 r.Fetcher.Files[d.Update.DownloadUrl] = Encoding.UTF8.GetBytes("swapped");
                 List<InstallOutcome> o = r.Run(d);
                 T.Equal(InstallResult.HashMismatch, o[0].Result, "mismatch");
+                T.Check(!o[0].InstallerRan, "a file that does not match never ran"); // 1.6.2
                 T.Equal(0, r.Runner.Calls.Count, "never run");
                 T.Equal("HashMismatch", r.History.Read(1)[0].Result, "in history");
             }

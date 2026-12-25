@@ -54,6 +54,8 @@ namespace PatchVice
 
     public sealed class SmartAgentDeps
     {
+        // 1.6.2: why the run waits because Windows is being set up (WindowsSetup.ReasonHere), or null. Null function: not looked at.
+        public Func<string> WindowsSetup;
         public Func<SmartSettings> Settings;
         public ISmartStore Store;
         public ISmartPlanner Planner;
@@ -135,6 +137,15 @@ namespace PatchVice
         // One run of Smart updates. Returns 0, 3010 (a restart is pending) or 2 (the scan failed or the run broke).
         public static int RunCycle(SmartAgentDeps d)
         {
+            // 1.6.2: before anything else, so not even the feeds are read next to the Enrollment Status Page.
+            string setup = null;
+            try { if (d.WindowsSetup != null) setup = d.WindowsSetup(); }
+            catch (Exception) { }
+            if (setup != null)
+            {
+                Log(d, "Smart updates wait: " + setup + ". Nothing is installed and the PC is not restarted.");
+                return ExitOk;
+            }
             if (!d.Lock.TryEnter())
             {
                 Log(d, "Another Smart updates run is going on this PC. Nothing to do.");

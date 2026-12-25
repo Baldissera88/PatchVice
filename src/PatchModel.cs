@@ -257,6 +257,8 @@ namespace PatchVice
         public int ExitCode;
         public string Message;
         public string LogFile;
+        // 1.6.2: the installer of the vendor was started. False: the update failed before it (download, check, unpack), so nothing changed.
+        public bool InstallerRan;
         public DateTime Started, Ended;
     }
 

@@ -128,7 +128,45 @@ namespace PatchVice
             List<UpdateFinding> result = new List<UpdateFinding>();
             foreach (UpdateFinding f in ordered) if (f.Update.Kind != UpdateKind.Bios) result.Add(f);
             foreach (UpdateFinding f in ordered) if (f.Update.Kind == UpdateKind.Bios) result.Add(f);
-            return result;
+            return NetworkLate(result);
+        }
+
+        static readonly string[] NetworkWords = { "wi-fi", "wifi", "wireless", "wlan", "ethernet", "lan", "network", "wwan" };
+
+        // 1.6.2: a driver that drops the connection for a moment while it installs. Bluetooth is not one.
+        public static bool IsNetworkDriver(UpdateFinding f)
+        {
+            if (f == null || f.Update == null || f.Update.Kind != UpdateKind.Driver) return false;
+            if (f.MatchedDriver != null && !string.IsNullOrEmpty(f.MatchedDriver.DeviceClass))
+                return string.Equals(f.MatchedDriver.DeviceClass.Trim(), "net", StringComparison.OrdinalIgnoreCase);
+            foreach (string w in NetworkWords) if (SmartDisruptive.ContainsWord(f.Update.Title, w)) return true;
+            return false;
+        }
+
+        // 1.6.2: the network drivers after the other drivers and docks, so those are downloaded before the connection drops. Firmware and
+        // BIOS stay last. When an update needs another one, and this would turn the two around, the order stays as it was.
+        public static List<UpdateFinding> NetworkLate(List<UpdateFinding> l)
+        {
+            List<UpdateFinding> r = new List<UpdateFinding>();
+            foreach (UpdateFinding f in l) if (!IsFlash(f.Update.Kind) && !IsNetworkDriver(f)) r.Add(f);
+            foreach (UpdateFinding f in l) if (IsNetworkDriver(f)) r.Add(f);
+            foreach (UpdateFinding f in l) if (IsFlash(f.Update.Kind)) r.Add(f);
+            for (int i = 0; i < r.Count; i++)
+            {
+                if (r[i].Update.Requires == null) continue;
+                foreach (string id in r[i].Update.Requires)
+                {
+                    int now = IndexOf(r, id), was = IndexOf(l, id);
+                    if (now > i && was >= 0 && was < l.IndexOf(r[i])) return l;
+                }
+            }
+            return r;
+        }
+
+        static int IndexOf(List<UpdateFinding> l, string id)
+        {
+            for (int i = 0; i < l.Count; i++) if (string.Equals(l[i].Update.Id, id, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
         }
 
         public static bool OverSizeCap(CatalogUpdate u, long maxMb)

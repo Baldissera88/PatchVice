@@ -171,6 +171,7 @@ namespace PatchVice
         public static SmartAgentDeps Deps(Action<string> log)
         {
             SmartAgentDeps d = new SmartAgentDeps();
+            d.WindowsSetup = PatchVice.WindowsSetup.ReasonHere; // 1.6.2
             // 1.5 (B2): the central settings are fetched here, once per run; everyone else reads the copy this leaves.
             CentralSettingsResult central = null;
             d.Settings = delegate

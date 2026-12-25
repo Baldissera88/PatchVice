@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.6.1" src="https://img.shields.io/badge/version-1.6.1-005fb8">
+  <img alt="Version 1.6.2" src="https://img.shields.io/badge/version-1.6.2-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.5 or later, included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.5%2B%20(in%20Windows)-512bd4">
@@ -75,7 +75,7 @@ See [docs/SMART-UPDATES.md](docs/SMART-UPDATES.md) for the rules and the rollout
 - **Security advisories (1.3).** Updates show the CVEs and advisories their notes mention, and for Intel drivers the Intel advisory the new version fixes, with the score and a mark when CISA lists it as known exploited. With a policy, a serious fix skips the ring wait.
 - **BIOS settings (1.3).** Secure Boot, virtualization, USB and network boot, Wake on LAN and more, against the values of your policy. A setting that differs is written after a confirmation, or right before a restart PatchVice makes anyway. The TPM, the BIOS password and the boot order are never changed.
 - **Driver rollback (1.3).** PatchVice notes and copies the driver it replaces. **Roll back** on the History page, or `/rollback`, puts it back on that one device, and the AutoRollback policy does it after a failed health check.
-- **Provisioning mode (1.3).** `PatchVice.exe /provision` brings BIOS, firmware and drivers current during Autopilot or a task sequence, with no questions and no restart of its own.
+- **Provisioning mode (1.3).** `PatchVice.exe /provision` brings BIOS, firmware and drivers current during Autopilot or a task sequence, with no questions and no restart of its own. Smart updates themselves wait until Windows is set up (1.6.2).
 - **PatchVice Service (1.3).** Runs Smart updates and keeps the tray icon on, see [Service and tray](#service-and-tray).
 - **Secure Boot certificates (1.4).** Shows whether the 2023 certificates are in place, and what to do when a BIOS is needed first. Optionally Smart updates start the Windows update of them right before a restart they make anyway.
 - **Compare and switch (1.4).** Shows what Dell Command Update, HP Image Assistant or Lenovo Thin Installer would install next to PatchVice's list, with the reason for each difference, and a CSV and HTML report for a customer. **Switch to PatchVice** suggests matching Smart updates settings and turns off only the update tasks of the vendor tools, with Undo.
@@ -273,8 +273,8 @@ The MSI installs per machine into `%ProgramFiles%\PatchVice`, adds a Start menu 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i PatchVice.msi /qn` |
-| Uninstall command | `msiexec /x {EB9D132E-67E9-411F-88EB-2A080D175EAC} /qn` |
-| Detection | MSI product code `{EB9D132E-67E9-411F-88EB-2A080D175EAC}` (version 1.6.1) |
+| Uninstall command | `msiexec /x {67CC43C7-E7CE-49C4-A87A-F4EA29539DD8} /qn` |
+| Detection | MSI product code `{67CC43C7-E7CE-49C4-A87A-F4EA29539DD8}` (version 1.6.2) |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (the same for every version) |
 | Install context | System |
 | Smart updates tasks (optional) | add `SMARTUPDATES=1` to the install command: `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn`. An upgrade keeps the tasks and an uninstall removes them |

@@ -38,6 +38,9 @@ namespace PatchVice
         // 1.3: right before the restart that the caller makes (exit code 3010): writes BIOS settings when the policy BiosSettingsEnforce
         // is 1. Returns the outcome text or null. Null: not used. A failure is logged and never changes the exit code.
         public Func<DeviceInfo, Action<string>, string> BiosEnforce;
+        // 1.6.2: whether the PC has a network, and the pause between two looks. Null: the wait after a network driver is left out.
+        public Func<bool> NetworkUp;
+        public Action<int> Sleep;
         public Action<string> Say;
         public string Version;
         public int DefaultTimeoutMinutes = Policy.ProvisionTimeoutDefault;
@@ -204,6 +207,7 @@ namespace PatchVice
                     oc = new InstallOutcome();
                     oc.Finding = f;
                     oc.Result = InstallResult.Failed;
+                    oc.InstallerRan = true; // not known, so the careful answer
                     oc.Message = ex.Message;
                 }
                 if (oc == null) { skipped++; continue; }
@@ -213,6 +217,14 @@ namespace PatchVice
                     {
                         log.Warn(what + ": " + oc.Message + " Not installed now; Smart updates try again later.");
                         skipped++; skippedByRun = true;
+                        continue;
+                    }
+                    // 1.6.2: nothing was flashed (a download that failed, a file that did not match): no reason to stop the setup of the PC.
+                    if (ProvisionRules.IsFlash(u.Kind) && !oc.InstallerRan)
+                    {
+                        log.Warn(what + ": " + oc.Message + " Nothing was flashed. Smart updates try again later.");
+                        skipped++; skippedByRun = true;
+                        failedIds.Add(u.Id ?? "");
                         continue;
                     }
                     failed++;
@@ -233,6 +245,7 @@ namespace PatchVice
                     skipped++;
                     log.Info(what + ": " + oc.Result + ". " + oc.Message);
                 }
+                if (oc.InstallerRan && ProvisionRules.IsNetworkDriver(f)) WaitForNetwork(d, log); // 1.6.2
             }
 
             rec.Installed = installed;
@@ -250,6 +263,25 @@ namespace PatchVice
                 catch (Exception ex) { log.Warn("BIOS settings could not be written before the restart: " + ex.Message); }
             }
             return Finish(d, ctx, log, rec, start, result, null, restart);
+        }
+
+        // 1.6.2: a network driver drops the connection. The next download, and the setup of Windows itself, need it back.
+        public const int NetworkWaitSeconds = 180;
+
+        static void WaitForNetwork(ProvisionDeps d, ProvisionLog log)
+        {
+            if (d.NetworkUp == null || d.Sleep == null) return;
+            for (int waited = 5; waited <= NetworkWaitSeconds; waited += 5)
+            {
+                d.Sleep(5000);
+                bool up = false;
+                try { up = d.NetworkUp(); }
+                catch (Exception) { }
+                if (!up) continue;
+                log.Info("The network is there after the network driver (" + waited + " s).");
+                return;
+            }
+            log.Warn("The network did not come back within " + NetworkWaitSeconds + " seconds after the network driver.");
         }
 
         // Writes the result, sets the task sequence variable, copies the log and returns the exit code.

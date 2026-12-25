@@ -277,6 +277,14 @@ Not yet checked: everything in part 12, and the points below. Use lab PCs, a tes
 - [ ] The guide: from no store to the first report, in Azure and on a share. Close it halfway and open it again.
 - [ ] A PC with PatchVice 1.5 beside PCs with 1.6: its report is read, and the pause says it does not know it.
 
+### 15. PatchVice 1.6.2 during Windows setup
+
+- [ ] Autopilot with the MSI and a Smart updates policy **On**, both assigned to the device: nothing installs and nothing restarts during the device phase and the account phase. `Service.log` says "Smart updates wait" once, and "Windows is set up. Smart updates start." about 10 minutes after the desktop.
+- [ ] The same with pre-provisioning: seal the PC, start it a day later, and look at the log again.
+- [ ] The same with a task sequence that installs the MSI.
+- [ ] The provisioning app as a blocking app: it runs in the device phase, a Wi-Fi or LAN driver comes after the other drivers, and the page goes on after it.
+- [ ] A PC that has been in use for long: Smart updates run as before, and `HKLM\SOFTWARE\PatchVice` has no `WindowsSetupSince`.
+
 ### Reporting what you find
 
 Open an issue on GitHub, or use **Settings > Privacy > Report a problem** in PatchVice. Add the make, the model and system id, the BIOS version, the Windows build and the log of the install, without names you do not want to share.
