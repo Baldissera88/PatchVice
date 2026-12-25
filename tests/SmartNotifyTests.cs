@@ -366,9 +366,51 @@ namespace PatchVice.Tests
             T.Check(SmartNotifyText.TrayLine(s, Now).StartsWith("Restart needed before"), "tray: restart needed");
             s.Notice = NoticeLevel.None;
             s.Waiting = 2;
-            T.Equal("Smart updates are on. 2 updates wait.", SmartNotifyText.TrayLine(s, Now), "tray: waiting");
+            T.Equal("2 updates wait.", SmartNotifyText.TrayLine(s, Now), "tray: waiting, no window known");
             s.Enabled = false;
             T.Equal("Smart updates are off", SmartNotifyText.TrayLine(s, Now), "tray: off");
+        }
+
+        // 1.6.1: the pause, the next window and what Report only found.
+        public static void TestTrayLineSaysPauseWindowAndFindings()
+        {
+            SmartStatus s = Status(NoticeLevel.None);
+            s.LastError = null;
+            s.RestartDeadline = null;
+            s.Waiting = 1;
+            s.NextWindowStart = Now.Date.AddDays(1).AddHours(17);
+            T.Equal("1 update waits, next window tomorrow 17:00", SmartNotifyText.TrayLine(s, Now), "tray: next window");
+            s.NextWindowStart = Now.AddHours(-1);
+            T.Equal("1 update waits.", SmartNotifyText.TrayLine(s, Now), "tray: a window that has opened is not next");
+
+            s.Mode = SmartMode.ReportOnly;
+            s.Waiting = 0; s.Held = 1;
+            s.Items.Clear();
+            PlannedUpdate p = new PlannedUpdate();
+            p.Action = SmartAction.InstallNow;
+            s.Items.Add(p);
+            T.Equal("Report only. 2 updates found.", SmartNotifyText.TrayLine(s, Now), "tray: Report only counts held ones and those On would install");
+            s.Held = 0; s.Items.Clear();
+            s.LastError = "The catalog could not be read.";
+            T.Equal("Report only. The last run had a problem.", SmartNotifyText.TrayLine(s, Now), "tray: a failed check is not 'no updates'");
+            s.Mode = SmartMode.On;
+            T.Equal("Smart updates: the last run had a problem", SmartNotifyText.TrayLine(s, Now), "tray: a failed run is not 'nothing to do'");
+
+            s.LastError = null;
+            s.Waiting = 3;
+            SmartStatusExtra.SetPause(s, true, "Paused by your administrator: a driver breaks docking", null, null);
+            T.Equal("Paused by your administrator", SmartNotifyText.TrayLine(s, Now), "tray: paused");
+            DateTime end = Now.Date.AddDays(3).AddHours(17);
+            SmartStatusExtra.SetPause(s, true, "x", end.ToUniversalTime(), null);
+            string line = SmartNotifyText.TrayLine(s, Now);
+            T.Equal("Paused by your administrator until " + SmartNotifyText.When(end, Now), line, "tray: paused with an end, local time");
+            T.Check(("PatchVice: " + line).Length <= 63, "tray: fits what Windows shows");
+            T.Equal("3 updates wait.", SmartNotifyText.TrayLine(s, end.AddMinutes(1)), "tray: a pause that has ended is not told");
+
+            s = Status(NoticeLevel.None);
+            s.Waiting = 200;
+            s.NextWindowStart = Now.Date.AddDays(12).AddHours(17);
+            T.Check(("PatchVice: " + SmartNotifyText.TrayLine(s, Now)).Length <= 63, "tray: the longest waiting line fits");
         }
 
         // ---------- 1.2: proof that the user was told, postpone, words ----------
@@ -499,7 +541,7 @@ namespace PatchVice.Tests
             T.Check(SmartNoticeRules.Decide(st, false, Now.AddMinutes(59), mem, null, null) == null, "not again within the hour");
             T.Check(SmartNoticeRules.Decide(st, false, Now.AddMinutes(61), mem, null, null) != null, "every hour after the deadline");
             st.Mode = SmartMode.ReportOnly;
-            T.Equal("Smart updates: report only", SmartNotifyText.TrayLine(st, Now), "tray: report only");
+            T.Equal("Report only. No updates found.", SmartNotifyText.TrayLine(st, Now), "tray: report only");
         }
 
         public static void TestChoiceFileCarriesTheNoticeCounts()

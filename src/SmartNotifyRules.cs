@@ -33,17 +33,38 @@ namespace PatchVice
             return n == 1 ? "1 update was installed. No restart needed." : n.ToString(CultureInfo.InvariantCulture) + " updates were installed. No restart needed.";
         }
 
-        // The line in the tray menu.
+        static string Updates(int n)
+        {
+            return n == 1 ? "1 update" : n.ToString(CultureInfo.InvariantCulture) + " updates";
+        }
+
+        // The line in the tray menu, and after "PatchVice: " in the text that shows when the mouse rests on the icon.
+        // Windows shows at most 63 characters there, so a line has at most 52.
         public static string TrayLine(SmartStatus st, DateTime now)
         {
             if (st == null) return "Smart updates: no status yet";
             if (!st.Enabled) return "Smart updates are off";
             if (st.Notice == NoticeLevel.Countdown && st.CountdownEnds.HasValue && st.CountdownEnds.Value > now) return "Restarts at " + Clock(st.CountdownEnds.Value);
-            if (st.Mode == SmartMode.ReportOnly) return "Smart updates: report only";
+            // 1.6.1: a pause that has ended is not told, also when the status is from before its end.
+            DateTime? until = SmartStatusExtra.PauseUntil(st);
+            if (until.HasValue) until = until.Value.ToLocalTime();
+            if (SmartStatusExtra.Paused(st) && !(until.HasValue && until.Value <= now))
+                return "Paused by your administrator" + (until.HasValue ? " until " + When(until.Value, now) : "");
+            if (st.Mode == SmartMode.ReportOnly)
+            {
+                // Waiting does not count what On would install at once, and Held is counted apart.
+                int found = st.Waiting + st.Held;
+                foreach (PlannedUpdate p in st.Items) if (p != null && p.Action == SmartAction.InstallNow) found++;
+                if (found > 0) return "Report only. " + Updates(found) + " found.";
+                return string.IsNullOrEmpty(st.LastError) ? "Report only. No updates found." : "Report only. The last run had a problem.";
+            }
             if (st.Notice == NoticeLevel.DeadlineSoon && st.RestartDeadline.HasValue && st.RestartDeadline.Value <= now) return "Restart overdue";
             if (st.Notice == NoticeLevel.RestartNeeded || st.Notice == NoticeLevel.DeadlineSoon)
                 return st.RestartDeadline.HasValue ? "Restart needed before " + When(st.RestartDeadline.Value, now) : "Restart needed to finish updates";
-            if (st.Waiting > 0) return st.Waiting == 1 ? "Smart updates are on. 1 update waits." : "Smart updates are on. " + st.Waiting.ToString(CultureInfo.InvariantCulture) + " updates wait.";
+            if (st.Waiting > 0)
+                return Updates(st.Waiting) + (st.Waiting == 1 ? " waits" : " wait") +
+                       (st.NextWindowStart.HasValue && st.NextWindowStart.Value > now ? ", next window " + When(st.NextWindowStart.Value, now) : ".");
+            if (!string.IsNullOrEmpty(st.LastError)) return "Smart updates: the last run had a problem";
             return "Smart updates are on. Nothing to do.";
         }
     }

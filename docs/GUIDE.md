@@ -277,7 +277,8 @@ PatchVice restarts the PC for updates at most once in `RestartEveryDays` days. W
 
 ![The notice that asks for a restart](images/patchvice-notice.png)
 
-- A tray icon, and a small card when a restart is needed: **Restart now**, **Restart tonight** (22:00 unless changed) or **Remind me later**. The tray menu has the same choices and works with the keyboard (Windows+B, then the menu key).
+- A tray icon. Rest the mouse on it to see one line: what waits and the next window, a pause with its end, what Report only found, or when the PC must restart. The line is renewed once a minute.
+- A small card when a restart is needed: **Restart now**, **Restart tonight** (22:00 unless changed) or **Remind me later**. The tray menu has the same choices and works with the keyboard (Windows+B, then the menu key).
 - A countdown of 15 minutes with a last **Restart now** when the deadline (48 hours after the install, by default) is near.
 - Nothing appears and nothing installs during a call, a presentation or a full-screen app. A restart never comes in a call or a presentation, unless the deadline passed more than 72 hours ago (`DeadlineGraceHours`).
 - After the deadline the countdown has **Postpone 1 hour**, once for each waiting restart.
