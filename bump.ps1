@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Writes the version to PatchVice.wxs with a new product code (the upgrade code stays the same) and to
-    src/AssemblyInfo.cs, updates the version badge, the uninstall command and the detection product code in README.md,
+    src/AssemblyInfo.cs, updates the version badge in README.md, the uninstall command and the detection product code in docs/DEPLOY.md,
     and in CHANGELOG.md adds an At a glance row, an empty dated section and the product code in the install table.
     It refuses a version that is not higher than the one in PatchVice.wxs.
 
@@ -66,7 +66,7 @@ $date = (Get-Date).ToString('d MMMM yyyy', [System.Globalization.CultureInfo]::I
 $oldEsc = [regex]::Escape($oldGuid)
 $curEsc = [regex]::Escape($current)
 
-if ($PSCmdlet.ShouldProcess('PatchVice.wxs, src/AssemblyInfo.cs, README.md, CHANGELOG.md', "Set version $Version")) {
+if ($PSCmdlet.ShouldProcess('PatchVice.wxs, src/AssemblyInfo.cs, README.md, docs/DEPLOY.md, CHANGELOG.md', "Set version $Version")) {
     Update-TextFile -Path 'PatchVice.wxs' `
         -Pattern '<Product Id="[^"]*"', '^([ \t]*)Version="[^"]*"', 'DefaultVersion="[^"]*"' `
         -Replacement "<Product Id=`"$guid`"", "`${1}Version=`"$Version`"", "DefaultVersion=`"$Version.0`""
@@ -74,8 +74,11 @@ if ($PSCmdlet.ShouldProcess('PatchVice.wxs, src/AssemblyInfo.cs, README.md, CHAN
         -Pattern 'AssemblyVersion\("[^"]*"\)', 'AssemblyFileVersion\("[^"]*"\)', 'AssemblyInformationalVersion\("[^"]*"\)' `
         -Replacement "AssemblyVersion(`"$Version.0`")", "AssemblyFileVersion(`"$Version.0`")", "AssemblyInformationalVersion(`"$Version`")"
     Update-TextFile -Path 'README.md' `
-        -Pattern 'alt="Version [^"]*"', 'badge/version-[0-9.]*-', "msiexec /x \{$oldEsc\} /qn", "MSI product code ``\{$oldEsc\}`` \(version [0-9.]*\)" `
-        -Replacement "alt=`"Version $Version`"", "badge/version-$Version-", "msiexec /x {$guid} /qn", "MSI product code ``{$guid}`` (version $Version)"
+        -Pattern 'alt="Version [^"]*"', 'badge/version-[0-9.]*-' `
+        -Replacement "alt=`"Version $Version`"", "badge/version-$Version-"
+    Update-TextFile -Path 'docs/DEPLOY.md' `
+        -Pattern "msiexec /x \{$oldEsc\} /qn", "MSI product code ``\{$oldEsc\}`` \(version [0-9.]*\)" `
+        -Replacement "msiexec /x {$guid} /qn", "MSI product code ``{$guid}`` (version $Version)"
 
     $newline = "`n"
     if ($changelog.Contains("`r`n")) {
@@ -108,6 +111,6 @@ if ($PSCmdlet.ShouldProcess('PatchVice.wxs, src/AssemblyInfo.cs, README.md, CHAN
     Update-TextFile -Path 'CHANGELOG.md' -Pattern '^## ' -Replacement ($section.Replace('$', '$$') + '## ')
 
     Write-Output "PatchVice $current -> $Version, product code {$guid}"
-    Write-Output 'Changed PatchVice.wxs, src/AssemblyInfo.cs, README.md and CHANGELOG.md.'
+    Write-Output 'Changed PatchVice.wxs, src/AssemblyInfo.cs, README.md, docs/DEPLOY.md and CHANGELOG.md.'
     Write-Output 'Write the changes in CHANGELOG.md, then build, test and commit.'
 }

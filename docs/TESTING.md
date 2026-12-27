@@ -1,6 +1,8 @@
 # Testing PatchVice
 
-How to try PatchVice with the built-in demo, and a checklist for checking it on lab machines of each make. For PatchVice 1.6.0.
+This page is for administrators and testers who want to check PatchVice before they use it: with the built-in demo, and with a checklist for lab PCs of each make. Parts with the label [Beta](../README.md#how-mature-is-it) need this most.
+
+**On this page:** [The demo](#try-it-with-the-demo) · [Pictures](#pictures-with---shot) · [Automatic tests](#automatic-tests) · [Test on lab machines](#test-on-lab-machines) · [Real systems for the central parts](#12-patchvice-150-on-real-systems) and [for the pause and alerts](#14-patchvice-160-on-real-systems) · [Report what you find](#reporting-what-you-find)
 
 ## Try it with the demo
 
@@ -25,7 +27,7 @@ The three makes use different catalogs and different installer exit codes, so lo
 
 ## Pictures with --shot
 
-`--shot <file.png>` draws the window to a picture with made-up data and exits. Nothing is saved to the registry, no update check is made and no sign-in is asked for. It is how the pictures in `docs/images` are made, see [RELEASE.md](RELEASE.md).
+`--shot <file.png>` draws the window to a picture with made-up data and exits. Nothing is saved to the registry, no update check is made and no sign-in is asked for. It is how the pictures in `docs/images` are made, see [Pictures](dev/RELEASE.md#pictures).
 
 ```text
 PatchVice.exe --demo dell --page updates --theme vice --size 1400x900 --shot updates.png
@@ -59,20 +61,20 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 ### Before you start
 
 - [ ] PatchVice is installed with the MSI on a lab PC of each make (`msiexec /i PatchVice.msi /qn`), or `PatchVice.exe` is on the PC
-- [ ] The PC can reach the vendor hosts (see [Sources](../README.md#sources)), or a mirror is set
+- [ ] The PC can reach the vendor hosts (see [Hosts](REFERENCE.md#hosts)), or a mirror is set
 - [ ] BitLocker is on, and you have the recovery key
 - [ ] LogVice is installed, to read the install logs
 - [ ] Start PatchVice as administrator
 
 ### 1. First start and the window
 
-- [ ] The window opens on Home without an error. The Activity strip says `PatchVice 1.6.0`
+- [ ] The window opens on Home without an error. The Activity strip says `PatchVice` and the version you installed
 - [ ] The sidebar, themes, Ctrl+K, Back and Forward work
 - [ ] **Settings > Privacy** says usage data is off until you turn it on
 
 ### 2. The MSI
 
-- [ ] Install, upgrade over an earlier build with PatchVice closed, and uninstall (`msiexec /x {B6CE69AC-F701-41DC-8C30-FA7C1F8D805A} /qn`). The Start menu shortcut appears and goes. The product code is found by Intune or Configuration Manager detection
+- [ ] Install, upgrade over an earlier build with PatchVice closed, and uninstall (the command in [Deploy](DEPLOY.md#install-the-msi)). The Start menu shortcut appears and goes. The product code is found by Intune or Configuration Manager detection
 
 ### 3. Scan
 
@@ -80,7 +82,7 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 - [ ] The catalog line says the make, whether it came from the saved copy, and that the signature was checked (Dell and HP)
 - [ ] Every update has a reason in plain words, and the sizes look right
 - [ ] The BIOS in the list is newer than the installed one. An update that is already installed is **Up to date** and one for other hardware is **Not for this PC** (show them with **Show up to date and not for this PC**)
-- [ ] An **Unknown** update is shown, not ticked
+- [ ] An update with the chip **Can't check** has a grey box and cannot be ticked
 - [ ] On HP, with a Windows version HP has no catalog for yet, Home says which catalog was used instead
 - [ ] With the network off, the saved catalog is used and Home says so. **Refresh catalog** then says it cannot reach the vendor
 - [ ] **Drivers** lists the drivers with the right versions, and the ones with an update are marked. **Software** lists the vendor software and the installed apps
@@ -91,8 +93,8 @@ Use lab PCs, not users' PCs, and an Intune test tenant that is not in production
 - [ ] Change one byte of a downloaded file in `%ProgramData%\PatchVice\Downloads` between Checking and Installing, or use a test file whose hash is wrong. The install stops with a hash message and the file is deleted
 - [ ] Install recommended updates together. The BIOS, if ticked, is last
 - [ ] Cancel in the middle. The current update finishes, the rest are cancelled
-- [ ] An update that needs a restart ends as **restart needed** and PatchVice does not restart the PC
-- [ ] Start a Windows update that leaves a restart pending, then start an install. PatchVice stops and asks for a restart first
+- [ ] An update that needs a restart ends as **restart needed** and PatchVice does not restart the PC. A package that restarts the PC by itself is named in the window before **Install**
+- [ ] Start a Windows update that leaves a restart pending, then start an install. A BIOS or firmware is refused with "Restart this PC first". A driver installs
 
 ### 5. The BIOS
 
@@ -146,7 +148,7 @@ Set each with a policy, or by hand under `HKLM\SOFTWARE\Policies\PatchVice`, and
 
 Use a lab PC (a laptop for the battery checks), with PatchVice installed by the MSI and Windows PowerShell 5.1. These checks need a real PC: the demo cannot show them.
 
-- [ ] 1. **Turn on from the page, no policy.** Open **Smart updates** as administrator and press **Turn on**. The values are in `HKLM\SOFTWARE\PatchVice\SmartSettings`, the tasks exist, and a run of the SYSTEM task reports `Enabled` 1 in `HKLM\SOFTWARE\PatchVice\Smart` and installs what is due
+- [ ] 1. **Turn on from the page, no policy.** Open **Smart updates** as administrator and press **Turn on**. The mode is Report only, and the values are in `HKLM\SOFTWARE\PatchVice\SmartSettings`. A run reports `Enabled` 1 and `Mode` `ReportOnly` in `HKLM\SOFTWARE\PatchVice\Smart` and installs nothing. After **Switch to On** the next run installs what is due
 - [ ] 2. **Two users signed in.** Sign in with two users (fast user switching). Each gets a tray icon
 - [ ] 3. **A window install with nobody signed in** restarts the PC within about a minute. The run 5 minutes after the boot clears the pending restart and does not restart again
 - [ ] 4. **A driver that needs no restart but returns 3010** outside the window: the deadline is the next window plus 48 hours, and no restart is forced earlier. A BIOS that rides along with a Windows restart keeps install plus 48 hours. BitLocker resumes after the restart
@@ -156,10 +158,10 @@ Use a lab PC (a laptop for the battery checks), with PatchVice installed by the 
 - [ ] 8. **The tray menu with the keyboard only** (Windows+B, the arrow keys, the menu key or Shift+F10): every choice can be reached and used
 - [ ] 9. **A camera left in use** by a killed app stops blocking installs after 12 hours
 - [ ] 10. **Health check.** A device that already has a problem gets no hold after an unrelated install. After an install that breaks a device, that update is held, `HealthProblems` is 1, and **Release holds on this PC** (and `PatchVice.exe /smartreset holds`) clears it and sets `HealthProblems` to 0
-- [ ] 11. **The MSI.** `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn` makes the tasks, an upgrade over it keeps them, and uninstalling removes them
-- [ ] 12. **The generated scripts** from Packages > Smart updates (register, unregister, status) run on Windows PowerShell 5.1, both the 64-bit and the 32-bit host, and the status script writes one `PV1|` line
+- [ ] 11. **The MSI.** `msiexec /i PatchVice.msi SMARTUPDATES=1 /qn` installs PatchVice Service, and no scheduled tasks stay. The service runs Smart updates, also after an upgrade. Uninstalling removes the service
+- [ ] 12. **The generated scripts** from Packages > Smart updates rollout (register, unregister, status) run on Windows PowerShell 5.1, both the 64-bit and the 32-bit host, and the status script writes one `PV1|` line
 - [ ] 13. **An update while PatchVice runs.** Use a PC where Restart Manager is off if you can (`DisableAutomaticApplicationShutdown` = 1 under `HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer`), and test with a newer version (installing the same MSI again only runs maintenance mode and replaces nothing). With Smart updates on, open the window, check that the tray icon shows and that an agent cycle can run (`Get-Process PatchVice` shows the window and the notifier from `%LocalAppData%\PatchVice\Run`, the agent from `Smart\Run`). Home shows "Running from a copy so updates never wait for you to close PatchVice" under "Installed with the MSI". Install the newer MSI silently (`msiexec /i PatchVice.msi /qn /norestart`): no "files in use", no restart, and `C:\Program Files\PatchVice\PatchVice.exe` is replaced at once. Within about two minutes the window shows "PatchVice <new version> is installed. Restart PatchVice to use it." (strip at the bottom, and Home says "Restart PatchVice to use <new version>"), it does not close by itself, and **Restart PatchVice** asks about unsaved work, closes, and opens the new version on the same page. The tray icon switches to the new version by itself within about a minute, and `PatchVice.exe /smartstatus` lists the versions of the agent and the notifier (a warning appears when one still differs after 10 minutes). The in-app updater does the same as before (close, install, start again) and starts the new installed file, not the copy. Uninstall the MSI with the window open: it says "PatchVice was uninstalled. Close this window.", the copies in `Smart\Run` that do not run are gone, and the per-user copies are removed when the window and the notifier end. The portable `PatchVice.exe` (outside Program Files) runs in place and makes no copy. `PatchVice.exe /version` prints "PatchVice <version> (MSI, C:\Program Files\PatchVice)". Upgrading from 1.2.5 or older needs one close of the window for the first replacement
-- [ ] 13. **`schtasks /query /xml`** of both tasks matches what PatchVice made: the triggers, the account (SYSTEM for the agent, the log on user group for the notices), and the highest run level
+- [ ] 14. On a PC without PatchVice Service, **`schtasks /query /xml`** of both tasks matches what PatchVice made: the triggers, the account (SYSTEM for the agent, the log on user group for the notices), and the highest run level
 
 Then look at **Fleet > Smart updates** in a test tenant after the status remediation has run, and check that the PC shows with its ring and its restart deadline.
 
@@ -284,6 +286,15 @@ Not yet checked: everything in part 12, and the points below. Use lab PCs, a tes
 - [ ] The same with a task sequence that installs the MSI.
 - [ ] The provisioning app as a blocking app: it runs in the device phase, a Wi-Fi or LAN driver comes after the other drivers, and the page goes on after it.
 - [ ] A PC that has been in use for long: Smart updates run as before, and `HKLM\SOFTWARE\PatchVice` has no `WindowsSetupSince`.
+
+### 16. PatchVice 1.6.3
+
+- [ ] **Turn on** on a PC without a policy starts in Report only, and the bar has **Switch to On**. A PC where Smart updates already run keeps its mode after the update
+- [ ] Each preset sets the values in [Presets](SMART-UPDATES.md#presets), and keeps the mode, the holds and the kinds. After you change one value the row says **Custom**
+- [ ] With a policy or a central setting for one of its values, the row **Preset** is read only
+- [ ] **Export settings...** and `/exportsettings` write a `.reg` file that gives another PC the same settings, and a `.json` file that the Central page reads
+- [ ] Neither file has an address, a key or a name of a PC or person. An existing file is kept without `/force`
+- [ ] Central, Remote PC, Fleet and Packages have the chip **Beta**, and a screen reader reads its text
 
 ### Reporting what you find
 

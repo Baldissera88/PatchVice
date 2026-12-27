@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sets a new PatchVice version:
 #   PatchVice.wxs (with a new product code), src/AssemblyInfo.cs,
-#   the version and product code in README.md,
+#   the version badge in README.md, the uninstall command and the detection product code in docs/DEPLOY.md,
 #   an At a glance row, a dated empty section and the install table in CHANGELOG.md.
 # Usage: ./bump.sh <major.minor.patch>
 set -e
@@ -54,13 +54,15 @@ sed -i \
   src/AssemblyInfo.cs
 
 
-# README.md: the version badge, the uninstall command and the detection product code.
+# README.md: the version badge. docs/DEPLOY.md: the uninstall command and the detection product code.
 sed -i \
   -e "s/alt=\"Version [^\"]*\"/alt=\"Version $new\"/" \
   -e "s#badge/version-[0-9.]*-#badge/version-$new-#" \
+  README.md
+sed -i \
   -e "s/msiexec \/x {$oldguid} \/qn/msiexec \/x {$guid} \/qn/" \
   -e "s/MSI product code \`{$oldguid}\` (version [0-9.]*)/MSI product code \`{$guid}\` (version $new)/" \
-  README.md
+  docs/DEPLOY.md
 
 date=$(LC_ALL=C date +'%-d %B %Y')
 # CHANGELOG.md: the install table first, then the At a glance row and the new section.
@@ -92,8 +94,12 @@ awk -v v="$new" -v old="$current" -v d="$date" -v g="$guid" '
 ' CHANGELOG.md > CHANGELOG.md.new
 mv CHANGELOG.md.new CHANGELOG.md
 
-if ! grep -q "alt=\"Version $new\"" README.md || ! grep -q "msiexec /x {$guid} /qn" README.md; then
-  echo "README.md was not changed (the version badge or the uninstall command was not found). Check it by hand." >&2
+if ! grep -q "alt=\"Version $new\"" README.md || ! grep -q "badge/version-$new-" README.md; then
+  echo "README.md was not changed (the version badge was not found). Check it by hand." >&2
+  exit 1
+fi
+if ! grep -q "msiexec /x {$guid} /qn" docs/DEPLOY.md || ! grep -qF "MSI product code \`{$guid}\` (version $new)" docs/DEPLOY.md; then
+  echo "docs/DEPLOY.md was not changed (the uninstall command or the detection product code was not found). Check it by hand." >&2
   exit 1
 fi
 for f in PatchVice.wxs src/AssemblyInfo.cs CHANGELOG.md; do
@@ -104,5 +110,5 @@ for f in PatchVice.wxs src/AssemblyInfo.cs CHANGELOG.md; do
 done
 
 echo "PatchVice $current -> $new, product code {$guid}"
-echo "Changed PatchVice.wxs, src/AssemblyInfo.cs, README.md and CHANGELOG.md."
+echo "Changed PatchVice.wxs, src/AssemblyInfo.cs, README.md, docs/DEPLOY.md and CHANGELOG.md."
 echo "Write the changes in CHANGELOG.md, then build, test and commit."

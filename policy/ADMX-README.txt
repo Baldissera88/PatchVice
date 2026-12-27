@@ -26,7 +26,7 @@ Intune (Devices > Configuration > Import ADMX)
   Intune allows at most 20 imported ADMX files, so delete old versions when you are done.
   Only the en-US language file is accepted. The .adml must have the same file name as the .admx.
   If you only use a few settings, you can also set the same registry values with a custom
-  profile or a settings catalog; the names and values are in the policy table of the README.
+  profile or a settings catalog; the names and values are in docs/REFERENCE.md on GitHub.
 
 New in 1.5
   Under PatchVice > Approve first (HKLM\SOFTWARE\Policies\PatchVice\Smart):

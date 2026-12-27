@@ -1,5 +1,9 @@
 # Security
 
+How PatchVice protects a PC, what it runs, and how to report a vulnerability. This page is for administrators who approve software and for people who look for security problems.
+
+**On this page:** [Supported versions](#supported-versions) · [Reporting a vulnerability](#reporting-a-vulnerability) · [What PatchVice runs](#what-patchvice-runs-on-your-pc) · [How downloads are verified](#how-downloads-are-verified) · [Signature checks](#signature-checks-on-catalogs) · [Files](#where-files-are-kept-and-who-can-read-them) · [Passwords and tokens](#passwords-and-tokens) · [The trust model](#the-trust-model) · [The central store](#the-central-store) · [Pause, alerts and reports](#pause-alerts-and-reports) · [Checking a download](#checking-a-download)
+
 ## Supported versions
 
 Security fixes go into a new release of the newest version. Older versions do not get fixes of their own.
@@ -9,7 +13,7 @@ Security fixes go into a new release of the newest version. Older versions do no
 | The newest release | Yes |
 | Older releases | No: update PatchVice |
 
-PatchVice checks GitHub for a newer version and can install it from Settings > Updates or the banner. Administrators can turn the check off for everyone with a policy, see [Policies](README.md#policies).
+PatchVice checks GitHub for a newer version and can install it from Settings > Updates or the banner. Administrators can turn the check off for everyone with a policy, see [Policies](docs/REFERENCE.md#policies).
 
 ## Reporting a vulnerability
 
@@ -24,8 +28,8 @@ Say what is affected, the version, and how to reproduce it. Leave out real compu
 
 PatchVice is a program that installs software, so what it runs is the main thing to understand.
 
-- **Reading changes nothing.** Home, Updates, Drivers, Software, History, reports and the scan only read this PC (WMI, the registry and the uninstall keys) and download the vendor catalog.
-- **An install runs the vendor's own package.** When you choose to install, PatchVice downloads the vendor's file (a Dell Update Package, an HP SoftPaq, a Lenovo package) and starts it with the silent switches the vendor's catalog gives. It runs with the rights of the user who started PatchVice, which must be an administrator, or SYSTEM when Intune or Configuration Manager runs it. PatchVice runs nothing else that it downloaded. It does not run a file that came from anywhere other than the vendor.
+- **Reading changes nothing.** Home, Updates, Drivers, Software, History, reports and the scan only read this PC (WMI, the registry and the uninstall keys) and download the vendor catalog and the security advisories.
+- **An install runs the vendor's own package.** When you choose to install, PatchVice downloads the vendor's file (a Dell Update Package, an HP SoftPaq, a Lenovo package) and starts it with the silent switches the vendor's catalog gives. It runs with the rights of the user who started PatchVice, which must be an administrator, or SYSTEM when Intune or Configuration Manager runs it. PatchVice runs nothing else that it downloaded, apart from two things: its own update from GitHub, and the signed detection programs of Lenovo packages during a scan. The policy `RunVendorDetection` = 0 stops the second. Its checks are in [How PatchVice decides what is new](docs/GUIDE.md#how-patchvice-decides-what-is-new).
 - **Tools of Windows.** PatchVice reads a catalog cabinet with `expand.exe` of Windows, and suspends BitLocker with the tools of Windows. Their output is read as text.
 - **A BIOS update is the riskiest step**, since a failed one can leave a PC that does not start. PatchVice starts it only on AC power with at least 30 percent battery (unless you allow battery in Settings, and never when a policy requires AC power), only after a clear confirmation in the window, and last. On the command line it must be asked for by name with `/kind bios`.
 - **On a schedule only when you set it up.** The MSI installs PatchVice Service, and Smart updates (off until you turn it on) runs PatchVice on a schedule, as the local system. Intune remediations and Configuration Manager can run it too.
@@ -49,19 +53,20 @@ PatchVice is a program that installs software, so what it runs is the main thing
 
 - `%ProgramData%\PatchVice` holds the catalog cache, the downloads, the logs and the history. The cache and downloads folders are set, when PatchVice runs as administrator, so only SYSTEM and Administrators can use them, so a standard user cannot swap a file that an administrator or SYSTEM is about to run. The logs can be read by users. A user without administrator rights gets a cache folder under their own profile.
 - Settings are in `HKCU\Software\PatchVice` for the user. They hold no password.
+- The tray icon and PatchVice Service talk over a named pipe that only signed-in users and administrators can open.
 - Packages built on the Packages page go to a work folder under the user's profile (`%LOCALAPPDATA%\PatchVice\Packages` by default).
 
 ## Passwords and tokens
 
 - **BIOS passwords are never stored.** The password is typed in the window, or read from the file you name for the run, and is held in memory for that one update. It is not written to the settings, the history or the log. A password file on disk is yours to protect: keep it where only the account that runs PatchVice can read it, and delete it after the run. For Dell it is a plain text file, for HP the `.bin` file that HP's password tool makes.
-- **The sign-in to Intune uses your browser.** PatchVice never sees your Entra ID password. It gets tokens for delegated permissions only, listed in [Microsoft Graph permissions](README.md#microsoft-graph-permissions). Tokens go only to `graph.microsoft.com` and `login.microsoftonline.com`, and, for an Azure central store, to your own `<account>.blob.core.windows.net`, over https. The upload of a BIOS app goes to the address Intune gives in Azure Blob Storage, and no token is sent there. The refresh token is kept only if you choose to stay signed in, encrypted with DPAPI for your Windows user.
+- **The sign-in to Intune uses your browser.** PatchVice never sees your Entra ID password. It gets tokens for delegated permissions only, listed in [Microsoft Graph permissions](docs/REFERENCE.md#microsoft-graph-permissions). Tokens go only to `graph.microsoft.com` and `login.microsoftonline.com`, and, for an Azure central store, to your own `<account>.blob.core.windows.net`, over https. The upload of a BIOS app goes to the address Intune gives in Azure Blob Storage, and no token is sent there. The refresh token is kept only if you choose to stay signed in, encrypted with DPAPI for your Windows user.
 - **Publishing needs your say.** Nothing is created in Intune until you press Publish, and an assignment is made only if you ask for it.
 
 ## The trust model
 
 What PatchVice keeps and sends is in [PRIVACY.md](PRIVACY.md).
 
-- **The vendor is trusted for what it publishes.** If a maker publishes a bad update with a correct hash in a signed catalog, PatchVice installs it when you choose to. PatchVice checks that the file is the one the catalog names, and that the catalog is the vendor's, not that the update is good. Test BIOS and driver updates on a pilot group first, see [docs/GUIDE.md](docs/GUIDE.md).
+- **The vendor is trusted for what it publishes.** If a maker publishes a bad update with a correct hash in a signed catalog, PatchVice installs it when you choose to. PatchVice checks that the file is the one the catalog names, and that the catalog is the vendor's, not that the update is good. Test BIOS and driver updates on a pilot group first, see [Deploy](docs/DEPLOY.md).
 - **Your PC is trusted.** Whoever runs code as an administrator on the PC can make PatchVice install what they want. Keep an administrator's PC as one.
 - **What is read is data.** Catalogs, the release notes from GitHub and the output of tools are read as text and are never run. Names and texts are cleaned and cut before they are shown.
 - **CSV and HTML are made safe.** A CSV cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet does not run it as a formula. The HTML report holds no script.
@@ -70,7 +75,7 @@ What PatchVice keeps and sends is in [PRIVACY.md](PRIVACY.md).
 
 What remains open, by design: the exe and MSI are not code signed (see the [Roadmap](ROADMAP.md)), so SmartScreen warns and AppLocker or WDAC need your own certificate; someone who controls the GitHub release can hold back a newer release or publish a file with a matching `SHA256SUMS.txt`; a BIOS password in a file is only as safe as that file; and the vendors are trusted for their own updates.
 
-## The central store (1.5)
+## The central store
 
 The central store is a file share or an Azure storage account that you own. **The store enforces who may do what, not PatchVice.** The page only offers what your role allows.
 
@@ -86,9 +91,9 @@ The central store is a file share or an Azure storage account that you own. **Th
 - **Central settings** can change only a fixed list of Smart updates settings. They cannot point a PC to another catalog, list or store, and they are ignored when a Smart updates settings policy is set. A PC that cannot read them and has no young copy only reports.
 - **Remote PC and Check now** use the administrative share, so they need an administrator of the other PC. Check now writes an empty file, whose content is never read.
 
-Version 1.5.0 has not yet been run against real Azure, Entra, Intune or file server systems. Check the rights on your own store before you rely on them.
+The central store is **Beta**: it has not yet been run against real Azure, Entra, Intune or file server systems. Check the rights on your own store before you rely on them.
 
-## Pause, alerts and reports (1.6)
+## Pause, alerts and reports
 
 - **The pause** is part of the hold list, so whoever may change holds may pause: admins and operators. It can only block. It makes nothing install and restarts nothing. A hold list with a pause that cannot be read is not used, and the PC keeps its last good copy.
 - **Administrator PCs with 1.5** remove the pause when they save holds. Update them first.
@@ -98,11 +103,11 @@ Version 1.5.0 has not yet been run against real Azure, Entra, Intune or file ser
 - **The alert task** only reads the store. Run it with an account that has the Reader role where you can.
 - **The scripts** of the set-up and of the alert task are made by PatchVice and never run by it.
 
-Version 1.6.0 has not yet been run against a real Teams channel or mail server, and the pause has not been tried on real PCs.
+These parts are **Beta** too: they have not yet been run against a real Teams channel or mail server, and the pause has not been tried on real PCs.
 
 ## Checking a download
 
-Each release has `SHA256SUMS.txt`, with one `<hash>  <file>` line for `PatchVice.exe` and `PatchVice.msi`. Download it from the [release page](https://github.com/Baldissera88/PatchVice/releases/latest) with the file, then compare.
+Each release has `SHA256SUMS.txt`, with one `<hash>  <file>` line for each of the other files. Download it from the [release page](https://github.com/Baldissera88/PatchVice/releases/latest) with the file, then compare.
 
 In PowerShell:
 

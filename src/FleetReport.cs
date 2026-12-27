@@ -35,7 +35,7 @@ namespace PatchVice
         public List<string> Cves = new List<string>();
     }
 
-    // The fleet report of one PC, schema 1 (docs/ARCHITECTURE-1.5.md, part B1). It holds no user name, serial number or IP address.
+    // The fleet report of one PC, schema 1 (docs/dev/ARCHITECTURE-1.5.md, part B1). It holds no user name, serial number or IP address.
     // What a PC wrote is information, never a command: the reader is strict and nothing in a report is run or opened.
     public sealed class FleetReport
     {

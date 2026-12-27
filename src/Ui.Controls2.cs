@@ -111,7 +111,7 @@ namespace PatchVice
 
         public void SetSilently(int v)
         {
-            if (v >= 0 && v < items.Length) sel = v;
+            if (v >= -1 && v < items.Length) sel = v; // 1.6.3: -1 marks no choice
             Invalidate();
         }
 
