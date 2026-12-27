@@ -165,6 +165,7 @@ The other pictures use the same command with these values. The screen must be la
 | Picture | `--demo` | `--page` | `--select` | `--size` | Used in |
 |---|---|---|---|---|---|
 | `patchvice-smart.png` | dell | smart | | 1280x1500 | README, START, GUIDE, CHANGELOG |
+| `patchvice-smart-report.png` | dell | smart | report | 1280x620 | START |
 | `patchvice-smart-policy.png` | dell | smart | policy | 1280x773 | GUIDE |
 | `patchvice-cantcheck.png` | dell | updates | cantcheck | 1272x773 | GUIDE |
 | `patchvice-notice.png` | dell | smart | notice-restart | 1280x800, then cut to the notice | START, SMART-UPDATES, CHANGELOG |

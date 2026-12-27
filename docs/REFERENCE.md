@@ -270,7 +270,7 @@ PatchVice.exe /help
 |---|---|
 | `/smartstatus` | Shows the last status, whether the tasks exist, and the versions of the parts |
 | `/smartreset holds` | Releases the holds that the check after an update made on this PC (administrator) |
-| `/exportsettings <file.reg>` or `/exportsettings <file.json>` | Saves the Smart updates settings of this PC as a registry file or a central settings file, see [Export settings](SMART-UPDATES.md#where-the-settings-come-from). Other file types are refused. An existing file is kept unless you add `/force` |
+| `/exportsettings <file.reg>` or `/exportsettings <file.json>` | Saves the Smart updates settings of this PC as a registry file or a central settings file, see [Export settings](SMART-UPDATES.md#where-the-settings-come-from). Other file types are refused. An existing file is kept unless you add `/force`. Returns 0 when the file is saved and 2 when it is not |
 | `/register` | Makes the scheduled tasks (administrator). `PatchVice.exe` must be under Program Files. On a PC with PatchVice Service it makes none and removes old ones |
 | `/unregister` | Removes the tasks (administrator) |
 | `/agent` | One run of Smart updates: check, plan, install, ask for a restart. The service or the task starts it as SYSTEM |

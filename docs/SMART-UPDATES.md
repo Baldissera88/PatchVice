@@ -351,6 +351,10 @@ Settings can come from three places. Use one of them for each PC.
 
 The file never holds addresses of lists or stores (`HoldFeed`, `ApprovalFeed`, `SettingsFeed`, `StatusDrop`), keys, or names of PCs or people. Holds that were made on this PC are in the file.
 
+- The mode is in the file. When this PC is in Report only, the other PCs start in Report only too.
+- After you import the registry file on a PC, its Smart updates page is read only, because the values are policies.
+- The central settings file cannot hold every setting, for example wait days of your own. PatchVice names what it left out. The registry file has all of them.
+
 ## Read the status of a PC
 
 | Where | What you see |

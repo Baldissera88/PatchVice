@@ -70,6 +70,8 @@ Smart updates install updates in the background. Updates that need a restart are
 
 4. Press **Run now** at the top, wait a few minutes, and open the page again.
 
+![Smart updates in Report only, with the button Switch to On](images/patchvice-smart-report.png)
+
 If the page is read only, a policy sets the values. See [Help](HELP.md#the-smart-updates-page-is-read-only).
 
 ## 5. Read the plan

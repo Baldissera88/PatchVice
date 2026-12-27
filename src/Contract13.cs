@@ -3,7 +3,7 @@ namespace PatchVice
     using System;
     using System.Collections.Generic;
 
-    // The shared model of PatchVice 1.3 (docs/ARCHITECTURE-1.3.md, with "Decisions from the review"). C# 5, .NET 4.5.
+    // The shared model of PatchVice 1.3 (docs/dev/ARCHITECTURE-1.3.md, with "Decisions from the review"). C# 5, .NET 4.5.
 
     // ---------- Advisories ----------
 
