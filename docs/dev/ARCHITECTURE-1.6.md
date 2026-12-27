@@ -1,6 +1,6 @@
 # PatchVice 1.6 architecture
 
-1.6 builds on the central store of 1.5 (docs/ARCHITECTURE-1.5.md; its ten safety rules still bind). Five parts: Pause everything, a Rollout view, a customer report, alerts, and a guided set-up. No new policy.
+1.6 builds on the central store of 1.5 (docs/dev/ARCHITECTURE-1.5.md; its ten safety rules still bind). Five parts: Pause everything, a Rollout view, a customer report, alerts, and a guided set-up. No new policy.
 
 ## P. Pause everything
 

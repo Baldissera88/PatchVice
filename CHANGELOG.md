@@ -6,7 +6,7 @@ All versions of PatchVice, newest first.
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **1.6.3** (latest) | | | |
+| **1.6.3** (latest) | **Turn on** starts Smart updates in Report only, three presets, **Export settings...**, a Beta label on the parts that are not yet proven on enough real systems, and new documentation sorted by task. No new policy | |
 | 1.6.2 | Smart updates wait while Windows is being set up (Autopilot, Enrollment Status Page, task sequence), and `/provision` is gentler on the network and on the setup | |
 | 1.6.1 | The tray icon tells about a pause, the next window and what Report only found | |
 | 1.6.0 | Pause all updates from the **Central** page, a **Rollout** view of how each update goes out, a report for a customer, alerts to Teams or e-mail, and a guide that sets up the central store. No new policy | |
@@ -44,7 +44,20 @@ All versions of PatchVice, newest first.
 |---|---|
 | Product code | `{EC6E034E-4E85-4EC7-81FC-6E5685A841A2}` |
 | Upgrade code | `{9AD6C369-19E0-45D5-8EBB-1D5904BAD683}` (unchanged) |
-| Files | `PatchVice.msi`, `PatchVice.exe`, `SHA256SUMS.txt` |
+| Files | `PatchVice.msi`, `PatchVice.exe`, `PatchViceSvc.exe`, `PatchVice-ADMX-1.6.3.zip`, `SHA256SUMS.txt` |
+
+An easier and safer start with Smart updates. No policy changed: the templates of 1.5.0 and later still fit.
+
+### Added
+
+- **Presets.** The first row of the settings on the Smart updates page has **Careful**, **Balanced** and **Fast**. A preset sets the ring, the restart window, the deadline, and whether critical and BIOS updates install. It never changes the mode, the holds or the kinds. Balanced is what a new PC has. When your settings match none, the row says **Custom**.
+- **Export settings.** **Export settings...** on the Smart updates page saves the settings of the PC as a registry file with the policy values, or as a central settings file. Also `/exportsettings <file.reg|file.json>`, with `/force` to overwrite. The file never holds addresses of lists or stores, keys, or names of PCs or people.
+- **A Beta label.** Central, Remote PC, Fleet and Packages have a chip **Beta** after the title: complete and tested automatically, but not yet proven on enough real systems. Try them on lab PCs first. The README has the list of what is Stable and what is Beta.
+
+### Changed
+
+- **Turn on starts in Report only.** **Turn on** on the Smart updates page makes a plan first and installs nothing. Look at **What waits and why**, then press **Switch to On**. A PC where Smart updates already run keeps its mode. Policies, central settings, the registry values and the MSI property `SMARTUPDATES=1` mean the same as before.
+- **The documentation is sorted by task.** The README is short. New pages are Get started, Deploy, Reference and Help. The guide of the pages, Smart updates and Central are rewritten.
 
 ## PatchVice 1.6.2
 
@@ -718,7 +731,7 @@ PatchVice 1.0.0 is the first release. It finds and installs BIOS, driver, firmwa
 - **No dependencies.** .NET Framework 4.5 or later, which Windows 10 and 11 have.
 - **Try it without a PC of that make.** `PatchVice.exe --demo dell`, `hp` or `lenovo` opens a made-up PC with typical updates. Nothing is read from the PC or installed.
 - **Updates you can verify.** PatchVice asks GitHub for the latest release. **Install** checks the download against the release checksums.
-- **Anonymous usage data**, off until you turn it on, and never a name, a path or a log line. See [docs/PRIVACY.md](docs/PRIVACY.md).
+- **Anonymous usage data**, off until you turn it on, and never a name, a path or a log line. See [PRIVACY.md](PRIVACY.md).
 - **License.** PatchVice is released under the Vice Tools License.
 
 ## Install and upgrade

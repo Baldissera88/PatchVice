@@ -1,6 +1,36 @@
-# Releasing PatchVice
+# Build and release
 
-How a release is made, on the author's Windows PC. `release.ps1` does the build, signing, hashes, tag and GitHub release in one run. Nothing here signs or publishes anything by itself: the certificate stays on that PC, and `-Publish` is always given by hand. The [Build workflow](../.github/workflows/build.yml) only builds and tests on every push and pull request; it makes no release.
+This page is for the person who builds and releases PatchVice. It says how to build it from source, how a release is made, and how the pictures are taken.
+
+**On this page:** [Build from source](#build-from-source) · [What you need](#what-you-need) · [Steps](#steps) · [Pictures](#pictures) · [Checklist](#before-a-release-checklist)
+
+## Build from source
+
+On Windows, with the C# compiler that ships with .NET Framework:
+
+```powershell
+.\build.ps1          # PatchVice.exe
+.\build.ps1 -Msi     # and PatchVice.msi, with WiX Toolset 3
+.\bump.ps1 1.1.0     # set a new version
+```
+
+On Linux, with Mono and msitools:
+
+| Script | What it does |
+|---|---|
+| `./build.sh` | Builds the exe |
+| `./package.sh` | Builds the exe and the MSI |
+| `./tests/run.sh` | Runs the tests |
+| `./admx-pack.sh` | Makes the zip with the policy templates. On Windows use `admx-pack.ps1` |
+| `./check-docs.py` | Checks the links, pictures and policy names in the documents |
+| `./release-check.sh` | Checks a release before it is built |
+| `./bump.sh 1.1.0` | Sets a new version |
+
+How PatchVice is built inside is in [ARCHITECTURE.md](ARCHITECTURE.md), with one page for each later step: [1.3](ARCHITECTURE-1.3.md), [1.4](ARCHITECTURE-1.4.md), [1.5](ARCHITECTURE-1.5.md) and [1.6](ARCHITECTURE-1.6.md).
+
+## How a release is made
+
+A release is made on the author's Windows PC. `release.ps1` does the build, signing, hashes, tag and GitHub release in one run. Nothing here signs or publishes anything by itself: the certificate stays on that PC, and `-Publish` is always given by hand. The [Build workflow](../../.github/workflows/build.yml) only builds and tests on every push and pull request; it makes no release.
 
 ## What you need
 
@@ -21,11 +51,11 @@ How a release is made, on the author's Windows PC. `release.ps1` does the build,
    .\bump.ps1 1.1.0
    ```
 
-   or `./bump.sh 1.1.0` on Linux. It writes the version to `PatchVice.wxs` with a new product code (the upgrade code stays, so the MSI upgrades the old version) and to `src/AssemblyInfo.cs`. In `README.md` it sets the version badge, the uninstall command and the detection product code. In `CHANGELOG.md` it adds a row to the At a glance table, a dated section with the product code, and the product code in the install table at the end. It refuses a version that is not higher than the current one.
+   or `./bump.sh 1.1.0` on Linux. It writes the version to `PatchVice.wxs` with a new product code (the upgrade code stays, so the MSI upgrades the old version) and to `src/AssemblyInfo.cs`. In `README.md` it sets the version badge, and in `docs/DEPLOY.md` the uninstall command and the detection product code. In `CHANGELOG.md` it adds a row to the At a glance table, a dated section with the product code, and the product code in the install table at the end. It refuses a version that is not higher than the current one.
 
-2. **Write the changelog.** Fill in the new section in `CHANGELOG.md` in the same style as the others: one short sentence on the release, then New, Changed and Fixed. Write the highlights in the At a glance row too. This text is what users read, and PatchVice shows it under What's new. It is also the release notes on GitHub, so keep the markdown simple: headings, bullets, bold, `code`, links with a full web address and small tables. `release.ps1` stops while the section has no items. Update `README.md` (features, policies, the command line) and the pictures if the look changed.
+2. **Write the changelog.** Fill in the new section in `CHANGELOG.md` in the same style as the others: one short sentence on the release, then New, Changed and Fixed. Write the highlights in the At a glance row too. This text is what users read, and PatchVice shows it under What's new. It is also the release notes on GitHub, so keep the markdown simple: headings, bullets, bold, `code`, links with a full web address and small tables. `release.ps1` stops while the section has no items. Update the pages in `docs/` that the change touches, and the pictures if the look changed: a new policy, switch, file or host goes in `docs/REFERENCE.md`, a page of the app in `docs/GUIDE.md`. When the major or minor version changes, change the names of the Intune template in `docs/DEPLOY.md` too. Keep history out of these pages: `CHANGELOG.md` is the only place for it. When a part becomes Stable, change the table in `README.md` and the notes marked Beta in `docs/`.
 
-3. **Check the release.** `./release-check.sh` checks that the version is the same in `src/AssemblyInfo.cs`, `PatchVice.wxs` and `README.md`, that the top section of `CHANGELOG.md` is for it, dated and with items, that every picture the documents link is in `docs/images` and shows no Linux path, and that no tracked file has a word that must not be in the repository. With `--no-tests` it skips the build and the tests. The workflow runs it with `--no-tests`.
+3. **Check the release.** `./release-check.sh` checks that the version is the same in `src/AssemblyInfo.cs`, `PatchVice.wxs` and `README.md`, that `docs/DEPLOY.md` has the uninstall command of this version, that the top section of `CHANGELOG.md` is for it, dated and with items, that every link, `#anchor` and picture in the documents leads somewhere, that every picture in `docs/images` is used and shows no Linux path, that every policy is in `docs/REFERENCE.md`, and that no tracked file has a word that must not be in the repository. With `--no-tests` it skips the build and the tests. The workflow runs it with `--no-tests`.
 
 4. **Build and test.** `./build.sh` must print `EXE_OK`, or `.\build.ps1` on Windows. `./package.sh` builds the exe and the MSI, gives the MSI its long names, makes the policy templates `PatchVice-ADMX-<version>.zip` with `./admx-pack.sh` (the GPO and the Intune copy, checked), writes `SHA256SUMS.txt` with `./sums.sh` and must print `PACKAGE_OK`. `./tests/run.sh` must end with `ALL TESTS PASSED`. Go through the checklist below for anything that changed. Then commit and push:
 
@@ -112,7 +142,7 @@ How a release is made, on the author's Windows PC. `release.ps1` does the build,
 
    Do not submit pre-releases.
 
-## Screenshots
+## Pictures
 
 The pictures in `README.md`, `CHANGELOG.md` and `docs/` come from the app itself, in the demo, with made-up PCs, tenants and users. Take them again when the look of PatchVice changes, and for every major version, so the version in them is right. Each picture is one command. Copy `PatchVice.exe` to a short path first, so a path that is missed is easy to see, and run it under a virtual screen:
 
@@ -128,38 +158,40 @@ xvfb-run -a -s "-screen 0 1600x1000x24" mono /tmp/pvs/PatchVice.exe --demo dell 
 xvfb-run -a -s "-screen 0 1600x1000x24" mono /tmp/pvs/PatchVice.exe --demo dell --page fleet --select approvals --theme vice --size 1272x973 --shot docs/images/patchvice-approvals.png
 ```
 
+These pictures are in `README.md` (home, updates, fleet), `docs/START.md` (home, updates) and `docs/GUIDE.md` (all eight).
+
 The other pictures use the same command with these values. The screen must be larger than the picture, for example `-screen 0 1920x1800x24`, or the picture is blank. The picture comes out a little smaller than `--size`.
 
-| Picture | `--demo` | `--page` | `--select` | `--size` |
-|---|---|---|---|---|
-| `patchvice-smart.png` | dell | smart | | 1280x1500 |
-| `patchvice-smart-policy.png` | dell | smart | policy | 1280x773 |
-| `patchvice-cantcheck.png` | dell | updates | cantcheck | 1272x773 |
-| `patchvice-notice.png` | dell | smart | notice-restart | 1280x800, then cut to the notice |
-| `patchvice-compare.png` | dell | compare | | 1272x1380 |
-| `patchvice-bios-settings.png` | dell | biossettings | | 1272x773 |
-| `patchvice-fleet-smart.png` | dell | fleet | smart | 1340x973 |
-| `patchvice-fleet-holds.png` | dell | fleet | holds | 1272x973 |
-| `patchvice-fleet-security.png` | dell | fleet | security | 1272x773 |
-| `patchvice-smart-rollout.png` | dell | packages | smart-rollout | 1400x900 |
-| `patchvice-central-devices.png` | dell | central | devices | 1680x1450 |
-| `patchvice-central-approvals.png` | dell | central | approvals | 1420x1150 |
-| `patchvice-central-holds.png` | dell | central | holds | 1420x1130 |
-| `patchvice-central-settings.png` | dell | central | settings | 1300x1900 |
-| `patchvice-central-setup.png` | dell | central | setup | 1300x1380 |
-| `patchvice-remote.png` | lenovo | remote | | 1300x1500 |
-| `patchvice-central-rollout.png` | dell | central | rollout | 1420x1400 |
-| `patchvice-central-alerts.png` | dell | central | alerts | 1300x1265 |
-| `patchvice-central-paused.png` | dell | central | paused | 1420x1000 |
-| `patchvice-central-guide.png` | dell | central | guide | 1280x800, then cut to the guide |
+| Picture | `--demo` | `--page` | `--select` | `--size` | Used in |
+|---|---|---|---|---|---|
+| `patchvice-smart.png` | dell | smart | | 1280x1500 | README, START, GUIDE, CHANGELOG |
+| `patchvice-smart-policy.png` | dell | smart | policy | 1280x773 | GUIDE |
+| `patchvice-cantcheck.png` | dell | updates | cantcheck | 1272x773 | GUIDE |
+| `patchvice-notice.png` | dell | smart | notice-restart | 1280x800, then cut to the notice | START, SMART-UPDATES, CHANGELOG |
+| `patchvice-compare.png` | dell | compare | | 1272x1380 | GUIDE |
+| `patchvice-bios-settings.png` | dell | biossettings | | 1272x773 | GUIDE |
+| `patchvice-fleet-smart.png` | dell | fleet | smart | 1340x973 | GUIDE |
+| `patchvice-fleet-holds.png` | dell | fleet | holds | 1272x973 | GUIDE |
+| `patchvice-fleet-security.png` | dell | fleet | security | 1272x773 | GUIDE |
+| `patchvice-smart-rollout.png` | dell | packages | smart-rollout | 1400x900 | DEPLOY |
+| `patchvice-central-devices.png` | dell | central | devices | 1680x1450 | README, GUIDE, CENTRAL |
+| `patchvice-central-approvals.png` | dell | central | approvals | 1420x1150 | CENTRAL |
+| `patchvice-central-holds.png` | dell | central | holds | 1420x1130 | CENTRAL |
+| `patchvice-central-settings.png` | dell | central | settings | 1300x1900 | CENTRAL |
+| `patchvice-central-setup.png` | dell | central | setup | 1300x1380 | CENTRAL |
+| `patchvice-remote.png` | lenovo | remote | | 1300x1500 | GUIDE |
+| `patchvice-central-rollout.png` | dell | central | rollout | 1420x1400 | CENTRAL |
+| `patchvice-central-alerts.png` | dell | central | alerts | 1300x1265 | CENTRAL |
+| `patchvice-central-paused.png` | dell | central | paused | 1420x1000 | CENTRAL |
+| `patchvice-central-guide.png` | dell | central | guide | 1280x800, then cut to the guide | CENTRAL |
 
 `--page` is `home`, `updates`, `smart`, `compare`, `drivers`, `biossettings`, `software`, `history`, `fleet`, `central`, `remote`, `packages` or `settings`. `--select` picks a state a page has more than one of: Central has `devices`, `rollout`, `approvals`, `holds`, `settings`, `alerts`, `setup`, `paused` and `guide` (`guide2` to `guide6` for the later steps); Updates has `details`, `all`, `install`, `done` and `cantcheck`; Smart updates has `policy` and `notice-restart`; Fleet has `models`, `approvals`, `automatic`, `busy` and `signedout`; Packages has `bios`, `built`, `publishing`, `published`, `drivers`, `exported`, `scripts` and `scripts-bios`; the Updates and Home pages have `scanning`. The logo, `docs/images/logo.png`, is `PatchVice.ico` at 128 pixels. A run with `--shot` saves nothing to the registry, sends nothing, makes no update check and no sign-in.
 
-Look at every picture before you keep it, and make sure no real name, tenant, user or computer is in it. Remove pictures that no page links to, and check the rest with `release-check.sh`: a picture with a Linux path in its text must be taken again.
+Look at every picture before you keep it, and make sure no real name, tenant, user or computer is in it. Check them with `release-check.sh`: it stops when a picture shows a Linux path, and then the picture must be taken again. It also stops when no page links to a picture.
 
 ## Before a release: checklist
 
-The full test steps for a Windows PC are in [TESTING.md](TESTING.md). This list is the short form. Try these on lab PCs of each make and in a test tenant for the parts the release changes, and at least:
+The full test steps for a Windows PC are in [TESTING.md](../TESTING.md). This list is the short form. Try these on lab PCs of each make and in a test tenant for the parts the release changes, and at least:
 
 - [ ] A scan on a Dell, an HP and a Lenovo PC: model, BIOS, catalog source and signature line, and a reason for every update.
 - [ ] An install of a driver, with the history line and the log, and a file with a wrong hash that is refused.
@@ -167,7 +199,7 @@ The full test steps for a Windows PC are in [TESTING.md](TESTING.md). This list 
 - [ ] The command line: `/scan`, `/detect`, `/install`, `/dryrun`, `/kind bios`, the JSON report and the exit codes 0, 1, 2, 3010 and 4.
 - [ ] The policies `ReadOnly`, `DisableBiosUpdates`, `AllowedKinds`, `RequireAcPower`, the three catalog mirrors, `DisableGraphSignIn`, `DisableUpdateCheck` and `DisableUsageData`.
 - [ ] Fleet, Driver approvals and a published BIOS app in a test tenant, and the driver pack and remediation scripts.
-- [ ] The central store, approve first, central settings, Remote PC and the Intune ring profiles, when the release changes them (see [TESTING.md](TESTING.md)).
+- [ ] The central store, approve first, central settings, Remote PC and the Intune ring profiles, when the release changes them (see [TESTING.md](../TESTING.md)).
 - [ ] The MSI: a clean install, an upgrade over the previous release, and an uninstall.
 - [ ] The update from the previous release, once published: Settings > Updates, then Install.
 - [ ] Usage data: the question on a fresh profile, **What is sent**, and turning it off.

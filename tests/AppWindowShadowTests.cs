@@ -438,8 +438,8 @@ namespace PatchVice.Tests
         {
             string wxs = File.ReadAllText(FindUp("PatchVice.wxs"));
             T.Check(wxs.Contains("Id=\"SmartUnregister\"") && wxs.Contains("ExeCommand=\"/unregister\"") && wxs.Contains("REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE"), "the uninstall runs /unregister, which also removes the copies");
-            string readme = File.ReadAllText(FindUp("README.md"));
-            T.Check(readme.Contains("DisableAutomaticApplicationShutdown"), "the README names the policy");
+            string deploy = File.ReadAllText(FindUp(Path.Combine("docs", "DEPLOY.md")));
+            T.Check(deploy.Contains("DisableAutomaticApplicationShutdown"), "docs/DEPLOY.md names the policy");
         }
 
         static string FindUp(string name)

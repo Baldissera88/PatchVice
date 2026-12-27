@@ -1,9 +1,11 @@
 #!/bin/sh
 # Checks a release before it is built, signed or published, and stops at the first problem:
-#   1. one version in src/AssemblyInfo.cs, PatchVice.wxs (Version and DefaultVersion) and the version badge of README.md;
+#   1. one version in src/AssemblyInfo.cs, PatchVice.wxs (Version and DefaultVersion) and the version badge of README.md,
+#      and the uninstall command and product code of that version in docs/DEPLOY.md;
 #   2. a top section in CHANGELOG.md for that version, with its date and at least one item;
-#   3. every picture that README.md, CHANGELOG.md and docs/GUIDE.md link in docs/images exists, and none has a Linux path
-#      (/tmp/, /root/, /home/) in its bytes, or in its text when tesseract is installed (PV_NO_OCR=1 skips it);
+#   3. every relative link, #anchor and picture in the documents leads somewhere, every picture is used and every policy is in
+#      docs/REFERENCE.md (check-docs.py), and no picture has a Linux path (/tmp/, /root/, /home/) in its bytes, or in its text
+#      when tesseract is installed (PV_NO_OCR=1 skips it);
 #   4. no tracked file with a word from the list of words that must not be in the repository (see below);
 #   5. the policy templates PatchVice-ADMX-<version>.zip are made from policy/ and pass their checks (admx-pack.sh).
 # Then it builds and runs the tests, unless --no-tests is given.
@@ -27,8 +29,9 @@ done
 badge=$(sed -n 's/.*alt="Version \([^"]*\)".*/\1/p' README.md | head -n 1)
 [ "$badge" = "$asm" ] || fail "the version badge in README.md says $badge, the version is $asm."
 code=$(sed -n 's/.*<Product Id="\([^"]*\)".*/\1/p' PatchVice.wxs | head -n 1)
-grep -q "msiexec /x {$code} /qn" README.md || fail "README.md does not have the uninstall command for the product code {$code}."
-echo "Version $asm in AssemblyInfo, PatchVice.wxs and README.md."
+grep -q "msiexec /x {$code} /qn" docs/DEPLOY.md || fail "docs/DEPLOY.md does not have the uninstall command for the product code {$code}."
+grep -qF "MSI product code \`{$code}\` (version $asm)" docs/DEPLOY.md || fail "docs/DEPLOY.md does not have the product code {$code} of version $asm for detection."
+echo "Version $asm in AssemblyInfo, PatchVice.wxs, README.md and docs/DEPLOY.md."
 
 # 2. The changelog.
 top=$(sed -n 's/^## \(PatchVice \)\{0,1\}\([0-9][0-9.]*\)$/\2/p' CHANGELOG.md | head -n 1)
@@ -42,12 +45,8 @@ awk '
 ' CHANGELOG.md || fail "the section PatchVice $top in CHANGELOG.md has no date line or no items. Write it first."
 echo "CHANGELOG.md starts with PatchVice $top, dated, with items."
 
-# 3. The pictures.
-missing=""
-for ref in $( (sed -n 's/.*(\(docs\/images\/[^)]*\.png\)).*/\1/p' README.md CHANGELOG.md; sed -n 's/.*(\(images\/[^)]*\.png\)).*/docs\/\1/p' docs/GUIDE.md) | sort -u); do
-  [ -f "$ref" ] || missing="$missing $ref"
-done
-[ -z "$missing" ] || fail "these pictures are linked but not in the repository:$missing See Screenshots in docs/RELEASE.md."
+# 3. The links and the pictures.
+python3 -I ./check-docs.py || fail "the documents have links that lead nowhere, pictures nobody uses or policies that are not explained (see above). For pictures see docs/dev/RELEASE.md."
 bad=""
 for f in docs/images/*.png; do
   [ -f "$f" ] || continue
@@ -63,10 +62,10 @@ if [ "${PV_NO_OCR:-0}" != 1 ] && command -v tesseract >/dev/null 2>&1 && command
     tesseract "$1/$b.png" "$1/$b" >/dev/null 2>"$1/$b.err" || { echo "release-check: tesseract could not read {}: $(head -c 400 "$1/$b.err")" >&2; exit 1; }' _ "$work" \
     || fail "the pictures in docs/images could not all be read (see above). Fix them, or set PV_NO_OCR=1 to skip reading their text."
   hits=$(grep -l -e '/tmp/' -e '/root/' -e '/home/' "$work"/*.txt 2>/dev/null | sed 's#.*/##; s#\.txt$#.png#' | tr '\n' ' ')
-  [ -z "$hits" ] || fail "the text of these pictures in docs/images shows a Linux path: $hits Retake them, see Screenshots in docs/RELEASE.md."
-  echo "All linked pictures exist, and none shows a Linux path (read with tesseract)."
+  [ -z "$hits" ] || fail "the text of these pictures in docs/images shows a Linux path: $hits Retake them, see Pictures in docs/dev/RELEASE.md."
+  echo "No picture is missing, and none shows a Linux path (read with tesseract)."
 else
-  echo "All linked pictures exist, and none has a Linux path in its bytes. Their text was not read (PV_NO_OCR=1, or no tesseract)."
+  echo "No picture is missing, and none has a Linux path in its bytes. Their text was not read (PV_NO_OCR=1, or no tesseract)."
 fi
 
 # 4. Words that must not be in any tracked file. The list is kept encoded, so this file does not hold them either:
