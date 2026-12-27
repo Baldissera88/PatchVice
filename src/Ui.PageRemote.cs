@@ -40,6 +40,7 @@ namespace PatchVice
 
         public RemotePage()
         {
+            MarkBeta(); // 1.6.3
             problemBar = new NoticeBar("", Chips.Warn, Glyph.Warning, null, null);
             deniedBar = new NoticeBar("", Chips.Warn, Glyph.Shield, "Use another account", delegate { UseOtherAccount(); });
             notesBar = new NoticeBar("", Chips.Warn, Glyph.Info, null, null);

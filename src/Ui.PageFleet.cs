@@ -50,6 +50,7 @@ namespace PatchVice
 
         public FleetPage()
         {
+            MarkBeta(); // 1.6.3
             BuildTop();
             BuildDevices();
             BuildApprovals();

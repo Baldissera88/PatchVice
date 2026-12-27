@@ -61,7 +61,40 @@ namespace PatchVice
             return p;
         }
 
-        static string Dword(int n) { return "dword:" + n.ToString("x8", CultureInfo.InvariantCulture); }
+        internal static string Dword(int n) { return "dword:" + n.ToString("x8", CultureInfo.InvariantCulture); }
+
+        // 1.6.3: also for the export of the settings (SmartExport). A text in .reg syntax.
+        internal static string Text(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
+
+        // A REG_MULTI_SZ: UTF-16 bytes, each text ended by a zero and the list by one more, in lines as regedit writes them.
+        internal static string MultiText(string name, string[] list)
+        {
+            List<byte> bytes = new List<byte>();
+            foreach (string s in list) bytes.AddRange(Encoding.Unicode.GetBytes(s + "\0"));
+            bytes.Add(0);
+            bytes.Add(0);
+            StringBuilder b = new StringBuilder("hex(7):");
+            int column = name.Length + 3 + b.Length;
+            for (int i = 0; i < bytes.Count; i++)
+            {
+                string one = bytes[i].ToString("x2", CultureInfo.InvariantCulture) + (i + 1 < bytes.Count ? "," : "");
+                if (column + one.Length > 79) { b.Append("\\\r\n  "); column = 2; }
+                b.Append(one);
+                column += one.Length;
+            }
+            return b.ToString();
+        }
+
+        // A .reg file that sets values (name, value in .reg syntax) under the policy key of Smart updates.
+        internal static string RegDocument(string[] comments, List<KeyValuePair<string, string>> values)
+        {
+            StringBuilder b = new StringBuilder();
+            b.Append("Windows Registry Editor Version 5.00\r\n\r\n");
+            foreach (string c in comments) b.Append("; " + c + "\r\n");
+            b.Append("[HKEY_LOCAL_MACHINE\\" + SmartRollout.PolicyKey + "]\r\n");
+            foreach (KeyValuePair<string, string> v in values) b.Append("\"" + v.Key + "\"=" + v.Value + "\r\n");
+            return b.ToString();
+        }
 
         // The registry values of a ring as name, text of the value in .reg syntax.
         public static List<KeyValuePair<string, string>> RegValues(Ring r)
@@ -100,12 +133,9 @@ namespace PatchVice
         // script or a configuration item. Importing it on a PC sets the values at once.
         public static string RegFile(Ring r)
         {
-            StringBuilder b = new StringBuilder();
-            b.Append("Windows Registry Editor Version 5.00\r\n\r\n");
-            b.Append("; PatchVice Smart updates, ring " + r + ". " + Plan(r).Who + ".\r\n");
-            b.Append("; The same values as the policy settings under Smart updates (PatchVice.admx).\r\n");
-            b.Append("[HKEY_LOCAL_MACHINE\\" + SmartRollout.PolicyKey + "]\r\n");
-            foreach (KeyValuePair<string, string> v in RegValues(r)) b.Append("\"" + v.Key + "\"=" + v.Value + "\r\n");
+            StringBuilder b = new StringBuilder(RegDocument(new string[] {
+                "PatchVice Smart updates, ring " + r + ". " + Plan(r).Who + ".",
+                "The same values as the policy settings under Smart updates (PatchVice.admx)." }, RegValues(r))); // 1.6.3
             b.Append("\r\n; Monthly instead of weekly (the 2nd Wednesday, the day after Patch Tuesday): replace these three values.\r\n");
             b.Append("; \"RestartSchedule\"=\"Monthly\"\r\n; \"MonthlyWeek\"=dword:00000002\r\n; \"RestartEveryDays\"=dword:0000001c\r\n");
             b.Append("\r\n; Report only (a pilot without risk): PatchVice checks and plans, installs nothing and never restarts the PC. Replace the value of SmartMode.\r\n");

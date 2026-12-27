@@ -26,6 +26,11 @@ namespace PatchVice
         readonly ActionCard actions = new ActionCard("Actions");
         readonly FlatButton turnOn, runNow, logFolder, ticket, restartNow, releaseHolds;
         readonly FlatButton reportsFolder, exportPlan; // 1.5 (B1)
+        // 1.6.3
+        readonly NoticeBar reportBar;
+        readonly FlatButton exportSettings;
+        readonly Segmented presetSeg = new Segmented(SmartPresets.Labels);
+        readonly SettingRow rowPreset;
 
         readonly Segmented modeSeg = new Segmented("Off", "Report only", "On");
         readonly Segmented enforceSeg = new Segmented("Restart at the deadline", "Only remind");
@@ -66,8 +71,10 @@ namespace PatchVice
             });
             policyBar.Visible = false;
             adminBar.Visible = false;
+            reportBar = new NoticeBar(SmartPresets.ReportOnlyText, Chips.Accent, Glyph.Live, SmartPresets.SwitchToOnText, delegate { modeSeg.Selected = (int)SmartMode.On; }); // 1.6.3
+            reportBar.Visible = false;
 
-            turnOn = LocalUi.Head("Turn on", Glyph.Live, true, delegate { modeSeg.Selected = (int)SmartMode.On; });
+            turnOn = LocalUi.Head("Turn on", Glyph.Live, true, delegate { TurnOn(); }); // 1.6.3
             turnOn.AccessibleName = "Turn Smart updates on";
             runNow = LocalUi.Head("Run now", Glyph.Reload, false, delegate { RunNow(); });
             runNow.AccessibleName = "Run Smart updates now";
@@ -93,6 +100,12 @@ namespace PatchVice
             exportPlan.AccessibleName = "Export what waits and why to a CSV file";
             actions.Add(reportsFolder);
             actions.Add(exportPlan);
+            // 1.6.3
+            exportSettings = LocalUi.Head("Export settings...", Glyph.Save, false, delegate { ExportSettings(); });
+            exportSettings.AccessibleName = "Export the Smart updates settings to a file";
+            actions.Add(exportSettings);
+            rowPreset = Row(Glyph.Check, SmartPresets.Title, SmartPresets.Sentence(SmartPreset.Custom), presetSeg);
+            presetSeg.Changed += delegate { ApplyPreset((SmartPreset)(presetSeg.Selected + 1)); };
 
             waits.Empty = "Nothing waits. Everything that fits this PC is installed.";
             recent.Empty = "Nothing was installed in the last 7 days.";
@@ -140,6 +153,7 @@ namespace PatchVice
             col.Add(policyBar);
             col.Add(adminBar);
             col.Add(status);
+            col.Add(reportBar); // 1.6.3
             col.Add(preview);
             col.Add(pending);
             col.Add(window);
@@ -149,6 +163,7 @@ namespace PatchVice
             col.Add(versions);
             col.Add(health);
             col.Add(settingsTitle);
+            col.Add(rowPreset); // 1.6.3
             col.Add(rowEnabled);
             col.Add(rowRing);
             col.Add(rowSchedule);
@@ -236,7 +251,7 @@ namespace PatchVice
         // 1.5 (B2)
         public string SettingText(string title)
         {
-            foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock })
+            foreach (SettingRow r in new SettingRow[] { rowPreset, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock })
                 if (r.Title == title) return (r.Accessory.Enabled ? "" : "[read only] ") + r.Desc;
             return null;
         }
@@ -328,6 +343,7 @@ namespace PatchVice
                 foreach (Control c in new Control[] { modeSeg, enforceSeg, activeHoursToggle, blockToggle, optionalToggle, biosToggle, ring, schedule, dayBox, weekBox, timeBox, deadlineBox }) c.Enabled = edit;
                 foreach (SettingRow r in new SettingRow[] { rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock }) r.Dim = !edit;
                 ShowCentral(edit);
+                ShowPreset(edit); // 1.6.3
                 ticket.Enabled = true;
                 exportPlan.Enabled = smart != null && smart.Items.Count > 0; // 1.5 (B1)
             }
@@ -351,6 +367,60 @@ namespace PatchVice
             CentralRow(origin, edit, rowEnforce, enforceSeg, "RestartEnforcement");
             CentralRow(origin, edit, rowActive, activeHoursToggle, "ForceOutsideActiveHoursOnly");
             CentralRow(origin, edit, rowBlock, blockToggle, "BlockVendorRestarts");
+        }
+
+        // 1.6.3: the preset the settings match. Read only when a policy or the central settings hold a value a preset would change.
+        void ShowPreset(bool edit)
+        {
+            SmartPreset p = SmartPresets.Detect(settings);
+            bool locked = SmartPresets.Locked(settings, !Demo && Policy.DisableBiosUpdates);
+            SmartSettingsOrigin origin = SmartSettingsOrigin.Of(settings);
+            bool central = locked && origin.AnyCentral;
+            presetSeg.SetSilently((int)p - 1);
+            rowPreset.Desc = (central ? origin.Words + ". " : "") + SmartPresets.Sentence(p);
+            presetSeg.AccessibleDescription = rowPreset.Desc;
+            presetSeg.Enabled = edit && !locked;
+            rowPreset.Dim = !presetSeg.Enabled;
+            rowPreset.Invalidate();
+            reportBar.Visible = SmartPresets.ShowReportBar(settings, edit);
+        }
+
+        // ---------- 1.6.3: what the buttons and the preset row do ----------
+
+        public FlatButton TurnOnButton { get { return turnOn; } }
+        public NoticeBar ReportBar { get { return reportBar; } }
+        public Segmented PresetChoice { get { return presetSeg; } }
+        public Segmented ModeChoice { get { return modeSeg; } }
+
+        public void TurnOn()
+        {
+            modeSeg.Selected = (int)SmartPresets.TurnOnMode;
+        }
+
+        // The same saving as a change of a row by hand.
+        void ApplyPreset(SmartPreset p)
+        {
+            if (loading || !loaded || !Editable || SmartPresets.Locked(settings, !Demo && Policy.DisableBiosUpdates)) return;
+            SmartPresets.Apply(settings, p);
+            Save(false, false);
+        }
+
+        void ExportSettings()
+        {
+            if (Demo) { Log("Demo: the settings are not exported."); ShowResult(ResultKind.Info, "Demo: nothing is saved.", ""); return; }
+            string path;
+            using (SaveFileDialog d = new SaveFileDialog())
+            {
+                d.Title = "Export settings";
+                d.Filter = SmartExport.Filter;
+                d.FileName = SmartExport.RegFileName;
+                d.OverwritePrompt = true;
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                path = d.FileName;
+            }
+            SmartExport.Result r = SmartExport.Export(settings, Policy.SmartValue("WarnUpdateSourceConflicts"), path, true, DateTime.UtcNow);
+            if (r.Ok) ShowDone(r.Message, r.Detail);
+            else ShowResult(ResultKind.Failed, r.Message, r.Detail);
         }
 
         void CentralRow(SmartSettingsOrigin origin, bool edit, SettingRow row, Control control, string name)
@@ -509,6 +579,12 @@ namespace PatchVice
             int typed;
             if (SmartText.TryParseClock(timeBox.Text, out typed)) settings.RestartWindowStartMinutes = typed;
             settings.RestartDeadlineHours = (int)deadlineBox.Value;
+            Save(enabledChanged, was);
+        }
+
+        // 1.6.3: split from Apply, so that a preset is saved the same way.
+        void Save(bool enabledChanged, bool was)
+        {
             if (!Demo)
             {
                 try { SmartSettingsReader.Write(settings); }
@@ -547,11 +623,14 @@ namespace PatchVice
 
         void ChangeTasks(bool on)
         {
+            // 1.6.3: Turn on starts in Report only.
+            bool reports = on && settings.Mode == SmartMode.ReportOnly;
+            string done = reports ? "Smart updates are on in Report only." : on ? "Smart updates are on." : "Smart updates are off.";
             if (Demo) { Log("Demo: no task is " + (on ? "created." : "removed.")); ShowAll(DateTime.Now); return; }
             // With PatchVice Service there are no scheduled tasks to make or remove: the service reads the setting.
             if (SvcInstall.IsInstalled())
             {
-                ShowDone(on ? "Smart updates are on." : "Smart updates are off.", "PatchVice Service runs Smart updates on this PC, so no scheduled tasks are made or removed.");
+                ShowDone(done, "PatchVice Service runs Smart updates on this PC, so no scheduled tasks are made or removed.");
                 ShowAll(DateTime.Now);
                 return;
             }
@@ -562,7 +641,7 @@ namespace PatchVice
             }, delegate
             {
                 if (err != null) ShowResult(ResultKind.Failed, "The scheduled tasks could not be " + (on ? "created." : "removed."), err);
-                else ShowDone(on ? "Smart updates are on." : "Smart updates are off.", on ? "The first run is at the next daily time. Use Run now to start it." : "The scheduled tasks are removed.");
+                else ShowDone(done, on ? "The first run is at the next daily time. Use Run now to start it." : "The scheduled tasks are removed.");
                 ShowAll(DateTime.Now);
             });
         }
@@ -698,6 +777,7 @@ namespace PatchVice
             l.Add(new PageCommand("Open the log folder", "The logs of the installs", delegate { OpenLogFolder(); }));
             l.Add(new PageCommand("Open the reports folder", "The report of each day", delegate { OpenReportsFolder(); })); // 1.5 (B1)
             l.Add(new PageCommand("Export the plan", "What waits and why, as a CSV file", delegate { ExportPlan(); }));
+            l.Add(new PageCommand("Export settings", "The Smart updates settings for other PCs", delegate { ExportSettings(); })); // 1.6.3
             return l;
         }
 
@@ -726,18 +806,25 @@ namespace PatchVice
 
         public NoticeBar PolicyBar { get { return policyBar; } }
 
+        // --select report: a PC that only reports, with the settings of the Balanced preset.
         // --select policy: settings that a policy sets. --select notice-restart, notice-deadline, notice-countdown, notice-info, notice-confirm: the card of a notice on a made-up desktop.
         public override void Shot(ShotRequest r)
         {
             string sel = r != null ? r.Select : null;
             demoPolicy = sel == "policy"; // 1.5.1
             Reload();
+            if (sel == "report") // 1.6.3
+            {
+                SmartPresets.Apply(settings, SmartPreset.Balanced);
+                settings.Mode = SmartMode.ReportOnly;
+                ShowAll(DateTime.Now);
+            }
             if (sel == null || !sel.StartsWith("notice", StringComparison.Ordinal)) return;
             string kind = sel.Length > 7 ? sel.Substring(7) : "restart";
             bool confirm = kind == "confirm";
             if (confirm) kind = "restart";
             DateTime now = DateTime.Now;
-            foreach (Control c in new Control[] { policyBar, adminBar, status, pending, window, waits, recent, health, settingsTitle, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock, actions })
+            foreach (Control c in new Control[] { policyBar, adminBar, status, reportBar, pending, window, waits, recent, health, settingsTitle, rowPreset, rowEnabled, rowRing, rowSchedule, rowDay, rowWeek, rowTime, rowDeadline, rowOptional, rowBios, rowEnforce, rowActive, rowBlock, actions })
                 c.Visible = false;
             preview.View.Clock = delegate { return now; };
             preview.View.SetModel(DemoSmart.Notice(kind, now));
