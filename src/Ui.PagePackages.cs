@@ -34,6 +34,7 @@ namespace PatchVice
 
         public PackagesPage()
         {
+            MarkBeta(); // 1.6.3
             tabs.SetTabs("BIOS app for Intune", "Driver pack for OS deployment", "Remediation scripts", "Smart updates rollout", "Provisioning app for Intune");
             tabs.AccessibleName = "Package kinds";
             tabs.Dock = DockStyle.Fill;

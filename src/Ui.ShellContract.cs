@@ -115,7 +115,45 @@ namespace PatchVice
             if (ChipText == text && ChipTone == tone) return;
             ChipText = text;
             ChipTone = tone;
+            UpdateAccess(); // 1.6.3
             Invalidate();
+        }
+
+        // 1.6.3: what the chip means, shown when the mouse rests on it and read out by a screen reader.
+        public string ChipTip = "";
+        ToolTip tip;
+        Rectangle chipAt;
+        bool overChip;
+
+        public void SetChipTip(string text)
+        {
+            ChipTip = text ?? "";
+            UpdateAccess();
+        }
+
+        void UpdateAccess()
+        {
+            if (ChipTip.Length == 0) return;
+            AccessibleName = Title.Length > 0 ? Title + ", " + ChipText : ChipText;
+            AccessibleDescription = ChipTip;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            bool over = ChipTip.Length > 0 && chipAt.Contains(e.Location);
+            if (over != overChip)
+            {
+                overChip = over;
+                if (tip == null) tip = new ToolTip();
+                tip.SetToolTip(this, over ? ChipTip : null);
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && tip != null) tip.Dispose();
+            base.Dispose(disposing);
         }
 
         public PageHead()
@@ -132,6 +170,7 @@ namespace PatchVice
             if (Title == title && Subtitle == subtitle) return;
             Title = title;
             Subtitle = subtitle;
+            UpdateAccess(); // 1.6.3
             Invalidate();
         }
 
@@ -178,10 +217,16 @@ namespace PatchVice
             g.Clear(theme.Bg);
             int tw = Math.Max(0, RightEdge - Dpi.S(28));
             Draw.Text(g, Title, Fonts.Title, new Rectangle(Dpi.S(26), Dpi.S(10), tw, Fonts.Title.Height + 2), theme.Text, Draw.Line);
+            chipAt = Rectangle.Empty; // 1.6.3
             if (ChipText.Length > 0)
             {
                 int cx = Dpi.S(26) + Draw.Measure(Title, Fonts.Title).Width + Dpi.S(10);
-                if (cx + Chips.Width(ChipText) < RightEdge) Chips.Paint(g, theme, ChipText, ChipTone, cx, Dpi.S(10) + (Fonts.Title.Height - Chips.Height) / 2 + 1);
+                int cy = Dpi.S(10) + (Fonts.Title.Height - Chips.Height) / 2 + 1;
+                if (cx + Chips.Width(ChipText) < RightEdge)
+                {
+                    Chips.Paint(g, theme, ChipText, ChipTone, cx, cy);
+                    chipAt = new Rectangle(cx, cy, Chips.Width(ChipText), Chips.Height); // 1.6.3
+                }
             }
             Draw.Text(g, Subtitle, Fonts.Ui, new Rectangle(Dpi.S(28), Dpi.S(10) + Fonts.Title.Height + Dpi.S(4), tw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
         }

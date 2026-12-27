@@ -121,6 +121,13 @@ namespace PatchVice
             head.SetChip(text, tone);
         }
 
+        // 1.6.3: the Beta label after the title.
+        protected void MarkBeta()
+        {
+            head.SetChip(Maturity.Beta, Chips.Accent);
+            head.SetChipTip(Maturity.BetaText);
+        }
+
         // Buttons at the right of the page head, the first one at the far right.
         protected void AddHeadButton(Control c)
         {

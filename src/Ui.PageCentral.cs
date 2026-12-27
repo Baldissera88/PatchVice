@@ -43,6 +43,7 @@ namespace PatchVice
 
         public CentralPage()
         {
+            MarkBeta(); // 1.6.3
             Ask = delegate (string title, string text, string[] buttons) { return Dlg.Choose(FindForm(), title, text, buttons); };
             BuildTop();
             BuildNoStore();
